@@ -72,6 +72,9 @@ export const testBrowser: BrowserState = {
 	betaUpdates: false,
 	searchEngine: { _tag: "Google" },
 	appIcon: "Default",
+	routingRules: [],
+	externalLinkPolicy: "LittleArcActiveProfile",
+	pendingLink: null,
 }
 
 export const TestHtmlHost = Layer.succeed(

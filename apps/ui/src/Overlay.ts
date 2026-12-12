@@ -15,6 +15,7 @@ import { Downloads } from "./Downloads.ts"
 import { Feedback } from "./Feedback.ts"
 import { FindBar } from "./FindBar.ts"
 import { Intro } from "./Intro.ts"
+import { LinkGate } from "./LinkGate.ts"
 import { Menu } from "./Menu.ts"
 import { NewMenu } from "./NewMenu.ts"
 import { Palette } from "./Palette.ts"
@@ -57,6 +58,7 @@ export const Overlay = Html.component({
 				Peek(h, {}),
 				PermissionPrompt(h, {}),
 				SignIn(h, {}),
+				LinkGate(h, {}),
 				Menu(h, {}),
 				SplitDrop(h, {}),
 				Toast(h, {}),

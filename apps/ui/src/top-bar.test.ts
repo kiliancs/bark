@@ -65,6 +65,9 @@ describe("addressAnchor", () => {
 		memorySaver: "Balanced",
 		searchEngine: { _tag: "Google" },
 		appIcon: "Default",
+		routingRules: [],
+		externalLinkPolicy: "LittleArcActiveProfile",
+		pendingLink: null,
 	} as const
 
 	it("hangs from the top bar's address, after the sidebar and the four buttons", () => {
