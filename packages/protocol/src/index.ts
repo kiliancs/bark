@@ -105,6 +105,25 @@ export {
 	Peek,
 	PEEK_HEADER_HEIGHT,
 } from "./links.ts"
+export {
+	DEFAULT_EXTERNAL_LINK_POLICY,
+	ExternalLinkPolicy,
+	ExternalLinkSource,
+	LinkDecision,
+	matchesPattern,
+	matchRoutingRule,
+	normalizeHost,
+	normalizePathPrefix,
+	OpenTarget,
+	patternFromUrl,
+	PendingExternalLink,
+	PendingLinkId,
+	RouteAction,
+	RoutingRule,
+	RoutingRuleId,
+	RuleScope,
+	UrlPattern,
+} from "./routing.ts"
 export { SIDE_PANEL_HEADER_HEIGHT, SIDE_PANEL_WIDTH, SidePanel } from "./side-panel.ts"
 export {
 	describeVisit,

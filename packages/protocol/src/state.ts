@@ -8,6 +8,7 @@ import { ArcImport } from "./arc.ts"
 import { ChromiumImport } from "./chromium.ts"
 import { Download } from "./downloads.ts"
 import { LittleArc, Peek } from "./links.ts"
+import { ExternalLinkPolicy, PendingExternalLink, RoutingRule } from "./routing.ts"
 import { SidePanel } from "./side-panel.ts"
 import { FolderId, PinnedFolder } from "./folders.ts"
 import { AddressBarPlace } from "./sidebar.ts"
@@ -213,6 +214,12 @@ export const BrowserState = Schema.Struct({
 	searchEngine: SearchEngine,
 	/** Bark's icon in the Dock, on macOS (Settings ▸ Appearance). */
 	appIcon: AppIcon,
+	/** Domain and path-based profile routing rules (Settings ▸ Profiles). */
+	routingRules: Schema.Array(RoutingRule),
+	/** Default handling for external OS links when no routing rule matches. */
+	externalLinkPolicy: ExternalLinkPolicy,
+	/** The first external link held at the gate waiting for approval or profile choice, or `null`. */
+	pendingLink: Schema.NullOr(PendingExternalLink),
 })
 export type BrowserState = typeof BrowserState.Type
 

@@ -135,6 +135,8 @@ export const Overlay = Schema.TaggedUnion({
 	PermissionPrompt: {},
 	/** A site's or a proxy's request to sign in, under the address bar; `BrowserState.signIn` says who asks. */
 	SignIn: {},
+	/** An external link waiting for approval or a profile choice (`BrowserState.pendingLink`). */
+	LinkGate: {},
 	/**
 	 * A tab is being dragged from the sidebar, and the page's edges take it into Split View. Unlike the
 	 * others it covers only the page, not the sidebar where the drag may still land, and it never has the
