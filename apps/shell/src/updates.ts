@@ -18,7 +18,7 @@ import { updateBusy, type UpdateState } from "@bark/protocol"
 import { Match } from "effect"
 
 /** Where Bark's releases are published (`.github/workflows/release.yaml`). */
-export const RELEASES_REPO = "Makisuo/bark-releases"
+export const RELEASES_REPO = "kiliancs/bark"
 /** The latest release's assets: GitHub redirects `latest/download` to the newest release's. */
 const LATEST = `https://github.com/${RELEASES_REPO}/releases/latest/download`
 
@@ -203,7 +203,7 @@ export const feedUrlOf = (
 }
 
 /** The release asset Squirrel downloads: the signed, notarized app, zipped with `ditto`. */
-const zipNameOf = (version: string, arch: string) => `Bark-${version}-${arch}.zip`
+const zipNameOf = (version: string, arch: string) => `Kark-${version}-${arch}.zip`
 
 /**
  * The feed for a release, in Squirrel.Mac's JSON format: `currentRelease` and the one release it names.
