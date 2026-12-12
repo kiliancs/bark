@@ -95,6 +95,9 @@ const browser = (tabs: ReadonlyArray<Tab>, overrides: Partial<BrowserState>): Br
 	betaUpdates: false,
 	searchEngine: { _tag: "Google" },
 	appIcon: "Default",
+	routingRules: [],
+	externalLinkPolicy: "LittleArcActiveProfile",
+	pendingLink: null,
 	...overrides,
 })
 

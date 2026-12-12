@@ -102,6 +102,9 @@ const browser: BrowserState = {
 	betaUpdates: false,
 	searchEngine: { _tag: "Google" },
 	appIcon: "Default",
+	routingRules: [],
+	externalLinkPolicy: "LittleArcActiveProfile",
+	pendingLink: null,
 }
 
 const archived = (id: string, title: string, url: string): ArchivedTab => ({

@@ -34,11 +34,16 @@ import {
 	DEFAULT_BROWSING_DATA,
 	DEFAULT_PROFILE_ID,
 	drawsOwnButtons,
+	ExternalLinkPolicy,
 	type Extension,
 	ExtensionInstall,
 	extensionIdOf,
+	matchRoutingRule,
 	MIN_WINDOW_OPACITY,
 	type ModManifest,
+	normalizeHost,
+	normalizePathPrefix,
+	OpenTarget,
 	boostHostOf,
 	ONE_PASSWORD_MOD,
 	providerControl,
@@ -47,6 +52,10 @@ import {
 	modeOf,
 	type Profile,
 	ProfileId,
+	RouteAction,
+	type RoutingRule,
+	RoutingRuleId,
+	RuleScope,
 	isSearchTemplate,
 	SEARCH_ENGINES,
 	SearchEngine,
@@ -152,6 +161,35 @@ export const steppedSection = (section: SettingsSection, by: number): SettingsSe
 
 const NameDraft = Schema.Struct({ id: ProfileId, name: Schema.String })
 
+const RuleActionKind = Schema.Literals(["OpenInProfile", "Prompt", "Block"])
+type RuleActionKind = typeof RuleActionKind.Type
+
+const RuleDraft = Schema.Struct({
+	host: Schema.String,
+	includeSubdomains: Schema.Boolean,
+	pathPrefix: Schema.String,
+	scope: RuleScope,
+	actionKind: RuleActionKind,
+	profileId: Schema.NullOr(ProfileId),
+	target: OpenTarget,
+})
+type RuleDraft = typeof RuleDraft.Type
+
+const EMPTY_RULE_DRAFT: RuleDraft = {
+	host: "",
+	includeSubdomains: false,
+	pathPrefix: "",
+	scope: "All",
+	actionKind: "OpenInProfile",
+	profileId: null,
+	target: "Tab",
+}
+
+const isRuleScope = Schema.is(RuleScope)
+const isRuleActionKind = Schema.is(RuleActionKind)
+const isOpenTarget = Schema.is(OpenTarget)
+const isExternalLinkPolicy = Schema.is(ExternalLinkPolicy)
+
 /** What of browsing a switch in Settings ▸ Privacy forgets. */
 const ClearKind = Schema.Literals(["history", "cookies", "cache", "downloads"])
 type ClearKind = typeof ClearKind.Type
@@ -192,6 +230,18 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	UpdatedProfileName: { id: ProfileId, value: Schema.String },
 	PressedProfileNameKey: { key: Schema.String },
 	BlurredProfileName: {},
+	ChangedExternalLinkPolicy: { policy: ExternalLinkPolicy },
+	UpdatedRuleDraftHost: { value: Schema.String },
+	UpdatedRuleDraftPath: { value: Schema.String },
+	ToggledRuleDraftSubdomains: {},
+	ChangedRuleDraftScope: { scope: Schema.String },
+	ChangedRuleDraftAction: { action: Schema.String },
+	ChangedRuleDraftProfile: { profileId: Schema.String },
+	ChangedRuleDraftTarget: { target: Schema.String },
+	ClickedAddRoutingRule: {},
+	ToggledRoutingRule: { id: RoutingRuleId },
+	DeletedRoutingRule: { id: RoutingRuleId },
+	UpdatedRuleTestUrl: { value: Schema.String },
 	ChangedExtensionPage: { page: ExtensionPage },
 	SearchedMods: { value: Schema.String },
 	ViewedListing: { id: Schema.NullOr(Schema.String) },
@@ -255,6 +305,10 @@ const SettingsModel = Schema.Struct({
 	/** What Clear Browsing Data will forget, chosen before it is confirmed. */
 	clearing: BrowsingData,
 	clearStep: ClearStep,
+	/** Draft fields for adding a new domain/path routing rule in Settings ▸ Profiles. */
+	ruleDraft: RuleDraft,
+	/** URL typed into the live routing rule tester in Settings ▸ Profiles. */
+	ruleTestUrl: Schema.String,
 })
 type SettingsModel = typeof SettingsModel.Type
 
@@ -870,6 +924,268 @@ const ProfileRow = (h: H, profile: Profile, browser: BrowserState, draft: Settin
 	)
 }
 
+const describeRuleAction = (rule: RoutingRule, browser: BrowserState): string =>
+	Match.value(rule.action).pipe(
+		Match.tags({
+			OpenInProfile: ({ profileId, target }) => {
+				const name = browser.profiles.find((each) => each.id === profileId)?.name ?? "Profile"
+				return `Open in ${name} (${target === "LittleArc" ? "Little Arc" : "Tab"})`
+			},
+			Prompt: ({ suggestedProfileId }) => {
+				const name =
+					suggestedProfileId === null
+						? null
+						: (browser.profiles.find((each) => each.id === suggestedProfileId)?.name ?? null)
+				return name === null ? "Ask every time" : `Ask (suggest ${name})`
+			},
+			Block: () => "Block",
+		}),
+		Match.exhaustive,
+	)
+
+const describeRulePattern = (rule: RoutingRule): string => {
+	const host = rule.pattern.includeSubdomains ? `*.${rule.pattern.host}` : rule.pattern.host
+	return rule.pattern.pathPrefix === null ? host : `${host}${rule.pattern.pathPrefix}`
+}
+
+const RoutingRuleRow = (h: H, rule: RoutingRule, browser: BrowserState) =>
+	h.div.class("settings-row", "settings-routing-row").children(
+		h.div
+			.class("settings-row-text")
+			.children(
+				h.span.class("settings-row-label").children(describeRulePattern(rule)),
+				h.span
+					.class("settings-row-detail")
+					.children(`${rule.scope} · ${describeRuleAction(rule, browser)}`),
+			),
+		h.div.class("settings-row-control").children(
+			Switch(
+				h,
+				`Enable rule for ${describeRulePattern(rule)}`,
+				rule.enabled,
+				SettingsMessage.ToggledRoutingRule({ id: rule.id }),
+			),
+			h.button
+				.class("settings-icon-button")
+				.attrs({
+					"aria-label": `Delete rule for ${describeRulePattern(rule)}`,
+					title: "Delete rule",
+				})
+				.on("click", SettingsMessage.DeletedRoutingRule({ id: rule.id }))
+				.children(Icon(h, "close")),
+		),
+	)
+
+const RoutingSection = (h: H, browser: BrowserState, model: SettingsModel) => {
+	const publicProfiles = browser.profiles.filter((each) => !each.private)
+	const selectedProfileId = model.ruleDraft.profileId ?? publicProfiles[0]?.id ?? DEFAULT_PROFILE_ID
+	const canAdd = normalizeHost(model.ruleDraft.host) !== ""
+	const testInput = model.ruleTestUrl.trim()
+	const normalizedTest =
+		testInput === "" ? "" : testInput.includes("://") ? testInput : `https://${testInput}`
+	const inAppMatch =
+		normalizedTest === "" ? null : matchRoutingRule(browser.routingRules, normalizedTest, "InApp")
+	const externalMatch =
+		normalizedTest === "" ? null : matchRoutingRule(browser.routingRules, normalizedTest, "External")
+
+	return [
+		Group(h, "External links", [
+			h.div.class("settings-row").children(
+				h.div
+					.class("settings-row-text")
+					.children(
+						h.span.class("settings-row-label").children("When another app opens a link"),
+						h.span
+							.class("settings-row-detail")
+							.children("Applies when no routing rule below matches the URL."),
+					),
+				h.div.class("settings-row-control").children(
+					h.select
+						.class("settings-select")
+						.attr("aria-label", "Default external link behavior")
+						.value(browser.externalLinkPolicy)
+						.on("change", ({ value }) =>
+							isExternalLinkPolicy(value)
+								? SettingsMessage.ChangedExternalLinkPolicy({ policy: value })
+								: undefined,
+						)
+						.children(
+							h.option
+								.attr("value", "LittleArcActiveProfile")
+								.selected(browser.externalLinkPolicy === "LittleArcActiveProfile")
+								.children("Open in Little Arc"),
+							h.option
+								.attr("value", "TabActiveProfile")
+								.selected(browser.externalLinkPolicy === "TabActiveProfile")
+								.children("Open in New Tab"),
+							h.option
+								.attr("value", "Prompt")
+								.selected(browser.externalLinkPolicy === "Prompt")
+								.children("Ask me (Profile Picker)"),
+						),
+				),
+			),
+		]),
+		Group(h, "Routing rules", [
+			...(browser.routingRules.length === 0
+				? [
+						h.div
+							.class("settings-empty")
+							.children(
+								"Add a rule to route domains or paths (like github.com/opengov) to a profile or ask before opening.",
+							),
+					]
+				: browser.routingRules.map((rule) => RoutingRuleRow(h, rule, browser))),
+			h.div.class("settings-routing-form").children(
+				h.div.class("settings-routing-fields").children(
+					h.input
+						.class("settings-input")
+						.attrs({
+							type: "text",
+							placeholder: "Host (e.g. github.com)",
+							"aria-label": "Routing rule host",
+						})
+						.value(model.ruleDraft.host)
+						.on("input", ({ value }) => SettingsMessage.UpdatedRuleDraftHost({ value })),
+					h.input
+						.class("settings-input")
+						.attrs({
+							type: "text",
+							placeholder: "Path prefix (e.g. /opengov)",
+							"aria-label": "Routing rule path prefix",
+						})
+						.value(model.ruleDraft.pathPrefix)
+						.on("input", ({ value }) => SettingsMessage.UpdatedRuleDraftPath({ value })),
+				),
+				h.div.class("settings-routing-controls").children(
+					h.select
+						.class("settings-select")
+						.attr("aria-label", "Routing rule scope")
+						.value(model.ruleDraft.scope)
+						.on("change", ({ value }) => SettingsMessage.ChangedRuleDraftScope({ scope: value }))
+						.children(
+							h.option
+								.attr("value", "All")
+								.selected(model.ruleDraft.scope === "All")
+								.children("All links"),
+							h.option
+								.attr("value", "InApp")
+								.selected(model.ruleDraft.scope === "InApp")
+								.children("In-app only"),
+							h.option
+								.attr("value", "External")
+								.selected(model.ruleDraft.scope === "External")
+								.children("External only"),
+						),
+					h.select
+						.class("settings-select")
+						.attr("aria-label", "Routing rule action")
+						.value(model.ruleDraft.actionKind)
+						.on("change", ({ value }) =>
+							SettingsMessage.ChangedRuleDraftAction({ action: value }),
+						)
+						.children(
+							h.option
+								.attr("value", "OpenInProfile")
+								.selected(model.ruleDraft.actionKind === "OpenInProfile")
+								.children("Open in profile"),
+							h.option
+								.attr("value", "Prompt")
+								.selected(model.ruleDraft.actionKind === "Prompt")
+								.children("Ask me"),
+							h.option
+								.attr("value", "Block")
+								.selected(model.ruleDraft.actionKind === "Block")
+								.children("Block"),
+						),
+					model.ruleDraft.actionKind !== "Block" &&
+						h.select
+							.class("settings-select")
+							.attr("aria-label", "Routing rule profile")
+							.value(selectedProfileId)
+							.on("change", ({ value }) =>
+								SettingsMessage.ChangedRuleDraftProfile({ profileId: value }),
+							)
+							.children(
+								publicProfiles.map((profile) =>
+									h.option
+										.attr("value", profile.id)
+										.selected(profile.id === selectedProfileId)
+										.children(profile.name),
+								),
+							),
+					model.ruleDraft.actionKind !== "Block" &&
+						h.select
+							.class("settings-select")
+							.attr("aria-label", "Routing rule target")
+							.value(model.ruleDraft.target)
+							.on("change", ({ value }) =>
+								SettingsMessage.ChangedRuleDraftTarget({ target: value }),
+							)
+							.children(
+								h.option
+									.attr("value", "Tab")
+									.selected(model.ruleDraft.target === "Tab")
+									.children("Tab"),
+								h.option
+									.attr("value", "LittleArc")
+									.selected(model.ruleDraft.target === "LittleArc")
+									.children("Little Arc"),
+							),
+					h.label
+						.class("settings-routing-check")
+						.children(
+							h.input
+								.attrs({ type: "checkbox" })
+								.checked(model.ruleDraft.includeSubdomains)
+								.on("change", SettingsMessage.ToggledRuleDraftSubdomains()),
+							h.span.children("Subdomains"),
+						),
+					h.button
+						.class("settings-button", "primary")
+						.disabled(!canAdd)
+						.on("click", SettingsMessage.ClickedAddRoutingRule())
+						.children("Add rule"),
+				),
+			),
+			h.div.class("settings-routing-tester").children(
+				h.input
+					.class("settings-input")
+					.attrs({
+						type: "text",
+						placeholder: "Test a URL (e.g. https://github.com/opengov/repo)",
+						"aria-label": "Test URL against routing rules",
+					})
+					.value(model.ruleTestUrl)
+					.on("input", ({ value }) => SettingsMessage.UpdatedRuleTestUrl({ value })),
+				normalizedTest !== "" &&
+					h.div
+						.class("settings-routing-test-result")
+						.children(
+							h.span.children(
+								`In-app: ${
+									inAppMatch !== null && inAppMatch._tag === "Some"
+										? describeRuleAction(inAppMatch.value, browser)
+										: "Stay in current profile"
+								}`,
+							),
+							h.span.children(
+								`External: ${
+									externalMatch !== null && externalMatch._tag === "Some"
+										? describeRuleAction(externalMatch.value, browser)
+										: browser.externalLinkPolicy === "Prompt"
+											? "Ask me (Profile Picker)"
+											: browser.externalLinkPolicy === "TabActiveProfile"
+												? "Open in New Tab"
+												: "Open in Little Arc"
+								}`,
+							),
+						),
+			),
+		]),
+	]
+}
+
 const Profiles = (h: H, browser: BrowserState, model: SettingsModel) => {
 	const mac = isMac(browser)
 	return [
@@ -887,6 +1203,7 @@ const Profiles = (h: H, browser: BrowserState, model: SettingsModel) => {
 			.class("settings-group-foot")
 			.children(ActionButton(h, browser, "NewProfile", "New profile", true)),
 		browser.sync && SyncSettings(h, { key: browser.activeProfileId, props: browser.sync }),
+		...RoutingSection(h, browser, model),
 	]
 }
 
@@ -1852,6 +2169,8 @@ export const SettingsNoDeps = SettingsDef.make({
 		searchDraft: null,
 		clearing: DEFAULT_BROWSING_DATA,
 		clearStep: "Choosing" as const,
+		ruleDraft: EMPTY_RULE_DRAFT,
+		ruleTestUrl: "",
 	}),
 	update: {
 		ChangedBrowserState: ($, { state }) => {
@@ -1941,6 +2260,79 @@ export const SettingsNoDeps = SettingsDef.make({
 			const save = saveName($.model)
 			return save === null ? $.model : $.evolve({ nameDraft: null }).run(save)
 		},
+		ChangedExternalLinkPolicy: ($, { policy }) =>
+			$.run(send(ShellCommand.cases.SetExternalLinkPolicy.make({ policy }))),
+		UpdatedRuleDraftHost: ($, { value }) =>
+			$.evolve({ ruleDraft: { ...$.model.ruleDraft, host: value } }),
+		UpdatedRuleDraftPath: ($, { value }) =>
+			$.evolve({ ruleDraft: { ...$.model.ruleDraft, pathPrefix: value } }),
+		ToggledRuleDraftSubdomains: ($) =>
+			$.evolve({
+				ruleDraft: {
+					...$.model.ruleDraft,
+					includeSubdomains: !$.model.ruleDraft.includeSubdomains,
+				},
+			}),
+		ChangedRuleDraftScope: ($, { scope }) =>
+			isRuleScope(scope) ? $.evolve({ ruleDraft: { ...$.model.ruleDraft, scope } }) : $.model,
+		ChangedRuleDraftAction: ($, { action }) =>
+			isRuleActionKind(action)
+				? $.evolve({ ruleDraft: { ...$.model.ruleDraft, actionKind: action } })
+				: $.model,
+		ChangedRuleDraftProfile: ($, { profileId }) =>
+			$.evolve({ ruleDraft: { ...$.model.ruleDraft, profileId: ProfileId.make(profileId) } }),
+		ChangedRuleDraftTarget: ($, { target }) =>
+			isOpenTarget(target) ? $.evolve({ ruleDraft: { ...$.model.ruleDraft, target } }) : $.model,
+		ClickedAddRoutingRule: ($) => {
+			const browser = $.model.browser
+			if (browser === null) return $.model
+			const host = normalizeHost($.model.ruleDraft.host)
+			if (host === "") return $.model
+			const pathPrefix = normalizePathPrefix($.model.ruleDraft.pathPrefix)
+			const publicProfiles = browser.profiles.filter((each) => !each.private)
+			const profileId = $.model.ruleDraft.profileId ?? publicProfiles[0]?.id ?? DEFAULT_PROFILE_ID
+			const action = Match.value($.model.ruleDraft.actionKind).pipe(
+				Match.when("OpenInProfile", () =>
+					RouteAction.cases.OpenInProfile.make({ profileId, target: $.model.ruleDraft.target }),
+				),
+				Match.when("Prompt", () =>
+					RouteAction.cases.Prompt.make({
+						suggestedProfileId: profileId,
+						defaultTarget: $.model.ruleDraft.target,
+					}),
+				),
+				Match.when("Block", () => RouteAction.cases.Block.make({})),
+				Match.exhaustive,
+			)
+			const rule: RoutingRule = {
+				id: RoutingRuleId.make(crypto.randomUUID()),
+				enabled: true,
+				name: pathPrefix === null ? host : `${host}${pathPrefix}`,
+				scope: $.model.ruleDraft.scope,
+				pattern: {
+					host,
+					includeSubdomains: $.model.ruleDraft.includeSubdomains,
+					pathPrefix,
+				},
+				action,
+			}
+			return $.evolve({ ruleDraft: EMPTY_RULE_DRAFT }).run(
+				send(ShellCommand.cases.UpsertRoutingRule.make({ rule })),
+			)
+		},
+		ToggledRoutingRule: ($, { id }) => {
+			const found = $.model.browser?.routingRules.find((each) => each.id === id)
+			if (found === undefined) return $.model
+			return $.run(
+				send(
+					ShellCommand.cases.UpsertRoutingRule.make({
+						rule: { ...found, enabled: !found.enabled },
+					}),
+				),
+			)
+		},
+		DeletedRoutingRule: ($, { id }) => $.run(send(ShellCommand.cases.DeleteRoutingRule.make({ id }))),
+		UpdatedRuleTestUrl: ($, { value }) => $.evolve({ ruleTestUrl: value }),
 		ChangedExtensionPage: ($, { page }) =>
 			$.evolve({ ...storeDefaults, extensionPage: page, removing: null }),
 		SearchedMods: ($, { value }) => $.evolve({ storeQuery: value }),
