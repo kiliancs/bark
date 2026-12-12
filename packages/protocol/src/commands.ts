@@ -11,6 +11,7 @@ import { ChromiumSelection } from "./chromium.ts"
 import { BoostChange, BoostId } from "./boost.ts"
 import { DownloadId } from "./downloads.ts"
 import { LittleArcId, LittleArcNavigation } from "./links.ts"
+import { ExternalLinkPolicy, LinkDecision, PendingLinkId, RoutingRule, RoutingRuleId } from "./routing.ts"
 import { FolderId } from "./folders.ts"
 import { AddressBarPlace } from "./sidebar.ts"
 import { MOD_STATE_LIMIT } from "./mod-state.ts"
@@ -314,6 +315,16 @@ export const ShellCommand = Schema.TaggedUnion({
 	 * history and downloads list from `range`, and cookies with site data, and the cache, entirely.
 	 */
 	ClearBrowsingData: { data: BrowsingData },
+	/** Creates or updates a profile routing rule (`routing.ts`). */
+	UpsertRoutingRule: { rule: RoutingRule },
+	/** Deletes the routing rule with `id`. */
+	DeleteRoutingRule: { id: RoutingRuleId },
+	/** Reorders routing rules to match `ids`. */
+	ReorderRoutingRules: { ids: Schema.Array(RoutingRuleId) },
+	/** Sets the default policy for external OS links when no routing rule matches. */
+	SetExternalLinkPolicy: { policy: ExternalLinkPolicy },
+	/** Answers the pending external link `id` held at the gate. */
+	AnswerPendingLink: { id: PendingLinkId, decision: LinkDecision },
 })
 export type ShellCommand = typeof ShellCommand.Type
 
