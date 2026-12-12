@@ -176,7 +176,7 @@ export const installMenu = Effect.gen(function* () {
 		}
 		// Not the `quit` role: ⌘Q / Ctrl+Q asks first, as Arc and Dia do (`requestQuit`).
 		const quitItem: MenuItemConstructorOptions = {
-			label: "Quit Bark",
+			label: "Quit Kark",
 			accelerator: "CmdOrCtrl+Q",
 			click: () => browser.requestQuit(),
 		}

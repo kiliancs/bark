@@ -20,7 +20,7 @@ import { versionLabel } from "./updates.ts"
 import { ElectronUpdater } from "./electron-updater.ts"
 import { chromeUserAgent } from "./user-agent.ts"
 
-app.setName("Bark")
+app.setName("Kark")
 // The session's user agent reaches the main frame's `navigator.userAgent` only: a cross-site frame, such as
 // Cloudflare's Turnstile, runs in its own process with the app's, and turns away a user agent other than the one
 // its requests send.
@@ -60,7 +60,7 @@ const failToStart = (details: string) => {
 	} catch {
 		log = undefined
 	}
-	dialog.showErrorBox("Bark could not start", startupFailureMessage(log))
+	dialog.showErrorBox("Kark could not start", startupFailureMessage(log))
 	app.exit(1)
 }
 
@@ -75,10 +75,10 @@ void app
 	.then(() => {
 		// Bark's own version (from `package.json`) rather than Electron's, which the panel shows otherwise.
 		const about: Electron.AboutPanelOptionsOptions = {
-			applicationName: "Bark",
+			applicationName: "Kark",
 			applicationVersion: versionLabel(app.getVersion(), shell.beta),
 			version: `Chromium ${process.versions.chrome}`,
-			copyright: `© ${new Date().getFullYear()} Bark`,
+			copyright: `© ${new Date().getFullYear()} Kark`,
 		}
 		if (!ICON.isEmpty()) {
 			app.dock?.setIcon(ICON)
