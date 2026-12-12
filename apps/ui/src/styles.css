@@ -12009,3 +12009,124 @@ button.mod-row:focus-visible {
 .mod-surface[aria-pressed="false"] .icon {
 	visibility: hidden;
 }
+
+/* LinkGate overlay & Settings routing rules */
+.link-gate-layer {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.link-gate-popover {
+	position: relative;
+	inset: auto;
+	transform: none;
+	width: min(460px, calc(100vw - 32px));
+}
+
+.link-gate-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px;
+}
+
+.link-gate-source {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	opacity: 0.65;
+}
+
+.link-gate-url {
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12.5px;
+	line-height: 1.4;
+	word-break: break-all;
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: rgba(127, 127, 127, 0.12);
+}
+
+.link-gate-section {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.link-gate-label {
+	font-size: 12px;
+	font-weight: 500;
+	opacity: 0.72;
+}
+
+.link-gate-profiles,
+.link-gate-toggle {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.link-gate-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border-radius: 8px;
+	border: 1px solid rgba(127, 127, 127, 0.25);
+	background: transparent;
+	color: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+
+.link-gate-pill.selected {
+	border-color: currentColor;
+	background: rgba(127, 127, 127, 0.2);
+	font-weight: 600;
+}
+
+.link-gate-key {
+	font-size: 10.5px;
+	opacity: 0.6;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.settings-routing-form,
+.settings-routing-tester {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 14px;
+	border-top: 1px solid rgba(127, 127, 127, 0.14);
+}
+
+.settings-routing-fields,
+.settings-routing-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.settings-routing-fields .settings-input {
+	flex: 1 1 160px;
+}
+
+.settings-routing-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	opacity: 0.85;
+}
+
+.settings-routing-test-result {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	font-size: 12px;
+	opacity: 0.8;
+}

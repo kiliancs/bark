@@ -105,6 +105,9 @@ const browser: BrowserState = {
 	betaUpdates: false,
 	searchEngine: { _tag: "Google" },
 	appIcon: "Default",
+	routingRules: [],
+	externalLinkPolicy: "LittleArcActiveProfile",
+	pendingLink: null,
 }
 
 /** A shell that sends nothing and takes every command: the test sends the palette its state itself. */
