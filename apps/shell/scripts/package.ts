@@ -117,7 +117,7 @@ try {
 		JSON.stringify(
 			{
 				name: "bark",
-				productName: "Bark",
+				productName: "Kark",
 				version,
 				description: "A Chromium browser in the spirit of Arc",
 				author: { name: "Bark" },
@@ -165,8 +165,8 @@ try {
 
 	// --- Package -----------------------------------------------------------------------------------
 	const config = {
-		appId: "dev.bark.browser",
-		productName: "Bark",
+		appId: "dev.kark.browser",
+		productName: "Kark",
 		electronVersion,
 		// castlabs' releases, which carry Widevine; electron-builder appends the version to this.
 		electronDownload: { mirror: "https://github.com/castlabs/electron-releases/releases/download/v" },

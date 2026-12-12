@@ -30,7 +30,7 @@ it("replays the latest state to a new toolbar and targets only its own window", 
 		yield* play.expect(Locator.text("Second page")).toExist()
 		yield* play.expect(Locator.text("First page")).toBeAbsent()
 		yield* play.click(HtmlLocator.role("button", { name: "Back" }))
-		yield* play.click(HtmlLocator.role("button", { name: "Open in Bark" }))
+		yield* play.click(HtmlLocator.role("button", { name: "Open in Kark" }))
 		expect(shell.sent).toEqual([
 			{ _tag: "NavigateLittleArc", id, navigation: "Back" },
 			{ _tag: "OpenLittleArcInWindow", id },
