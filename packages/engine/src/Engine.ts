@@ -179,7 +179,7 @@ export const openWindowAnswer = (
  */
 export interface PageHandlers {
 	/** Main-frame navigation or redirect initiated by the page. A panel must stay in its extension. */
-	readonly navigate?: (url: string) => "Allow" | "Deny"
+	readonly navigate?: (url: string, isRedirect?: boolean) => "Allow" | "Deny"
 	/** A link or `window.open` asking for a window or tab; without this a popup may open. */
 	readonly openWindow?: (url: string, disposition: OpenDisposition) => "Allow" | "Deny"
 	/** A key pressed in the page; `true` takes it from the page. */

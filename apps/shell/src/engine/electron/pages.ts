@@ -336,10 +336,10 @@ export const pageOf = (contents: WebContents): Page => {
 	if (known !== undefined) return known
 	let handlers: PageHandlers = {}
 	contents.on("will-navigate", (event) => {
-		if (handlers.navigate?.(event.url) === "Deny") event.preventDefault()
+		if (handlers.navigate?.(event.url, false) === "Deny") event.preventDefault()
 	})
 	contents.on("will-redirect", (event) => {
-		if (event.isMainFrame && handlers.navigate?.(event.url) === "Deny") event.preventDefault()
+		if (event.isMainFrame && handlers.navigate?.(event.url, true) === "Deny") event.preventDefault()
 	})
 	contents.setWindowOpenHandler(({ url, disposition }) => ({
 		action: openWindowAnswer(handlers, url, dispositionOf(disposition)) === "Allow" ? "allow" : "deny",

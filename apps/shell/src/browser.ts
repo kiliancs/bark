@@ -63,6 +63,7 @@ import {
 	ExtensionInstall,
 	MenuId,
 	type OpenMenu,
+	type OpenTarget,
 	Overlay,
 	type PaletteMode,
 	type PermissionPrompt,
@@ -70,6 +71,8 @@ import {
 	type PromptAnswer,
 	PRIVACY_URL,
 	type PromptId,
+	RouteAction,
+	RoutingRuleId,
 	type SignInPrompt,
 	nextProfileIcon,
 	nextProfileName,
@@ -228,7 +231,9 @@ import { markdownLink } from "./markdown.ts"
 import { makeQuit } from "./quit.ts"
 import { edgeColorOf, PAGE_EDGE_HEIGHT } from "./page-color.ts"
 import { isWebLink, opensFromPage, sameSite } from "./link-sites.ts"
-import { IncomingLinks } from "./links.ts"
+import { LinkGate } from "./link-gate.ts"
+import { LinkRouter } from "./link-router.ts"
+import { type ExternalLink, IncomingLinks } from "./links.ts"
 import {
 	type Decision,
 	decodeDecisions,
@@ -482,6 +487,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const archiveStore = yield* ArchiveStore
 		const haptics = yield* Haptics
 		const incomingLinks = yield* IncomingLinks
+		const linkRouter = yield* LinkRouter
+		const linkGate = yield* LinkGate
 		const updater = yield* Updater
 		const telemetry = yield* Telemetry
 		/** Runs what the engine's callbacks start, which are not Effects, with the layer's services. */
@@ -494,6 +501,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 */
 		const write = (file: string, text: string) => void runFork(storage.save(file, text))
 		const userData = desktop.path("userData")
+		yield* linkRouter.load(userData)
 		const windowMode = yield* windowModeOf(process.env)
 		/** Shows a window as `BARK_WINDOW` says: in front, behind the current app, or not at all. */
 		const showIn = (target: HostWindow) =>
@@ -1044,6 +1052,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			confirmQuit: prefs.confirmQuit,
 			searchEngine: prefs.searchEngine,
 			appIcon: prefs.appIcon,
+			routingRules: linkRouter.snapshot().rules,
+			externalLinkPolicy: linkRouter.snapshot().externalPolicy,
+			pendingLink: linkGate.current(),
 			toast: overlayFits === "Toast" ? toast : null,
 			windowButtons: windowButtonsOf({
 				drawn: drawnButtons,
@@ -2419,8 +2430,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const syncPrompt = () => {
 			if (tearingDown()) return
 			const shown = shownTab()
+			const gating = linkGate.current() !== null
 			const signing = shown !== undefined && signIns.first(shown.id) !== undefined
 			const waiting = shown !== undefined && prompts.first(shown.id) !== undefined
+			// An external link gate takes precedence over idle page prompts, and takes the keyboard.
+			if (gating && (overlay === null || Overlay.guards.PermissionPrompt(overlay)))
+				return openOverlay(Overlay.cases.LinkGate.make({}))
 			// A page waiting to sign in shows nothing until it has, so its prompt goes before a permission
 			// prompt, and takes the keyboard to be typed in.
 			if (signing && (overlay === null || Overlay.guards.PermissionPrompt(overlay)))
@@ -2429,6 +2444,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const ask = () => openOverlay(Overlay.cases.PermissionPrompt.make({}), false)
 			Match.value(overlay).pipe(
 				Match.when(null, waiting ? ask : publish),
+				Match.tag("LinkGate", gating ? publish : closeOverlay),
 				Match.tag("SignIn", signing ? publish : closeOverlay),
 				Match.tag("PermissionPrompt", waiting ? publish : closeOverlay),
 				Match.orElse(publish),
@@ -3861,6 +3877,30 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 * Makes `view` the tab's page: the extensions learn of it, and the browser hears what it does. A
 		 * woken tab's page is new; a page from Peek or a Little Arc is already loaded and keeps its history.
 		 */
+		const routeInApp = (url: string, current: Profile): Profile | null =>
+			Match.value(linkRouter.decideInApp(url, current.id, current.private)).pipe(
+				Match.tags({
+					Stay: () => null,
+					RouteToProfile: ({ profileId }) => {
+						const target = profileOf(profileId)
+						return target !== undefined && !target.private && target !== current ? target : null
+					},
+				}),
+				Match.exhaustive,
+			)
+
+		const openRouted = (url: string, targetProfile: Profile, target: OpenTarget) =>
+			Match.value(target).pipe(
+				Match.when("LittleArc", () => openLittleArc(url, targetProfile)),
+				Match.when("Tab", () => {
+					openTab(targetProfile, url, true, "Today")
+					selectProfile(targetProfile)
+					showIn(window)
+					window.focus()
+				}),
+				Match.exhaustive,
+			)
+
 		const attach = (open: OpenTab, view: View) => {
 			const owner = open.profile
 			view.setBorderRadius(10)
@@ -3885,11 +3925,26 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (contents.url() !== "") remember(open, contents.url(), contents.title(), false)
 
 			contents.handle({
+				navigate: (target, isRedirect) => {
+					if (isRedirect === true) return "Allow"
+					const routed = routeInApp(target, owner)
+					if (routed === null) return "Allow"
+					openTab(routed, target, true, "Today")
+					selectProfile(routed)
+					return "Deny"
+				},
 				// A popup with window features (OAuth sign-in, a payment sheet) stays a real window, so
 				// `window.opener` keeps working; links that open a tab become one.
 				openWindow: (target, disposition) => {
 					if (!opensFromPage(target)) return "Deny"
 					if (disposition === "NewWindow") return "Allow"
+					const routed = routeInApp(target, owner)
+					if (routed !== null) {
+						const activate = disposition !== "BackgroundTab"
+						openTab(routed, target, activate, "Today")
+						if (activate) selectProfile(routed)
+						return "Deny"
+					}
 					if (disposition === "ForegroundTab" && peeks(open, contents, target)) {
 						openPeek(owner, target, open.id)
 						return "Deny"
@@ -4286,12 +4341,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 * Opens a link from another app in a Little Arc, as Arc does: a small window of its own, in the
 		 * profile on screen, with a toolbar to go back, copy the link, or move the page into the main window.
 		 */
-		const openLittleArc = (url: string) => {
+		const openLittleArc = (url: string, owner: Profile = publicProfile()) => {
 			if (tearingDown()) return
 			lastLittleArcId += 1
 			const id = LittleArcId.make(String(lastLittleArcId))
-			// A link from another app is not private: it opens in the profile shown before the Private one.
-			const owner = publicProfile()
 			const littleWindow = windowHost.createWindow({
 				size: { width: LITTLE_ARC_WIDTH, height: LITTLE_ARC_HEIGHT },
 				minimumSize: { width: 420, height: 320 },
@@ -4368,8 +4421,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					if (!opensFromPage(target)) return "Deny"
 					if (disposition === "NewWindow") return "Allow"
 					const activate = disposition !== "BackgroundTab"
-					openTab(owner, target, activate, "Today")
-					if (activate) window.focus()
+					const routed = routeInApp(target, owner)
+					const targetProfile = routed ?? owner
+					openTab(targetProfile, target, activate, "Today")
+					if (activate) {
+						if (routed !== null) selectProfile(routed)
+						window.focus()
+					}
 					return "Deny"
 				},
 			})
@@ -5089,6 +5147,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				OpenTab: ({ input }) => {
 					if (openedSettingsPage(input)) return
 					const url = resolve(input)
+					const routed = routeInApp(url, profile)
+					if (routed !== null) {
+						openTab(routed, url, true, "Today")
+						selectProfile(routed)
+						return
+					}
 					if (!routeToChromium(url)) openTab(profile, url, true, "Today")
 				},
 				SelectTab: ({ id }) => select(id),
@@ -5103,6 +5167,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					const open = tabs.get(id)
 					if (open === undefined || openedSettingsPage(input)) return
 					const url = resolve(input)
+					const routed = routeInApp(url, open.profile)
+					if (routed !== null) {
+						openTab(routed, url, true, "Today")
+						selectProfile(routed)
+						return
+					}
 					if (open.profile === profile && routeToChromium(url)) return
 					if (hybrid && engineOfTab(open) !== engineForAddress(url)) return switchPage(open, url)
 					if (open.view === null) {
@@ -5349,6 +5419,17 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					if (changeLayout({ appIcon: icon })) showAppIcon()
 				},
 				ClearBrowsingData: ({ data }) => clearBrowsingData(profile, data),
+				UpsertRoutingRule: ({ rule }) =>
+					void runFork(linkRouter.upsert(rule).pipe(Effect.andThen(Effect.sync(publish)))),
+				DeleteRoutingRule: ({ id }) =>
+					void runFork(linkRouter.remove(id).pipe(Effect.andThen(Effect.sync(publish)))),
+				ReorderRoutingRules: ({ ids }) =>
+					void runFork(linkRouter.reorder(ids).pipe(Effect.andThen(Effect.sync(publish)))),
+				SetExternalLinkPolicy: ({ policy }) =>
+					void runFork(
+						linkRouter.setExternalPolicy(policy).pipe(Effect.andThen(Effect.sync(publish))),
+					),
+				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
 			})
 
 		const {
@@ -5770,6 +5851,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (response !== 0 || !profiles.includes(target) || tearingDown()) return
 			const at = profiles.indexOf(target)
 			archiveStore.close(target.id)
+			yield* linkRouter.pruneProfile(target.id)
 			yield* retireProfile(target, profiles[at - 1] ?? profiles[at + 1], true)
 			yield* storage.removeDirectory(target.dir)
 		})
@@ -6190,8 +6272,85 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			arcImport.rescan()
 			chromiumImport.rescan()
 		}
-		// Links from other apps, the one that launched Bark first, each in a Little Arc of its own.
-		incomingLinks.take(openLittleArc)
+		const handleExternalLink = (link: ExternalLink): Effect.Effect<void> =>
+			Effect.gen(function* () {
+				if (tearingDown()) return
+				const decision = yield* linkRouter.decideExternal(link.url)
+				yield* Match.value(decision).pipe(
+					Match.tags({
+						OpenInProfile: ({ profileId, target }) =>
+							Effect.sync(() =>
+								openRouted(link.url, profileOf(profileId) ?? publicProfile(), target),
+							),
+						OpenActive: ({ target }) =>
+							Effect.sync(() => openRouted(link.url, publicProfile(), target)),
+						Prompt: ({ matchedRuleId, suggestedProfileId, defaultTarget }) =>
+							Effect.gen(function* () {
+								const answer = yield* linkGate.request({
+									url: link.url,
+									source: link.source,
+									matchedRuleId,
+									suggestedProfileId,
+									defaultTarget,
+								})
+								if (tearingDown()) return
+								yield* Match.value(answer).pipe(
+									Match.tags({
+										Approve: ({ profileId, target, rememberPattern }) =>
+											Effect.gen(function* () {
+												if (rememberPattern !== null) {
+													const ruleName =
+														rememberPattern.pathPrefix === null
+															? rememberPattern.host
+															: `${rememberPattern.host}${rememberPattern.pathPrefix}`
+													yield* linkRouter.upsert({
+														id: RoutingRuleId.make(randomUUID()),
+														enabled: true,
+														name: ruleName,
+														scope: "All",
+														pattern: rememberPattern,
+														action: RouteAction.cases.OpenInProfile.make({
+															profileId,
+															target,
+														}),
+													})
+													publish()
+												}
+												openRouted(
+													link.url,
+													profileOf(profileId) ?? publicProfile(),
+													target,
+												)
+											}),
+										Deny: () => Effect.void,
+									}),
+									Match.exhaustive,
+								)
+							}),
+						Block: () => Effect.void,
+					}),
+					Match.exhaustive,
+				)
+			})
+
+		runFork(
+			Stream.runForEach(linkGate.changes, (pending) =>
+				Effect.sync(() => {
+					if (tearingDown()) return
+					if (pending !== null) {
+						showIn(window)
+						window.focus()
+					}
+					syncPrompt()
+				}),
+			),
+		)
+		// Links from other apps, the one that launched Bark first, routed via LinkRouter / LinkGate.
+		runFork(
+			Stream.runForEach(incomingLinks.stream, (link) =>
+				Effect.forkChild(handleExternalLink(link)).pipe(Effect.asVoid),
+			),
+		)
 
 		const cycle = (step: number) => {
 			const { order, activeTabId } = profile

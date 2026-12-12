@@ -2,6 +2,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { Arc } from "./arc-import.ts"
 import { Chromium } from "./chromium-import.ts"
 import { ArchiveStore } from "./archive.ts"
+import { LinkGate } from "./link-gate.ts"
+import { LinkRouter } from "./link-router.ts"
 import { IncomingLinks } from "./links.ts"
 import { Updater } from "./updater.ts"
 import { Browser, StartUrl } from "./browser.ts"
@@ -15,7 +17,7 @@ import { Layer } from "effect"
 
 /** The same application graph runs in the packaged app and the engine tests. */
 export const BrowserRuntime = Browser.layer.pipe(
-	Layer.provide(ArchiveStore.layer),
+	Layer.provide(Layer.mergeAll(ArchiveStore.layer, LinkRouter.layer, LinkGate.layer)),
 	Layer.provideMerge(
 		Layer.mergeAll(
 			Arc.layer,
@@ -35,11 +37,5 @@ export const BrowserRuntime = Browser.layer.pipe(
 /** A host under test supplies only Engine, WindowHost, UiHost and Desktop. */
 export const developmentBrowser = (url = "about:blank") =>
 	BrowserRuntime.pipe(
-		Layer.provide(
-			Layer.mergeAll(
-				Layer.succeed(StartUrl, url),
-				Updater.development,
-				IncomingLinks.layer({ take: () => {} }),
-			),
-		),
+		Layer.provide(Layer.mergeAll(Layer.succeed(StartUrl, url), Updater.development, IncomingLinks.empty)),
 	)
