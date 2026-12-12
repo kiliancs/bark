@@ -41,7 +41,7 @@ if (!isPlatform(platform)) fail("usage: package.ts <win|linux> [x64|arm64]")
 if (arch !== "x64" && arch !== "arm64") fail(`cannot pack for ${arch}: use x64 or arm64`)
 
 const ROOT = resolve(import.meta.dirname, "../../..")
-const RELEASES_REPO = process.env.BARK_RELEASES_REPO ?? "Makisuo/bark-releases"
+const RELEASES_REPO = process.env.BARK_RELEASES_REPO ?? "kiliancs/bark"
 const SHELL = join(ROOT, "apps/shell")
 
 /** Azure Trusted Signing's settings, from the environment variable named for each. */
