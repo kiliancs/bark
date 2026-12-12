@@ -154,6 +154,9 @@ const state = (active: ProfileId, personal: Tab, hidden: Tab): BrowserState => (
 	betaUpdates: false,
 	searchEngine: { _tag: "Google" } as never,
 	appIcon: "Default",
+	routingRules: [],
+	externalLinkPolicy: "LittleArcActiveProfile",
+	pendingLink: null,
 	toast: null,
 	windowButtons: "System",
 })
