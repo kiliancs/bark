@@ -551,12 +551,12 @@ const General = (h: H, browser: BrowserState, model: SettingsModel) => {
 				h,
 				"Default browser",
 				browser.defaultBrowser
-					? "Links from other apps open in Bark."
+					? "Links from other apps open in Kark."
 					: browser.defaultBrowserRoute === "Settings"
-						? "Choose Bark for web links in Windows Settings."
-						: "Open links from other apps in Bark.",
+						? "Choose Kark for web links in Windows Settings."
+						: "Open links from other apps in Kark.",
 				browser.defaultBrowser
-					? h.span.class("settings-status").children(Icon(h, "check"), "Bark")
+					? h.span.class("settings-status").children(Icon(h, "check"), "Kark")
 					: ActionButton(h, browser, "MakeDefaultBrowser", "Make default", true),
 			),
 			browser.engineTrial &&
@@ -715,8 +715,8 @@ const windowOpacityDetail = (browser: BrowserState) =>
 		Match.when("Unsupported", () => "Seeing through the window needs Windows 11, version 22H2 or later."),
 		Match.when("AfterRestart", () =>
 			browser.windowOpacity < 1
-				? "Quit and open Bark again to see through the window."
-				: "How much of the desktop shows behind the sidebar. Takes effect when Bark next opens.",
+				? "Quit and open Kark again to see through the window."
+				: "How much of the desktop shows behind the sidebar. Takes effect when Kark next opens.",
 		),
 		Match.when("Live", () => "Adjust how much of your desktop shows through the sidebar."),
 		Match.exhaustive,
@@ -753,8 +753,8 @@ export const appIconPicture = (icon: AppIcon, appearance: BrowserState["appearan
 
 /** What the chosen icon is called: Bark's own is plain Bark, the others Bark and their name. */
 export const appIconTitle = (icon: AppIcon) => {
-	const name = APP_ICONS.find((each) => each.id === icon)?.name ?? "Bark"
-	return icon === "Default" ? name : `Bark ${name}`
+	const name = APP_ICONS.find((each) => each.id === icon)?.name ?? "Kark"
+	return icon === "Default" ? "Kark" : `Kark ${name}`
 }
 
 /** On macOS, which icon the Dock shows: the chosen one large, and every one to pick from beneath it. */
@@ -881,7 +881,7 @@ const ProfileRow = (h: H, profile: Profile, browser: BrowserState, draft: Settin
 				.class("settings-row-detail")
 				.children(
 					(profile.private
-						? ["Cleared when you close this profile or quit Bark"]
+						? ["Cleared when you close this profile or quit Kark"]
 						: [theme?.name ?? "", profile.id === DEFAULT_PROFILE_ID ? "Default profile" : ""]
 					)
 						.filter((part) => part !== "")
@@ -1983,11 +1983,11 @@ const Agents = (h: H, browser: BrowserState) => {
 /** What the update line says now. */
 export const updateText = (update: UpdateState): string =>
 	UpdateStatus.match(update.status, {
-		Idle: () => "Bark looks for updates at launch and every few hours.",
+		Idle: () => "Kark looks for updates at launch and every few hours.",
 		Checking: () => "Checking for updates…",
 		Downloading: () => "Downloading an update…",
-		UpToDate: () => "Bark is up to date.",
-		Ready: ({ version }) => `Bark ${version} is ready, and installs when Bark restarts.`,
+		UpToDate: () => "Kark is up to date.",
+		Ready: ({ version }) => `Kark ${version} is ready, and installs when Kark restarts.`,
 		Failed: ({ message }) => message,
 	})
 
@@ -1999,7 +1999,7 @@ const About = (h: H, browser: BrowserState) => [
 			h.div
 				.class("settings-about-text")
 				.children(
-					h.span.class("settings-about-name").children("Bark"),
+					h.span.class("settings-about-name").children("Kark"),
 					h.span.class("settings-row-detail").children(`Version ${browser.update.version}`),
 				),
 		),
@@ -2038,7 +2038,7 @@ const About = (h: H, browser: BrowserState) => [
 		),
 		Row(
 			h,
-			"Welcome to Bark",
+			"Welcome to Kark",
 			"Revisit the setup guide.",
 			ActionButton(h, browser, "ShowOnboarding", "Open…"),
 		),

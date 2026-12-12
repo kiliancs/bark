@@ -129,12 +129,12 @@ const Toolbar = (h: H, browser: BrowserState, page: LittleArcPage, said: Toast |
 			h.button
 				.class("little-arc-open")
 				.attrs({
-					title: "Move this page into Bark's window as a tab",
+					title: "Move this page into Kark's window as a tab",
 					"aria-keyshortcuts": mac ? "Meta+O" : "Control+O",
 				})
 				.on("click", LittleArcMessage.ClickedOpenInBark())
 				.children(
-					h.span.children("Open in Bark"),
+					h.span.children("Open in Kark"),
 					// Its shortcut, as Arc shows its own; making the window big does the same.
 					h.span
 						.class("little-arc-keys")
