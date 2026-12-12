@@ -24,7 +24,7 @@ while (( $# )); do
 	shift
 done
 [[ $ARCH == arm64 || $ARCH == x64 ]] || { echo "cannot pack for ${ARCH:-nothing}: use arm64 or x64" >&2; exit 1; }
-RELEASES_REPO=${BARK_RELEASES_REPO:-Makisuo/bark-releases}
+RELEASES_REPO=${BARK_RELEASES_REPO:-kiliancs/bark}
 NOTES_FILE=${BARK_RELEASE_NOTES_FILE:-}
 ROOT=${0:A:h:h}
 cd $ROOT

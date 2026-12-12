@@ -124,10 +124,10 @@ describe("feedUrlOf", () => {
 	it("reads an Intel Mac's own feed, and Apple Silicon's under the name it always had", () => {
 		// The Apple Silicon Barks already installed read this one.
 		expect(feedUrlOf({}, "arm64")).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/latest/download/RELEASES.json",
+			"https://github.com/kiliancs/bark/releases/latest/download/RELEASES.json",
 		)
 		expect(feedUrlOf({}, "x64")).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/latest/download/RELEASES-x64.json",
+			"https://github.com/kiliancs/bark/releases/latest/download/RELEASES-x64.json",
 		)
 	})
 
@@ -148,7 +148,7 @@ describe("feedUrlOf", () => {
 describe("feedFolderOf", () => {
 	it("reads electron-updater's feeds from the folder the Mac's is in", () => {
 		expect(feedFolderOf(DEFAULT_FEED_URL)).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/latest/download/",
+			"https://github.com/kiliancs/bark/releases/latest/download/",
 		)
 		expect(feedFolderOf("http://localhost:8000/RELEASES.json")).toBe("http://localhost:8000/")
 	})
@@ -189,11 +189,9 @@ describe("routeOf", () => {
 
 describe("releasesFeed", () => {
 	it("names the release Squirrel.Mac should update to, with its zip", () => {
-		const url = zipUrlOf("Makisuo/bark-releases", "0.1.3", "arm64")
+		const url = zipUrlOf("kiliancs/bark", "0.1.3", "arm64")
 		const feed = releasesFeed("0.1.3", url, new Date("2026-12-03T10:00:00Z"), "Faster tabs")
-		expect(url).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/download/v0.1.3/Bark-0.1.3-arm64.zip",
-		)
+		expect(url).toBe("https://github.com/kiliancs/bark/releases/download/v0.1.3/Kark-0.1.3-arm64.zip")
 		// Squirrel finds the entry whose version is `currentRelease` and reads `updateTo` from it.
 		const current = feed.releases.find((release) => release.version === feed.currentRelease)
 		expect(current?.updateTo).toEqual({
@@ -206,8 +204,8 @@ describe("releasesFeed", () => {
 	})
 
 	it("names the Intel zip in the Intel feed", () => {
-		expect(zipUrlOf("Makisuo/bark-releases", "0.1.3", "x64")).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/download/v0.1.3/Bark-0.1.3-x64.zip",
+		expect(zipUrlOf("kiliancs/bark", "0.1.3", "x64")).toBe(
+			"https://github.com/kiliancs/bark/releases/download/v0.1.3/Kark-0.1.3-x64.zip",
 		)
 	})
 
