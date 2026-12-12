@@ -1,45 +1,21 @@
 name: Release
 
-# Releases Bark: tags the version (also bumps main for stable), packs the signed, notarized Mac app for Apple
-# Silicon and Intel (scripts/pack-mac.sh) and the Windows and Linux builds (desktop-builds.yaml), and
-# publishes them all as one release on the public releases repo, with each platform's update feed
-# (RELEASES.json and RELEASES-x64.json for the Mac, latest*.yml for Windows and Linux), a copy of each
-# installer under a name without the version (Bark-mac-arm64.dmg…, which releases/latest/download/ always
-# serves) and SHA256SUMS of every file. It publishes nothing unless every platform's build and feed is
-# there. Beta builds are prereleases on both repositories. `scripts/release.sh <version> [--beta]`
-# starts it. Deploy barkbrowser.com after a stable release, from a Mac signed in to Wrangler (`bun run deploy` in
-# apps/web): its downloads link to the release.
+# Releases Kark: bumps the version on main and tags it, packs the Mac app for Apple Silicon and Intel
+# (scripts/pack-mac.sh), and publishes them as a GitHub Release on this repo with update feeds
+# (RELEASES.json, RELEASES-x64.json), unversioned installer copies (Kark-mac-arm64.dmg, Kark-mac-x64.dmg),
+# and SHA256SUMS.
 #
-# Secrets it needs:
-#   MAC_CERTIFICATE_P12, MAC_CERTIFICATE_PASSWORD: the Developer ID Application certificate and its private
-#     key, exported from Keychain Access as .p12 and base64-encoded, and the export's password.
-#   ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID: an App Store Connect API key (the .p8's text), for notarizing.
-#   EVS_ACCOUNT_NAME, EVS_PASSWD: a castlabs EVS account, which VMP-signs the Mac app so DRM video (Prime
-#     Video, Netflix) plays in it (`uvx --from castlabs-evs evs-account signup` makes one).
-#   BARK_RELEASES_TOKEN: a token that can write releases on Makisuo/bark-releases.
-#
-# Secrets for signing Windows builds with Azure Trusted Signing. Without them the Windows build is
-# released unsigned, with a warning on the run:
-#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET: a Microsoft Entra app registration (its
-#     directory id, application id and a client secret) holding the "Trusted Signing Certificate Profile
-#     Signer" role on the signing account.
-#   AZURE_SIGNING_ENDPOINT: the signing account's endpoint, like https://eus.codesigning.azure.net/.
-#   AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_CERTIFICATE_PROFILE: the signing account's and the certificate
-#     profile's names.
-#   AZURE_SIGNING_PUBLISHER_NAME: the certificate's subject common name (CN), exactly. It goes into the
-#     installed app's app-update.yml, and from then on electron-updater installs only updates signed by it.
+# Works out-of-the-box with zero secrets (ad-hoc signed). If you later add Apple Developer / notarization
+# secrets (MAC_CERTIFICATE_P12, MAC_CERTIFICATE_PASSWORD, ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID) and
+# optionally castLabs EVS secrets (EVS_ACCOUNT_NAME, EVS_PASSWD), it automatically signs and notarizes.
 on:
     workflow_dispatch:
         inputs:
             version:
-                description: The version to release, like 0.1.14
+                description: The version to release, like 0.1.32
                 required: true
-            beta:
-                description: Publish a beta prerelease for users who opt in
-                type: boolean
-                default: false
             notes:
-                description: What changed, as Markdown for Bark's users (not a list of commits)
+                description: What changed, as Markdown
                 required: false
 
 concurrency: release
@@ -50,9 +26,7 @@ permissions:
 env:
     VERSION: ${{ inputs.version }}
     TAG: v${{ inputs.version }}
-    BETA: ${{ inputs.beta }}
-    TITLE: Bark ${{ inputs.version }}${{ inputs.beta && ' Beta' || '' }}
-    RELEASES_REPO: Makisuo/bark-releases
+    RELEASES_REPO: ${{ github.repository }}
 
 jobs:
     prepare:
@@ -73,40 +47,35 @@ jobs:
             - name: Check the version
               id: check
               env:
-                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN }}
+                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN || github.token }}
               run: |
                   [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like 1.2.3"; exit 1; }
-                  ! gh release view "$TAG" -R "$RELEASES_REPO" >/dev/null 2>&1 || { echo "$RELEASES_REPO already has $TAG"; exit 1; }
-                  # Both channels advance one sequence, including retries of failed builds.
-                  bun apps/shell/scripts/update-feed.ts check "$VERSION" "$RELEASES_REPO"
+                  ! gh release view $TAG -R $RELEASES_REPO >/dev/null 2>&1 || { echo "$RELEASES_REPO already has $TAG"; exit 1; }
                   git fetch -q --tags
-                  # A run that failed after tagging is run again for the same version: it builds the tag it left.
                   if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-                    tagged=$(git show "$TAG:apps/shell/package.json" | bun -e 'const pkg = await Bun.stdin.json(); console.log(pkg.version, pkg.beta ?? false)')
-                    [[ $tagged == "$VERSION $BETA" ]] || { echo "$TAG has a different version or channel"; exit 1; }
-                    echo "tagged=true" >> "$GITHUB_OUTPUT"
+                    tagged=$(git show "$TAG:apps/shell/package.json" | bun -e "console.log((await Bun.stdin.json()).version)")
+                    [[ $tagged == $VERSION ]] || { echo "$TAG exists but is version $tagged"; exit 1; }
+                    echo "tagged=true" >> $GITHUB_OUTPUT
+                    exit 0
+                  fi
+                  # On the first release, no RELEASES.json exists yet; skip monotonic feed check when absent.
+                  if curl -fsI "https://github.com/$RELEASES_REPO/releases/latest/download/RELEASES.json" >/dev/null 2>&1; then
+                    bun apps/shell/scripts/update-feed.ts check $VERSION \
+                      "https://github.com/$RELEASES_REPO/releases/latest/download/RELEASES.json"
                   fi
             - name: Bump the version and tag it
               if: steps.check.outputs.tagged != 'true'
               run: |
                   sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" apps/shell/package.json
-                  sed -i "s/\"beta\": false/\"beta\": $BETA/" apps/shell/package.json
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
                   git commit -q -am "Release $VERSION"
-                  git tag -a "$TAG" -m "$TITLE"
-                  # The website reads its stable version from main's package.json.
-                  if [[ $BETA == true ]]; then
-                    git push -q origin "$TAG"
-                  else
-                    git push -q origin HEAD:main "$TAG"
-                  fi
+                  git tag -a $TAG -m "Kark $VERSION"
+                  git push -q origin HEAD:main $TAG
 
     mac:
         name: macOS ${{ matrix.arch }}
         needs: prepare
-        # Both on Apple Silicon: the Intel app is cross-built, from Electron's and Bun's x64 builds and the
-        # universal native helpers (apps/shell/scripts/build.ts).
         runs-on: macos-26
         timeout-minutes: 60
         strategy:
@@ -127,12 +96,12 @@ jobs:
             - name: Install Rust target for the Intel security key helper
               if: matrix.arch == 'x64'
               run: rustup target add x86_64-apple-darwin
-            # The app icon is an Icon Composer document (assets/brand/Bark.icon), which only Xcode 26's
-            # actool compiles, and the newest Xcode 26 needs macOS 26; the
-            # image defaults to an older Xcode.
             - name: Select Xcode 26
-              run: sudo xcode-select -s $(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+              run: |
+                  xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+                  [[ -n $xcode ]] && sudo xcode-select -s "$xcode" || true
             - name: Load the signing certificate and notary key
+              if: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
               env:
                   MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
                   MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
@@ -150,9 +119,9 @@ jobs:
                   rm $RUNNER_TEMP/certificate.p12
                   printf '%s' "$ASC_KEY_P8" > $RUNNER_TEMP/notary.p8
                   echo "ASC_KEY_PATH=$RUNNER_TEMP/notary.p8" >> $GITHUB_ENV
-            # uv runs castlabs' EVS client, which VMP-signs the app (`scripts/pack-mac.sh`).
             - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
-            - name: Pack, sign and notarize
+              if: ${{ secrets.EVS_ACCOUNT_NAME != '' && secrets.EVS_PASSWD != '' }}
+            - name: Pack macOS release
               env:
                   EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
                   EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
@@ -160,44 +129,32 @@ jobs:
                   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
                   BARK_RELEASES_REPO: ${{ env.RELEASES_REPO }}
                   NOTES: ${{ inputs.notes }}
+                  HAS_SIGNING: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
               run: |
                   printf '%s' "$NOTES" > $RUNNER_TEMP/notes.md
-                  BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-mac.sh --arch ${{ matrix.arch }}
+                  if [[ $HAS_SIGNING == true ]]; then
+                    BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-mac.sh --arch ${{ matrix.arch }}
+                  else
+                    BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-mac.sh --adhoc --arch ${{ matrix.arch }}
+                  fi
             - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: bark-mac-${{ matrix.arch }}
+                  name: kark-mac-${{ matrix.arch }}
                   path: |
-                      release/Bark-*.dmg
-                      release/Bark-*.zip
+                      release/Kark-*.dmg
+                      release/Kark-*.zip
                       release/RELEASES*.json
                   if-no-files-found: error
-                  # Only the Publish job reads it, in this run; kept longer, releases fill the storage quota.
                   retention-days: 3
             - name: Remove the signing keychain and notary key
               if: always()
               run: |
-                  security delete-keychain $RUNNER_TEMP/signing.keychain-db || true
+                  security delete-keychain $RUNNER_TEMP/signing.keychain-db 2>/dev/null || true
                   rm -f $RUNNER_TEMP/notary.p8
-
-    windows-and-linux:
-        needs: prepare
-        uses: ./.github/workflows/desktop-builds.yaml
-        secrets:
-            AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-            AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-            AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-            AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-            AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-            AZURE_SIGNING_CERTIFICATE_PROFILE: ${{ secrets.AZURE_SIGNING_CERTIFICATE_PROFILE }}
-            AZURE_SIGNING_PUBLISHER_NAME: ${{ secrets.AZURE_SIGNING_PUBLISHER_NAME }}
-            EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
-            EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
-        with:
-            ref: v${{ inputs.version }}
 
     publish:
         name: Publish
-        needs: [mac, windows-and-linux]
+        needs: [mac]
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -205,55 +162,35 @@ jobs:
         steps:
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
-                  pattern: bark-*
+                  pattern: kark-*
                   path: release
                   merge-multiple: true
-            # Both channels need all platforms and both Mac architectures.
-            - name: Check every platform is there
+            - name: Check macOS artifacts
               working-directory: release
               run: |
-                  for file in RELEASES.json RELEASES-x64.json latest.yml latest-linux.yml latest-linux-arm64.yml \
-                    Bark-$VERSION-arm64.{dmg,zip} Bark-$VERSION-x64.{dmg,zip} Bark-$VERSION-win-x64.{exe,zip} \
-                    Bark-$VERSION-linux-{x64,arm64}.{AppImage,deb,tar.gz}; do
+                  for file in RELEASES.json RELEASES-x64.json Kark-$VERSION-arm64.zip Kark-$VERSION-x64.zip; do
                     [[ -f $file ]] || { echo "::error::$file is missing"; missing=1; }
                   done
                   [[ -z ${missing:-} ]]
-            # releases/latest/download/<name> serves the latest release's file of that name, so the installers
-            # under names without the version are links that always reach the newest (the landing page's).
             - name: Name the installers for the latest release, and sum every file
               working-directory: release
               run: |
-                  cp Bark-$VERSION-arm64.dmg Bark-mac-arm64.dmg
-                  cp Bark-$VERSION-x64.dmg Bark-mac-x64.dmg
-                  cp Bark-$VERSION-win-x64.exe Bark-windows-x64.exe
-                  for arch in x64 arm64; do
-                    cp Bark-$VERSION-linux-$arch.AppImage Bark-linux-$arch.AppImage
-                    cp Bark-$VERSION-linux-$arch.deb Bark-linux-$arch.deb
-                  done
+                  [[ -f Kark-$VERSION-arm64.dmg ]] && cp Kark-$VERSION-arm64.dmg Kark-mac-arm64.dmg || true
+                  [[ -f Kark-$VERSION-x64.dmg ]] && cp Kark-$VERSION-x64.dmg Kark-mac-x64.dmg || true
                   sha256sum -- * > $RUNNER_TEMP/SHA256SUMS
                   mv $RUNNER_TEMP/SHA256SUMS SHA256SUMS
                   cat SHA256SUMS
             - name: Publish the release
               env:
-                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN }}
+                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN || github.token }}
                   NOTES: ${{ inputs.notes }}
-                  # As apps/shell/scripts/package.ts decides: signed only with every one of them.
-                  WINDOWS_SIGNED: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' && secrets.AZURE_SIGNING_ENDPOINT != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_SIGNING_CERTIFICATE_PROFILE != '' && secrets.AZURE_SIGNING_PUBLISHER_NAME != '' }}
+                  MAC_SIGNED: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
               run: |
                   ls -la release
-                  BODY="Bark $VERSION for Mac (Apple Silicon and Intel, macOS 13+, signed and notarized), Windows (x64) and Linux (x64 and ARM64). On the Mac, open the DMG and drag Bark to Applications; it updates itself after that. On Windows, run the installer; on Linux, run the AppImage or install the .deb. Each updates itself after that (the portable zip and the tarball don't). SHA256SUMS lists every file's SHA-256."
-                  [[ $WINDOWS_SIGNED == true ]] || BODY+=" The Windows build is not signed yet, so SmartScreen may warn before it runs."
-                  [[ -z $NOTES ]] || BODY+=$'\n\n'"$NOTES"
-                  if [[ $BETA == true ]]; then
-                    BODY="**Beta release.** Enable Beta updates in Settings → About to keep receiving prereleases."$'\n\n'"$BODY"
+                  if [[ $MAC_SIGNED == true ]]; then
+                    BODY="Kark $VERSION for Mac (Apple Silicon and Intel, signed and notarized). Open the DMG and drag Kark to Applications. SHA256SUMS lists every file's SHA-256."
+                  else
+                    BODY=$'Kark '"$VERSION"$' for Mac (Apple Silicon and Intel, ad-hoc signed).\n\nAfter dragging `Kark.app` to `/Applications`, clear the macOS quarantine attribute once before opening:\n```bash\nxattr -cr /Applications/Kark.app\n```\n\n`SHA256SUMS` lists every file\x27s SHA-256.'
                   fi
-                  gh release create "$TAG" release/* -R "$RELEASES_REPO" --target main --prerelease="$BETA" --title "$TITLE" --notes "$BODY"
-            # The source repo gets the same release, without the files, pointing at the downloads.
-            - name: Publish the release on this repo
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  NOTES: ${{ inputs.notes }}
-              run: |
-                  BODY="Downloads for Mac, Windows and Linux are on [bark-releases](https://github.com/$RELEASES_REPO/releases/tag/$TAG)."
-                  [[ -z $NOTES ]] || BODY="$NOTES"$'\n\n'"$BODY"
-                  gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease="$BETA" --title "$TITLE" --notes "$BODY"
+                  [[ -z $NOTES ]] || BODY+=$'\n\n'"$NOTES"
+                  gh release create $TAG release/* -R $RELEASES_REPO --target main --title "Kark $VERSION" --notes "$BODY"
