@@ -43,7 +43,7 @@ describe("beta updates", () => {
 			release("v0.1.10", true),
 			release("v0.2.0/../../other", true),
 		]
-		const folder = "https://github.com/Makisuo/bark-releases/releases/download/v0.1.10/"
+		const folder = "https://github.com/kiliancs/bark/releases/download/v0.1.10/"
 		expect(await lookup(releases)).toEqual({ url: folder + "RELEASES.json", beta: true })
 		const intel = await lookup(releases, feedUrlOf({}, "x64"))
 		expect(intel.url).toBe(folder + "RELEASES-x64.json")
