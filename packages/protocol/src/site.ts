@@ -275,6 +275,10 @@ export const Site = Schema.Struct({
 	boostHost: Schema.NullOr(Schema.String),
 	/** The boost the page has, on or off, or `null` for none. */
 	boost: Schema.NullOr(Boost),
+	/** Whether native ad & tracker blocking is paused for this site's host. */
+	adBlockerDisabled: Schema.Boolean,
+	/** Number of ads & trackers blocked on the current page load. */
+	blockedCount: Schema.Int,
 })
 export type Site = typeof Site.Type
 

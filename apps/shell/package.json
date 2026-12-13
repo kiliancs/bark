@@ -23,6 +23,7 @@
 		"@bark/engine": "workspace:*",
 		"@bark/protocol": "workspace:*",
 		"@effect/platform-node": "catalog:effect",
+		"@ghostery/adblocker-electron": "^2.20.3",
 		"@maple-dev/effect-sdk": "0.17.2",
 		"effect": "catalog:effect",
 		"electron-chrome-extensions": "4.10.0",

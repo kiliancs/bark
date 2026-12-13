@@ -74,6 +74,8 @@ export const testBrowser: BrowserState = {
 	routingRules: [],
 	externalLinkPolicy: "LittleArcActiveProfile",
 	pendingLink: null,
+	adBlockerEnabled: true,
+	adBlockerDisabledHosts: [],
 }
 
 export const TestHtmlHost = Layer.succeed(

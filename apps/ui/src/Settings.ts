@@ -259,6 +259,8 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedCancelRemove: {},
 	ClickedStopAgents: {},
 	ClickedUsageSharing: { enabled: Schema.Boolean },
+	ClickedAdBlockerEnabled: { enabled: Schema.Boolean },
+	ClickedEnableAdBlockerHost: { host: Schema.String },
 	ClickedBetaUpdates: { enabled: Schema.Boolean },
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
@@ -1926,7 +1928,34 @@ const UsageGroup = (h: H, browser: BrowserState) =>
 		),
 	])
 
+const AdBlockerGroup = (h: H, browser: BrowserState) =>
+	Group(h, "Ad & tracker blocking", [
+		Row(
+			h,
+			"Block ads and trackers",
+			"Blocks ad networks, trackers, and hides ad slots across all profiles using EasyList, EasyPrivacy, and uBlock filters.",
+			Switch(
+				h,
+				"Block ads and trackers",
+				browser.adBlockerEnabled,
+				SettingsMessage.ClickedAdBlockerEnabled({ enabled: !browser.adBlockerEnabled }),
+			),
+		),
+		...browser.adBlockerDisabledHosts.map((host) =>
+			Row(
+				h,
+				host,
+				"Blocking is paused on this site.",
+				h.button
+					.class("settings-button", "quiet")
+					.on("click", SettingsMessage.ClickedEnableAdBlockerHost({ host }))
+					.children("Re-enable"),
+			),
+		),
+	])
+
 const Privacy = (h: H, browser: BrowserState, model: SettingsModel) => [
+	AdBlockerGroup(h, browser),
 	UsageGroup(h, browser),
 	BrowsingDataGroup(h, browser, model),
 ]
@@ -2380,6 +2409,10 @@ export const SettingsNoDeps = SettingsDef.make({
 			$.run(send(ShellCommand.cases.SetBetaUpdates.make({ enabled }))),
 		ClickedUsageSharing: ($, { enabled }) =>
 			$.run(send(ShellCommand.cases.SetUsageSharing.make({ enabled }))),
+		ClickedAdBlockerEnabled: ($, { enabled }) =>
+			$.run(send(ShellCommand.cases.SetAdBlockerEnabled.make({ enabled }))),
+		ClickedEnableAdBlockerHost: ($, { host }) =>
+			$.run(send(ShellCommand.cases.SetSiteAdBlocker.make({ host, enabled: true }))),
 		ClickedPrivacyPolicy: ($) => $.run(send(ShellCommand.cases.ShowPrivacyPolicy.make({}))),
 		ClickedConfirmQuit: ($, { confirm }) =>
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),

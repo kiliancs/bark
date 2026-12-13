@@ -110,6 +110,8 @@ const browser: BrowserState = {
 	routingRules: [],
 	externalLinkPolicy: "LittleArcActiveProfile",
 	pendingLink: null,
+	adBlockerEnabled: true,
+	adBlockerDisabledHosts: [],
 }
 
 /** A shell that sends nothing and takes every command: the test sends the palette its state itself. */

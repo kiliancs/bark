@@ -158,6 +158,8 @@ const state = (active: ProfileId, personal: Tab, hidden: Tab): BrowserState => (
 	routingRules: [],
 	externalLinkPolicy: "LittleArcActiveProfile",
 	pendingLink: null,
+	adBlockerEnabled: true,
+	adBlockerDisabledHosts: [],
 	toast: null,
 	windowButtons: "System",
 })

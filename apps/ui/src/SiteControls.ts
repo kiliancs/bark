@@ -70,6 +70,7 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedPinExtension: { id: Schema.String },
 	ClickedAddExtension: {},
 	ClickedPermission: { permission: SitePermission },
+	ClickedAdBlocker: {},
 	ClickedSound: {},
 	ClickedZoomOut: {},
 	ClickedZoomIn: {},
@@ -393,6 +394,27 @@ const codeState = (boost: Boost) => {
 	return "Add CSS or JavaScript"
 }
 
+const AdBlockerRow = (h: H, browser: BrowserState, site: Site) => {
+	const host = site.boostHost
+	if (host === null) return false
+	const active = browser.adBlockerEnabled && !site.adBlockerDisabled
+	const detail = !browser.adBlockerEnabled
+		? "Off globally in Settings ▸ Privacy"
+		: site.adBlockerDisabled
+			? `Paused on ${host}`
+			: site.blockedCount === 0
+				? "Active"
+				: `${site.blockedCount} blocked on this page`
+	return h.section.children(
+		h.h2.class("site-heading").children("Shields"),
+		h.button
+			.class("site-row", active && "on")
+			.disabled(!browser.adBlockerEnabled)
+			.on("click", SiteControlsMessage.ClickedAdBlocker())
+			.children(RowContent(h, "lock", "Ad & Tracker Blocking", detail)),
+	)
+}
+
 const BoostSection = (h: H, site: Site) => {
 	const { boost, boostHost } = site
 	if (boostHost === null) return false
@@ -602,6 +624,20 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 						),
 					)
 		},
+		ClickedAdBlocker: ($) => {
+			const browser = $.model.browser
+			const host = browser?.site?.boostHost ?? null
+			if (browser === null || browser.site === null || host === null || !browser.adBlockerEnabled)
+				return $.model
+			return $.run(
+				send(
+					ShellCommand.cases.SetSiteAdBlocker.make({
+						host,
+						enabled: browser.site.adBlockerDisabled,
+					}),
+				),
+			)
+		},
 		ClickedSound: ($) => $.run(send(ShellCommand.cases.ToggleSiteMuted.make({}))),
 		ClickedZoomOut: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "Out" }))),
 		ClickedZoomIn: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "In" }))),
@@ -712,6 +748,7 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 										h.div
 											.class("site-scroll")
 											.children(
+												AdBlockerRow(h, browser, browser.site),
 												BoostSection(h, browser.site),
 												browser.supportsExtensions && Extensions(h, browser),
 												Settings(h, browser.site),

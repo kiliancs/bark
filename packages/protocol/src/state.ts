@@ -224,6 +224,10 @@ export const BrowserState = Schema.Struct({
 	externalLinkPolicy: ExternalLinkPolicy,
 	/** The first external link held at the gate waiting for approval or profile choice, or `null`. */
 	pendingLink: Schema.NullOr(PendingExternalLink),
+	/** Whether native ad & tracker blocking is enabled globally (Settings ▸ Privacy). */
+	adBlockerEnabled: Schema.Boolean,
+	/** Hosts where native ad & tracker blocking is paused (allowlist). */
+	adBlockerDisabledHosts: Schema.Array(Schema.String),
 })
 export type BrowserState = typeof BrowserState.Type
 
