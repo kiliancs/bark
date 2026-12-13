@@ -3,7 +3,7 @@ import { providerControl, type ModView, type ProfileId } from "@bark/protocol"
 import { listingFor } from "../mods/store.ts"
 import { ModFrame } from "./Widget.ts"
 import { Icon } from "../Icon.ts"
-import { AppMessage, type H } from "./def.ts"
+import { SidebarMessage, type SidebarH as H } from "./sidebar-def.ts"
 
 const ProviderButton = (h: H, profile: ProfileId, mod: ModView) => {
 	const control = providerControl(mod)
@@ -15,7 +15,7 @@ const ProviderButton = (h: H, profile: ProfileId, mod: ModView) => {
 		.children(Icon(h, "key"), h.span.children(title), Icon(h, "chevron-right"))
 	return action === null
 		? button.disabled(true)
-		: button.on("click", AppMessage.ClickedModProvider({ profile, id: mod.manifest.id, action }))
+		: button.on("click", SidebarMessage.ClickedModProvider({ profile, id: mod.manifest.id, action }))
 }
 
 export const SidebarMods = (
@@ -66,7 +66,7 @@ export const SidebarMods = (
 												"aria-label": `Refresh ${name}`,
 												title: `Refresh · every ${sidebar.source.minutes} min`,
 											})
-											.on("click", AppMessage.ClickedModRefresh({ profile, id }))
+											.on("click", SidebarMessage.ClickedModRefresh({ profile, id }))
 											.children(Icon(h, "reload"))),
 						),
 					widget
@@ -81,7 +81,7 @@ export const SidebarMods = (
 								: h.button
 										.class("mod-row")
 										.attr("title", `${text}\n${url}`)
-										.on("click", AppMessage.ClickedModLink({ profile, id, url }))
+										.on("click", SidebarMessage.ClickedModLink({ profile, id, url }))
 										.children(text),
 						),
 				)

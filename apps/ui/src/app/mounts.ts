@@ -19,6 +19,7 @@ import {
 	wheel,
 } from "../swipe.ts"
 import { AppMessage } from "./def.ts"
+import { SidebarMessage } from "./sidebar-def.ts"
 
 /**
  * Follows a drag of the sidebar's edge: the press, how far the pointer has moved since, and the release.
@@ -169,7 +170,7 @@ export const SwipeProfiles = Mount.makeStream(
 	"SwipeProfiles",
 	{ args: { ids: Schema.Array(ProfileId), index: Schema.Int } },
 	(node: HTMLDivElement, initial, changes) =>
-		Stream.callback<AppMessage>((queue) =>
+		Stream.callback<SidebarMessage>((queue) =>
 			Effect.gen(function* () {
 				const track = node.querySelector<HTMLElement>(".profile-track")
 				if (track === null) return
@@ -238,7 +239,7 @@ export const SwipeProfiles = Mount.makeStream(
 							const id = ids[next]
 							if (next !== from && id !== undefined) {
 								index = next
-								Queue.offerUnsafe(queue, AppMessage.SwipedToProfile({ id }))
+								Queue.offerUnsafe(queue, SidebarMessage.SwipedToProfile({ id }))
 							}
 							const offset = shown
 							const over = showing
@@ -322,7 +323,7 @@ export const TrackOffScreenTabs = Mount.makeStream(
 	"TrackOffScreenTabs",
 	{ args: { arrangement: Schema.String, profile: ProfileId } },
 	(node: HTMLDivElement, _initial, changes) =>
-		Stream.callback<AppMessage>((queue) =>
+		Stream.callback<SidebarMessage>((queue) =>
 			Effect.gen(function* () {
 				/** The stretch of the list, in its scrolled pixels, that the last report covered. */
 				let covered = { top: 0, bottom: -1 }
@@ -354,7 +355,7 @@ export const TrackOffScreenTabs = Mount.makeStream(
 					const key = offScreen.join(" ")
 					if (key === reported) return
 					reported = key
-					Queue.offerUnsafe(queue, AppMessage.ScrolledTabs({ offScreen }))
+					Queue.offerUnsafe(queue, SidebarMessage.ScrolledTabs({ offScreen }))
 				}
 				let frame = 0
 				const later = (always: boolean) => {
@@ -391,7 +392,7 @@ export const TrackOffScreenTabs = Mount.makeStream(
  * only after the frame it draws for the click, so the page would come a frame later.
  */
 export const SelectAtOnce = Mount.makeStream("SelectAtOnce", { args: {} }, (node: HTMLElement) =>
-	Stream.callback<AppMessage, never, ShellBridge>(() =>
+	Stream.callback<SidebarMessage, never, ShellBridge>(() =>
 		Effect.gen(function* () {
 			const bridge = yield* ShellBridge
 			const clicked = (event: MouseEvent) => {

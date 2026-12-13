@@ -24,22 +24,25 @@ import { makeRowCache } from "../row-cache.ts"
 import { TAB_DRAG } from "../SplitDrop.ts"
 import { titleOf } from "../tabs.ts"
 import { accentOf, iconTone, shownTheme, tintStyle } from "../theme.ts"
-import { AppMessage, FOLDER_DRAG, type H, TabNameInput } from "./def.ts"
+import { FOLDER_DRAG, SidebarMessage, type SidebarH as H, TabNameInput } from "./sidebar-def.ts"
 
 /** What a drop of the sidebar's own drag on `slot` says: the tab or folder it carries, landing there. */
 export const droppedOn = (data: Readonly<Record<string, string>>, slot: DropSlot) => {
 	const tab = data[TAB_DRAG]
 	const folder = data[FOLDER_DRAG]
 	if (tab !== undefined)
-		return AppMessage.Dropped({ item: Dragged.cases.Tab.make({ id: TabId.make(tab) }), slot })
+		return SidebarMessage.Dropped({ item: Dragged.cases.Tab.make({ id: TabId.make(tab) }), slot })
 	if (folder !== undefined)
-		return AppMessage.Dropped({ item: Dragged.cases.Folder.make({ id: FolderId.make(folder) }), slot })
+		return SidebarMessage.Dropped({
+			item: Dragged.cases.Folder.make({ id: FolderId.make(folder) }),
+			slot,
+		})
 	return undefined
 }
 
 /** Enter and Escape in a name being typed, unless they are an input method's, which is composing. */
 export const nameKey =
-	(pressedEnter: AppMessage, pressedEscape: AppMessage) =>
+	(pressedEnter: SidebarMessage, pressedEscape: SidebarMessage) =>
 	({ key, composing }: { readonly key: string; readonly composing: boolean }) =>
 		composing ? undefined : key === "Enter" ? pressedEnter : key === "Escape" ? pressedEscape : undefined
 
@@ -60,9 +63,12 @@ export const TabNameField = (h: H, tab: Tab, typed: string | null) =>
 			maxlength: String(TAB_NAME_MAX),
 		})
 		.value(typed ?? titleOf(tab))
-		.on("input", ({ value }) => AppMessage.TypedTabName({ value }))
-		.on("keydown", nameKey(AppMessage.PressedEnterInTabName(), AppMessage.PressedEscapeInTabName()))
-		.on("blur", AppMessage.BlurredTabName())
+		.on("input", ({ value }) => SidebarMessage.TypedTabName({ value }))
+		.on(
+			"keydown",
+			nameKey(SidebarMessage.PressedEnterInTabName(), SidebarMessage.PressedEscapeInTabName()),
+		)
+		.on("blur", SidebarMessage.BlurredTabName())
 
 /**
  * The drag source and drop target every tab is: `slotAt` says where a drop on it lands, from where the
@@ -82,7 +88,7 @@ const DraggableTab = <B extends ReturnType<H["li"]["class"]>>(
 			accepts: tab.zone === "Pinned" ? [TAB_DRAG, FOLDER_DRAG] : [TAB_DRAG],
 			dropEffect: "move",
 		})
-		.on("dragover", (box) => AppMessage.DraggedOver({ slot: slotAt(box) }))
+		.on("dragover", (box) => SidebarMessage.DraggedOver({ slot: slotAt(box) }))
 		.on("drop", (box) => droppedOn(box.data, slotAt(box)))
 		.attr("data-tab", tab.id)
 		.style({ ...style, viewTransitionName: named ? `tab-${tab.id}` : "none" })
@@ -94,12 +100,12 @@ const DraggableTab = <B extends ReturnType<H["li"]["class"]>>(
 const TabDragSource = <B extends ReturnType<H["li"]["class"]>>(builder: B, tab: Tab) =>
 	builder
 		.draggable({ [TAB_DRAG]: tab.id }, { effectAllowed: "move" })
-		.on("dragstart", AppMessage.StartedDraggingTab({ id: tab.id }))
-		.on("dragend", AppMessage.EndedDragging())
+		.on("dragstart", SidebarMessage.StartedDraggingTab({ id: tab.id }))
+		.on("dragend", SidebarMessage.EndedDragging())
 		.on("mouseup", ({ button }) =>
-			button === 1 ? AppMessage.MiddleClickedTab({ id: tab.id }) : undefined,
+			button === 1 ? SidebarMessage.MiddleClickedTab({ id: tab.id }) : undefined,
 		)
-		.on("contextmenu", ({ x, y }) => AppMessage.RightClickedTab({ id: tab.id, x, y }), {
+		.on("contextmenu", ({ x, y }) => SidebarMessage.RightClickedTab({ id: tab.id, x, y }), {
 			preventDefault: true,
 		})
 
@@ -127,7 +133,7 @@ export const DropZone = <B extends ReturnType<H["div"]["class"]>>(builder: B, sl
 			accepts: slot._tag === "Zone" ? [TAB_DRAG] : [TAB_DRAG, FOLDER_DRAG],
 			dropEffect: "move",
 		})
-		.on("dragover", () => AppMessage.DraggedOver({ slot }))
+		.on("dragover", () => SidebarMessage.DraggedOver({ slot }))
 		.on("drop", ({ data }) => droppedOn(data, slot))
 
 const dropClass = (
@@ -248,7 +254,7 @@ const FavoriteTileOf = (h: H, tab: Tab, index: number, pane: Pane, drop: string 
 				"aria-current": tab.id === pane.activeTabId ? "page" : undefined,
 			})
 			.attr("data-select-tab", tab.id)
-			.on("click", AppMessage.ClickedTab({ id: tab.id }))
+			.on("click", SidebarMessage.ClickedTab({ id: tab.id }))
 			.children(Favicon(h, tab)),
 	)
 }
@@ -332,9 +338,9 @@ const TabRowContent = (h: H, tab: Tab, pane: Pane) => {
 			.class("tab-select")
 			.attrs({ title: tab.url, "aria-current": tab.id === pane.activeTabId ? "page" : undefined })
 			.attr("data-select-tab", tab.id)
-			.on("click", AppMessage.ClickedTab({ id: tab.id }))
+			.on("click", SidebarMessage.ClickedTab({ id: tab.id }))
 			.on("dblclick", () =>
-				tab.zone === "Pinned" ? AppMessage.DoubleClickedTab({ id: tab.id }) : undefined,
+				tab.zone === "Pinned" ? SidebarMessage.DoubleClickedTab({ id: tab.id }) : undefined,
 			)
 			.children(
 				Favicon(h, tab),
@@ -351,8 +357,8 @@ const TabRowContent = (h: H, tab: Tab, pane: Pane) => {
 			.on(
 				"click",
 				removes
-					? AppMessage.ClickedRemoveTab({ id: tab.id })
-					: AppMessage.ClickedCloseTab({ id: tab.id }),
+					? SidebarMessage.ClickedRemoveTab({ id: tab.id })
+					: SidebarMessage.ClickedCloseTab({ id: tab.id }),
 			)
 			.children(
 				h.span
@@ -372,7 +378,7 @@ const TabSound = (h: H, tab: Tab) =>
 			"aria-label": tab.muted ? `Unmute ${titleOf(tab)}` : `Mute ${titleOf(tab)}`,
 			title: tab.muted ? "Unmute Tab" : "Mute Tab",
 		})
-		.on("click", AppMessage.ClickedTabSound({ id: tab.id }))
+		.on("click", SidebarMessage.ClickedTabSound({ id: tab.id }))
 		.children(Icon(h, tab.muted ? "muted" : "sound"))
 
 /**
@@ -400,7 +406,7 @@ const SplitPart = (h: H, tab: Tab, pane: Pane) =>
 				"aria-current": tab.id === pane.activeTabId ? "page" : undefined,
 			})
 			.attr("data-select-tab", tab.id)
-			.on("click", AppMessage.ClickedTab({ id: tab.id }))
+			.on("click", SidebarMessage.ClickedTab({ id: tab.id }))
 			.children(
 				Favicon(h, tab),
 				h.span.class("tab-title").children(titleOf(tab)),
@@ -409,7 +415,7 @@ const SplitPart = (h: H, tab: Tab, pane: Pane) =>
 		h.button
 			.class("tab-close")
 			.attr("aria-label", `Close ${titleOf(tab)}`)
-			.on("click", AppMessage.ClickedCloseTab({ id: tab.id }))
+			.on("click", SidebarMessage.ClickedCloseTab({ id: tab.id }))
 			.children(Icon(h, "close")),
 	)
 
@@ -432,7 +438,7 @@ export const SplitRow = (
 			accepts: first.zone === "Pinned" ? [TAB_DRAG, FOLDER_DRAG] : [TAB_DRAG],
 			dropEffect: "move",
 		})
-		.on("dragover", (box) => AppMessage.DraggedOver({ slot: slotAt(box) }))
+		.on("dragover", (box) => SidebarMessage.DraggedOver({ slot: slotAt(box) }))
 		.on("drop", (box) => droppedOn(box.data, slotAt(box)))
 		.attrs({ "data-tab": first.id, "aria-label": "Split View" })
 		.style({ viewTransitionName: pane.named(first.id) ? `tab-${first.id}` : "none" })
@@ -497,7 +503,7 @@ export const TodayRows = (h: H, today: ReadonlyArray<Tab>, groups: ReadonlyArray
 						h.button
 							.class("tab-group-toggle")
 							.attrs({ "aria-expanded": String(!group.collapsed), title: group.name })
-							.on("click", AppMessage.ClickedGroupHeader({ id: group.id }))
+							.on("click", SidebarMessage.ClickedGroupHeader({ id: group.id }))
 							.children(
 								h.span.class("tab-group-dot"),
 								h.span.class("tab-group-name").children(group.name),
@@ -506,7 +512,7 @@ export const TodayRows = (h: H, today: ReadonlyArray<Tab>, groups: ReadonlyArray
 						h.button
 							.class("tab-close")
 							.attr("aria-label", `Close the tabs in ${group.name}`)
-							.on("click", AppMessage.ClickedCloseGroup({ id: group.id }))
+							.on("click", SidebarMessage.ClickedCloseGroup({ id: group.id }))
 							.children(Icon(h, "close")),
 					),
 					!group.collapsed &&

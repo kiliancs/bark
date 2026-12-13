@@ -4,14 +4,14 @@
  */
 import { type NowPlaying } from "@bark/protocol"
 import { type Glyph, Icon } from "../Icon.ts"
-import { AppMessage, type H } from "./def.ts"
+import { SidebarMessage, type SidebarH as H } from "./sidebar-def.ts"
 
 /** `transport` skips tracks, `primary` plays and pauses, `sound` mutes: each has its place in the row. */
 const MediaButton = (
 	h: H,
 	glyph: Glyph,
 	label: string,
-	message: AppMessage,
+	message: SidebarMessage,
 	role: "transport" | "primary" | "sound" = "transport",
 ) =>
 	h.button
@@ -61,12 +61,12 @@ const MediaPlayer = (h: H, media: NowPlaying, depth: number) => {
 			h.button
 				.class("media-close")
 				.attrs({ "aria-label": "Close Player", title: "Close Player" })
-				.on("click", AppMessage.ClickedMediaClose({ id }))
+				.on("click", SidebarMessage.ClickedMediaClose({ id }))
 				.children(Icon(h, "close")),
 			h.button
 				.class("media-open")
 				.attr("title", `Go to ${media.title}`)
-				.on("click", AppMessage.ClickedMediaPlayer({ id }))
+				.on("click", SidebarMessage.ClickedMediaPlayer({ id }))
 				.children(
 					MediaArtwork(h, media),
 					h.span
@@ -83,31 +83,31 @@ const MediaPlayer = (h: H, media: NowPlaying, depth: number) => {
 						h,
 						"previous",
 						"Previous Track",
-						AppMessage.ClickedMediaPrevious({ id }),
+						SidebarMessage.ClickedMediaPrevious({ id }),
 					).disabled(!media.canPrevious),
 					media.playing
 						? MediaButton(
 								h,
 								"pause-solid",
 								"Pause",
-								AppMessage.ClickedMediaPause({ id }),
+								SidebarMessage.ClickedMediaPause({ id }),
 								"primary",
 							)
 						: MediaButton(
 								h,
 								"play-solid",
 								"Play",
-								AppMessage.ClickedMediaPlay({ id }),
+								SidebarMessage.ClickedMediaPlay({ id }),
 								"primary",
 							),
-					MediaButton(h, "next", "Next Track", AppMessage.ClickedMediaNext({ id })).disabled(
+					MediaButton(h, "next", "Next Track", SidebarMessage.ClickedMediaNext({ id })).disabled(
 						!media.canNext,
 					),
 					MediaButton(
 						h,
 						media.muted ? "muted" : "sound",
 						media.muted ? "Unmute" : "Mute",
-						AppMessage.ClickedMediaSound({ id }),
+						SidebarMessage.ClickedMediaSound({ id }),
 						"sound",
 					),
 				),

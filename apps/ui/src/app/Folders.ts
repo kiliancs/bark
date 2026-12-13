@@ -15,7 +15,7 @@ import { Match } from "effect"
 import { Icon } from "../Icon.ts"
 import { activeWithin, DropSlot, type PinnedRow, slotOnFolder } from "../pinned.ts"
 import { TAB_DRAG } from "../SplitDrop.ts"
-import { AppMessage, FOLDER_DRAG, FolderNameInput, type H } from "./def.ts"
+import { FOLDER_DRAG, FolderNameInput, SidebarMessage, type SidebarH as H } from "./sidebar-def.ts"
 import {
 	type Box,
 	droppedOn,
@@ -82,8 +82,8 @@ const FolderHeading = (h: H, folder: PinnedFolder, pane: Pane) => {
 			h.button
 				.class("pinned-folder-toggle")
 				.attrs({ "aria-expanded": String(!folder.collapsed), title: folder.name })
-				.on("click", AppMessage.ClickedFolderHeader({ id: folder.id }))
-				.on("dblclick", AppMessage.DoubleClickedFolderName({ id: folder.id }))
+				.on("click", SidebarMessage.ClickedFolderHeader({ id: folder.id }))
+				.on("dblclick", SidebarMessage.DoubleClickedFolderName({ id: folder.id }))
 				.children(glyph, h.span.class("pinned-folder-name").children(folder.name)),
 		]
 	return [
@@ -100,12 +100,15 @@ const FolderHeading = (h: H, folder: PinnedFolder, pane: Pane) => {
 				maxlength: String(FOLDER_NAME_MAX),
 			})
 			.value(pane.folderName ?? folder.name)
-			.on("input", ({ value }) => AppMessage.TypedFolderName({ value }))
+			.on("input", ({ value }) => SidebarMessage.TypedFolderName({ value }))
 			.on(
 				"keydown",
-				nameKey(AppMessage.PressedEnterInFolderName(), AppMessage.PressedEscapeInFolderName()),
+				nameKey(
+					SidebarMessage.PressedEnterInFolderName(),
+					SidebarMessage.PressedEscapeInFolderName(),
+				),
 			)
-			.on("blur", AppMessage.BlurredFolderName()),
+			.on("blur", SidebarMessage.BlurredFolderName()),
 	]
 }
 
@@ -135,12 +138,12 @@ function FolderView(
 			h.div
 				.class("pinned-folder-header", into && "drop-into")
 				.draggable({ [FOLDER_DRAG]: folder.id }, { effectAllowed: "move" })
-				.on("dragstart", AppMessage.StartedDraggingFolder({ id: folder.id }))
-				.on("dragend", AppMessage.EndedDragging())
+				.on("dragstart", SidebarMessage.StartedDraggingFolder({ id: folder.id }))
+				.on("dragend", SidebarMessage.EndedDragging())
 				.dropTarget({ accepts: [TAB_DRAG, FOLDER_DRAG], dropEffect: "move" })
-				.on("dragover", (box) => AppMessage.DraggedOver({ slot: slotAt(box) }))
+				.on("dragover", (box) => SidebarMessage.DraggedOver({ slot: slotAt(box) }))
 				.on("drop", (box) => droppedOn(box.data, slotAt(box)))
-				.on("contextmenu", ({ x, y }) => AppMessage.RightClickedFolder({ id: folder.id, x, y }), {
+				.on("contextmenu", ({ x, y }) => SidebarMessage.RightClickedFolder({ id: folder.id, x, y }), {
 					preventDefault: true,
 				})
 				.style({ viewTransitionName: pane.named(folder.id) ? `folder-${folder.id}` : "none" })
@@ -216,7 +219,7 @@ const LiveFolderStatusView = (h: H, folder: LiveFolder) =>
 			h.button
 				.class("live-folder-key")
 				.attrs({ "aria-label": "Sign in to GitHub", title: "Sign in to GitHub" })
-				.on("click", AppMessage.ClickedLiveFolderKey({ id: folder.id }))
+				.on("click", SidebarMessage.ClickedLiveFolderKey({ id: folder.id }))
 				.children(Icon(h, "key")),
 		),
 		Match.when("Loading", () =>
@@ -254,7 +257,7 @@ export const LiveFolderView = (h: H, folder: LiveFolder, activeUrl: string | nul
 	return h.div
 		.key(folder.id)
 		.class("live-folder", folder.collapsed && "collapsed")
-		.on("contextmenu", ({ x, y }) => AppMessage.RightClickedLiveFolder({ id: folder.id, x, y }), {
+		.on("contextmenu", ({ x, y }) => SidebarMessage.RightClickedLiveFolder({ id: folder.id, x, y }), {
 			preventDefault: true,
 		})
 		.children(
@@ -262,7 +265,7 @@ export const LiveFolderView = (h: H, folder: LiveFolder, activeUrl: string | nul
 				h.button
 					.class("live-folder-toggle")
 					.attrs({ "aria-expanded": String(!folder.collapsed), title: folder.name })
-					.on("click", AppMessage.ClickedLiveFolderHeader({ id: folder.id }))
+					.on("click", SidebarMessage.ClickedLiveFolderHeader({ id: folder.id }))
 					.children(Icon(h, "folder"), h.span.class("live-folder-name").children(folder.name)),
 				LiveFolderStatusView(h, folder),
 			),
@@ -288,7 +291,10 @@ export const LiveFolderView = (h: H, folder: LiveFolder, activeUrl: string | nul
 									})
 									.on(
 										"click",
-										AppMessage.ClickedLiveFolderItem({ id: folder.id, url: item.url }),
+										SidebarMessage.ClickedLiveFolderItem({
+											id: folder.id,
+											url: item.url,
+										}),
 									)
 									.children(
 										h.span

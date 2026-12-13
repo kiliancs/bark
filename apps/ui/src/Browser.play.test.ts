@@ -223,3 +223,70 @@ it.each([
 		}),
 	),
 )
+
+it("reuses the full sidebar on Minimal hover with current URL, profile switching and context menus", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			const tabId = browser.openTab("https://docs.example.org/guide", true, "Today")
+			browser.run({ _tag: "SetAddressBar", place: "Sidebar" })
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			browser.runUserAction("NewPrivateProfile", "Ui")
+			yield* publish
+			browser.run({ _tag: "CloseOverlay" })
+			yield* publish
+			yield* TestClock.adjust(PALETTE_EXIT_MS)
+			yield* publish
+
+			const secondProfile = browser.state().activeProfileId
+			const firstProfile = browser.state().profiles.find((p) => p.id !== secondProfile)
+			expect(firstProfile).toBeDefined()
+			if (firstProfile === undefined) return
+			browser.run({ _tag: "SelectProfile", id: firstProfile.id })
+			yield* publish
+
+			// Hovering the minimal rail opens the floating Sidebar in the overlay view.
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Shows the current URL in the sidebar address bar, not just a static search button.
+			const address = HtmlLocator.role("button", { name: "Search or enter URL" })
+			yield* play.expect(address).toExist()
+			yield* play.expect(Locator.text("docs.example.org")).toExist()
+			yield* play.expect(HtmlLocator.role("button", { name: "Copy Link" })).toExist()
+
+			// Right-clicking a tab opens its context menu while keeping the floating sidebar mounted.
+			yield* play.fire(Locator.attr("data-tab", tabId), "contextmenu", { x: 40, y: 120 })
+			yield* publish
+			yield* play.expect(HtmlLocator.role("menu")).toExist()
+			yield* play.expect(Locator.tag("aside")).toExist()
+			yield* play.click(HtmlLocator.role("menuitem", { name: "Pin Tab" }))
+			yield* publish
+			expect(browser.state().tabs.find((tab) => tab.id === tabId)?.zone).toBe("Pinned")
+
+			// Re-hovering allows switching profiles from the bottom bar.
+			yield* TestClock.adjust(PALETTE_EXIT_MS)
+			yield* publish
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			const otherProfile = browser.state().profiles.find((p) => p.id === secondProfile)
+			expect(otherProfile).toBeDefined()
+			if (otherProfile === undefined) return
+			yield* play.click(HtmlLocator.role("button", { name: otherProfile.name }))
+			yield* publish
+			expect(browser.state().activeProfileId).toBe(secondProfile)
+		}),
+	))
+
+it("preserves favorites grid height in Minimal mode so tabs keep their vertical position", () =>
+	withBrowserPlay(({ app }, browser) =>
+		Effect.gen(function* () {
+			browser.openTab("https://one.example/", true, "Favorite")
+			browser.openTab("https://two.example/", false, "Favorite")
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+			yield* app
+				.expect(Locator.attr("class", "favorites-zone"))
+				.toHaveAttribute("style", /--favorites-height:\s*48px/)
+		}),
+	))
