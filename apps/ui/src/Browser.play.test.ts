@@ -11,6 +11,7 @@ import { TAB_DRAG } from "./SplitDrop.ts"
 import { Overlay } from "./Overlay.ts"
 import { bridgeFrom, ShellBridge } from "./ShellBridge.ts"
 import { PALETTE_EXIT_MS, THEME_EDITOR_EXIT_MS } from "./overlay-exit.ts"
+import { HOVER_LEAVE_GRACE_MS } from "./Sidebar.ts"
 import { withBrowser, memoryBrowser } from "../../shell/src/engine/portable/test-browser.ts"
 import type { memoryEngine } from "../../shell/src/engine/portable/memory.ts"
 import type { Browser } from "../../shell/src/browser.ts"
@@ -288,5 +289,43 @@ it("preserves favorites grid height in Minimal mode so tabs keep their vertical 
 			yield* app
 				.expect(Locator.attr("class", "favorites-zone"))
 				.toHaveAttribute("style", /--favorites-height:\s*48px/)
+		}),
+	))
+
+it("keeps the floating sidebar open when closing a tab and applies a grace period on mouse leave", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			browser.openTab("https://keep.example/", true, "Today")
+			browser.openTab("https://close-me.example/", false, "Today")
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Closing a tab via the x button (and any synthetic mouseleave inside the sidebar) keeps it open.
+			yield* play.click(HtmlLocator.role("button", { name: "Close close-me.example" }))
+			yield* play.fire(Locator.tag("aside"), "mouseleave", { x: 220, y: 140 })
+			yield* TestClock.adjust(HOVER_LEAVE_GRACE_MS + 50)
+			yield* publish
+			expect(browser.state().tabs.some((tab) => tab.url === "https://close-me.example/")).toBe(false)
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Exiting the sidebar starts the grace period; re-entering before it expires cancels collapse.
+			yield* play.fire(Locator.tag("aside"), "mouseleave", { x: 280, y: 140 })
+			yield* TestClock.adjust(Math.floor(HOVER_LEAVE_GRACE_MS / 2))
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(true)
+			yield* play.fire(Locator.tag("aside"), "mouseenter", { x: 200, y: 140 })
+			yield* TestClock.adjust(HOVER_LEAVE_GRACE_MS + 50)
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Staying outside past the grace period collapses the floating sidebar.
+			yield* play.fire(Locator.tag("aside"), "mouseleave", { x: 280, y: 140 })
+			yield* TestClock.adjust(HOVER_LEAVE_GRACE_MS)
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(false)
 		}),
 	))

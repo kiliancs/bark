@@ -122,6 +122,36 @@ class WaitForHoverIntent extends Command.Service<WaitForHoverIntent>()("bucket/W
 }
 
 /**
+ * How long the floating hover sidebar stays open after the pointer exits, so brief slips off the edge
+ * don't immediately hide it.
+ */
+export const HOVER_LEAVE_GRACE_MS = 220
+
+/** Waits out the floating sidebar's leave grace period (`HOVER_LEAVE_GRACE_MS`). */
+class WaitBeforeCollapse extends Command.Service<WaitBeforeCollapse>()("sidebar/WaitBeforeCollapse", {
+	args: {},
+	success: SidebarMessage,
+	mode: "switch",
+}) {
+	static readonly layer = this.toLayer(
+		Effect.succeed(() =>
+			Effect.sleep(HOVER_LEAVE_GRACE_MS).pipe(Effect.as(SidebarMessage.CompletedWaitBeforeCollapse())),
+		),
+	)
+}
+
+/**
+ * Whether `x`, `y` (viewport coordinates) are still inside the floating sidebar's box. Closing a tab
+ * or running a view transition removes or covers the node under the pointer and causes Chromium to
+ * emit a synthetic `mouseleave` whose coordinates remain inside the sidebar.
+ */
+const isInsideFloatingSidebar = (x: number, y: number, sidebarWidth: number) => {
+	const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 0
+	const insideY = y > 0 && (viewportHeight <= 0 || y < viewportHeight - 1)
+	return x > 0 && x < sidebarWidth && insideY
+}
+
+/**
  * Which tabs there are, in what order and where: a change to it (pinning, a drop, a close) animates; a new
  * title or a page loading doesn't, so those commit at once.
  */
@@ -572,6 +602,7 @@ const SidebarNoDeps = SidebarDef.make({
 		copiedLink: false,
 		reloads: 0,
 		hoveringBucket: false,
+		leavingHover: false,
 		offScreen: [],
 		selecting: null,
 		renaming: null,
@@ -587,12 +618,13 @@ const SidebarNoDeps = SidebarDef.make({
 			// A tab clicked a moment ago stays drawn selected while the states sent before the click arrive.
 			const selecting = stillSelecting($.model.selecting, sent)
 			const state = selecting === null ? sent : withActive(sent, selecting.id)
+			const leavingHover = state.sidebarHovered && state.overlay === null ? $.model.leavingHover : false
 			// A drop on the page's edge can take the dragged row away before its `dragend` comes, which then
 			// never does: the drag is over once the edges stop taking it.
 			const dropped = hasOverlay($.model.browser, "SplitDrop") && !hasOverlay(state, "SplitDrop")
 			const evolved = dropped
-				? $.evolve({ browser: state, selecting, dragging: null, dropSlot: null })
-				: $.evolve({ browser: state, selecting })
+				? $.evolve({ browser: state, selecting, leavingHover, dragging: null, dropSlot: null })
+				: $.evolve({ browser: state, selecting, leavingHover })
 			const arranged =
 				$.props.variant !== "Minimal" &&
 				$.model.browser !== null &&
@@ -740,14 +772,33 @@ const SidebarNoDeps = SidebarDef.make({
 			$.model.browser.overlay === null
 				? $.run(send(ShellCommand.cases.SetSidebarHovered.make({ hovered: true })))
 				: $.model,
-		LeftFloatingSidebar: ($) =>
-			$.props.variant === "Floating" &&
-			$.model.browser?.overlay === null &&
-			$.model.dragging === null &&
-			$.model.renaming === null &&
-			$.model.renamingTab === null
-				? $.run(send(ShellCommand.cases.SetSidebarHovered.make({ hovered: false })))
-				: $.model,
+		EnteredFloatingSidebar: ($) => ($.model.leavingHover ? $.evolve({ leavingHover: false }) : $.model),
+		LeftFloatingSidebar: ($, { x, y }) => {
+			if (
+				$.props.variant !== "Floating" ||
+				$.model.browser?.overlay !== null ||
+				$.model.dragging !== null ||
+				$.model.renaming !== null ||
+				$.model.renamingTab !== null
+			)
+				return $.model
+			if (isInsideFloatingSidebar(x, y, $.model.browser.sidebarWidth ?? SIDEBAR_WIDTH)) return $.model
+			return $.evolve({ leavingHover: true }).run(WaitBeforeCollapse.make({}))
+		},
+		CompletedWaitBeforeCollapse: ($) => {
+			if (!$.model.leavingHover) return $.model
+			if (
+				$.props.variant !== "Floating" ||
+				$.model.browser?.overlay !== null ||
+				$.model.dragging !== null ||
+				$.model.renaming !== null ||
+				$.model.renamingTab !== null
+			)
+				return $.evolve({ leavingHover: false })
+			return $.evolve({ leavingHover: false }).run(
+				send(ShellCommand.cases.SetSidebarHovered.make({ hovered: false })),
+			)
+		},
 		ClickedBack: ($) => $.run(runAction("GoBack")),
 		ClickedForward: ($) => $.run(runAction("GoForward")),
 		ClickedReload: ($) => $.evolve({ reloads: $.model.reloads + 1 }).run(runAction("Reload")),
@@ -870,10 +921,14 @@ const SidebarNoDeps = SidebarDef.make({
 				)
 				.onMount(SelectAtOnce({}))
 				.on("mouseenter", () =>
-					props.variant === "Minimal" ? SidebarMessage.EnteredMinimalSidebar() : undefined,
+					props.variant === "Minimal"
+						? SidebarMessage.EnteredMinimalSidebar()
+						: props.variant === "Floating"
+							? SidebarMessage.EnteredFloatingSidebar()
+							: undefined,
 				)
-				.on("mouseleave", () =>
-					props.variant === "Floating" ? SidebarMessage.LeftFloatingSidebar() : undefined,
+				.on("mouseleave", ({ x, y }) =>
+					props.variant === "Floating" ? SidebarMessage.LeftFloatingSidebar({ x, y }) : undefined,
 				)
 				// Hidden, it slides away but stays in the page, out of reach of the pointer and the keyboard.
 				.prop("inert", props.variant === "Docked" && browser?.sidebarVisible === false)
@@ -952,6 +1007,7 @@ export const Sidebar = SidebarNoDeps.pipe(
 			WaitAfterCopy.layer,
 			ExpireSelecting.layer,
 			WaitForHoverIntent.layer,
+			WaitBeforeCollapse.layer,
 		),
 	),
 )
