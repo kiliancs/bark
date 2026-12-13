@@ -164,6 +164,7 @@ bunx @electron/packager@18.4.4 $WORK/app Kark \
 APP=$WORK/out/Kark-darwin-$ARCH/Kark.app
 [[ -f $APP/Contents/Resources/app.asar && ! -e $APP/Contents/Resources/app ]] || { echo "Kark.app is not packed into app.asar" >&2; exit 1; }
 plutil -extract ElectronAsarIntegrity xml1 -o /dev/null $APP/Contents/Info.plist || { echo "Info.plist carries no hash of app.asar" >&2; exit 1; }
+plutil -replace NSLocalNetworkUsageDescription -string "Kark connects to apps and devices on your local network when you allow a site." $APP/Contents/Info.plist
 if [[ -n $HAS_ASSETS_CAR ]]; then
 	cp $WORK/icon/Assets.car $APP/Contents/Resources/
 	plutil -replace CFBundleIconName -string Bark $APP/Contents/Info.plist
