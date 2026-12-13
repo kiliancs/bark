@@ -218,6 +218,7 @@ import { markdownLink } from "./markdown.ts"
 import { makeQuit } from "./quit.ts"
 import { edgeColorOf, PAGE_EDGE_HEIGHT } from "./page-color.ts"
 import { isWebLink, opensFromPage, sameSite } from "./link-sites.ts"
+import { AdBlocker, adBlockerHostOf } from "./adblocker.ts"
 import { LinkGate } from "./link-gate.ts"
 import { LinkRouter } from "./link-router.ts"
 import { type ExternalLink, IncomingLinks } from "./links.ts"
@@ -475,6 +476,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const incomingLinks = yield* IncomingLinks
 		const linkRouter = yield* LinkRouter
 		const linkGate = yield* LinkGate
+		const adBlocker = yield* AdBlocker
 		const updater = yield* Updater
 		const telemetry = yield* Telemetry
 		/** Runs what the engine's callbacks start, which are not Effects, with the layer's services. */
@@ -488,6 +490,11 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const write = (file: string, text: string) => void runFork(storage.save(file, text))
 		const userData = desktop.path("userData")
 		yield* linkRouter.load(userData)
+		yield* adBlocker.load(userData)
+		const stopAdBlockerUpdates = adBlocker.onChange(() => {
+			if (!tearingDown() && overlay?._tag === "SiteControls") publish()
+		})
+		yield* Effect.addFinalizer(() => Effect.sync(stopAdBlockerUpdates))
 		const windowMode = yield* windowModeOf(process.env)
 		/** Shows a window as `BARK_WINDOW` says: in front, behind the current app, or not at all. */
 		const showIn = (target: HostWindow) =>
@@ -846,6 +853,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const siteOf = (contents: Page): Site => {
 			const url = contents.url()
 			const origin = originOf(url)
+			const adHost = adBlockerHostOf(url)
 			return {
 				origin,
 				permissions: permissionsFor(profile.decisions, origin),
@@ -853,6 +861,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				zoom: Math.round(contents.zoom() * 100),
 				boostHost: boostHostOf(url),
 				boost: boostFor(ownerOf(contents).boosts, url) ?? null,
+				adBlockerDisabled: adHost !== null && !adBlocker.isEnabledForHost(adHost),
+				blockedCount: adBlocker.blockedCountFor(contents.id),
 			}
 		}
 
@@ -1043,6 +1053,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			routingRules: linkRouter.snapshot().rules,
 			externalLinkPolicy: linkRouter.snapshot().externalPolicy,
 			pendingLink: linkGate.current(),
+			adBlockerEnabled: adBlocker.snapshot().enabled,
+			adBlockerDisabledHosts: adBlocker.snapshot().disabledHosts,
 			toast: overlayFits === "Toast" ? toast : null,
 			windowButtons: windowButtonsOf({
 				drawn: drawnButtons,
@@ -5201,6 +5213,28 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
 				SetSidebarMode: ({ mode }) => setSidebarMode(mode),
 				SetSidebarHovered: ({ hovered }) => setSidebarHovered(hovered),
+				SetAdBlockerEnabled: ({ enabled }) =>
+					void runFork(
+						adBlocker.setEnabled(enabled).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									publish()
+									active()?.reload()
+								}),
+							),
+						),
+					),
+				SetSiteAdBlocker: ({ host, enabled }) =>
+					void runFork(
+						adBlocker.setHostEnabled(host, enabled).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									publish()
+									active()?.reload()
+								}),
+							),
+						),
+					),
 			})
 
 		const {

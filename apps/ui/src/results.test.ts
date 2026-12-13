@@ -107,6 +107,8 @@ const browser: BrowserState = {
 	routingRules: [],
 	externalLinkPolicy: "LittleArcActiveProfile",
 	pendingLink: null,
+	adBlockerEnabled: true,
+	adBlockerDisabledHosts: [],
 }
 
 const archived = (id: string, title: string, url: string): ArchivedTab => ({

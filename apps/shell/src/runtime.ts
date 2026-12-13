@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { Arc } from "./arc-import.ts"
 import { Chromium } from "./chromium-import.ts"
+import { AdBlocker, AdBlockerHost } from "./adblocker.ts"
 import { ArchiveStore } from "./archive.ts"
 import { LinkGate } from "./link-gate.ts"
 import { LinkRouter } from "./link-router.ts"
@@ -25,7 +26,7 @@ const browserRuntime = ({
 	haptics = Haptics.layer,
 } = {}) =>
 	Browser.layer.pipe(
-		Layer.provide(Layer.mergeAll(ArchiveStore.layer, LinkRouter.layer, LinkGate.layer)),
+		Layer.provide(Layer.mergeAll(ArchiveStore.layer, LinkRouter.layer, LinkGate.layer, AdBlocker.layer)),
 		Layer.provideMerge(
 			Layer.mergeAll(
 				arc,
@@ -47,5 +48,12 @@ export const BrowserRuntime = browserRuntime()
 /** A host under test supplies only Engine, WindowHost, UiHost and Desktop. */
 export const developmentBrowser = (url = "about:blank", services?: Parameters<typeof browserRuntime>[0]) =>
 	browserRuntime(services).pipe(
-		Layer.provide(Layer.mergeAll(Layer.succeed(StartUrl, url), Updater.development, IncomingLinks.empty)),
+		Layer.provide(
+			Layer.mergeAll(
+				Layer.succeed(StartUrl, url),
+				Updater.development,
+				IncomingLinks.empty,
+				AdBlockerHost.noop,
+			),
+		),
 	)

@@ -70,6 +70,8 @@ describe("addressAnchor", () => {
 		routingRules: [],
 		externalLinkPolicy: "LittleArcActiveProfile",
 		pendingLink: null,
+		adBlockerEnabled: true,
+		adBlockerDisabledHosts: [],
 	} as const
 
 	it("hangs from the top bar's address, after the sidebar and the four buttons", () => {

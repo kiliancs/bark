@@ -12,6 +12,8 @@ import { makeGate, MAX_STRAYS, STARTUP_LOG, startupFailureMessage } from "./fail
 import { quitWithoutAsking } from "./engine/electron/quitting.ts"
 import { SyncHost } from "./sync/vault.ts"
 import { BrowserRuntime } from "./runtime.ts"
+import { AdBlockerHost } from "./adblocker.ts"
+import { listenForAdBlockerSessions } from "./engine/electron/adblocker-host.ts"
 import { IncomingLinks } from "./links.ts"
 import { listenForLinks } from "./electron-links.ts"
 import { installMenu } from "./menu.ts"
@@ -96,6 +98,7 @@ crashReporter.start({ uploadToServer: false })
 
 // Before anything else: the link another app launched Bark to open arrives before the app is ready.
 const links = listenForLinks(process.argv)
+const adBlockerHost = listenForAdBlockerSessions()
 
 // One browser per profile: a second launch would fight the first over its storage.
 if (!app.requestSingleInstanceLock()) app.exit(0)
@@ -193,7 +196,15 @@ const Main = Layer.mergeAll(
 	Layer.effectDiscard(logStrays),
 ).pipe(
 	Layer.provide(BrowserRuntime),
-	Layer.provide(Layer.mergeAll(Platform, ElectronUpdater, IncomingLinks.layer(links), NodeServices.layer)),
+	Layer.provide(
+		Layer.mergeAll(
+			Platform,
+			ElectronUpdater,
+			IncomingLinks.layer(links),
+			AdBlockerHost.layer(adBlockerHost),
+			NodeServices.layer,
+		),
+	),
 )
 
 // Building the layers is starting Bark: a failure there (not a quit, which interrupts) is one to start.

@@ -329,6 +329,10 @@ export const ShellCommand = Schema.TaggedUnion({
 	SetSidebarMode: { mode: SidebarMode },
 	/** Shows or hides the floating expanded sidebar over the page while in `Minimal` mode. */
 	SetSidebarHovered: { hovered: Schema.Boolean },
+	/** Turns native ad & tracker blocking on or off globally. */
+	SetAdBlockerEnabled: { enabled: Schema.Boolean },
+	/** Enables or pauses native ad & tracker blocking for `host`. */
+	SetSiteAdBlocker: { host: Schema.String, enabled: Schema.Boolean },
 })
 export type ShellCommand = typeof ShellCommand.Type
 

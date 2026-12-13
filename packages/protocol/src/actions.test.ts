@@ -104,6 +104,8 @@ const browser = (tabs: ReadonlyArray<Tab>, overrides: Partial<BrowserState>): Br
 	routingRules: [],
 	externalLinkPolicy: "LittleArcActiveProfile",
 	pendingLink: null,
+	adBlockerEnabled: true,
+	adBlockerDisabledHosts: [],
 	...overrides,
 })
 
