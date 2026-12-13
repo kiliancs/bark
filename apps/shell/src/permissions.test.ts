@@ -65,6 +65,7 @@ describe("permissionsFor", () => {
 			Location: "Ask",
 			Notifications: "Ask",
 			Apps: "Ask",
+			LocalNetwork: "Ask",
 		})
 	})
 
@@ -111,6 +112,9 @@ describe("askedFor", () => {
 		["media", ["audio"], site("Microphone")],
 		["media", ["audio", "video"], site("Camera", "Microphone")],
 		["media", ["unknown"], site()],
+		["local-network-access", [], site("LocalNetwork")],
+		["local-network", [], site("LocalNetwork")],
+		["loopback-network", [], site("LocalNetwork")],
 	])("maps %s %j to the site controls' %j", (permission, mediaTypes, asked) => {
 		expect(askedFor(permission, { mediaTypes })).toEqual(asked)
 	})
@@ -186,10 +190,17 @@ describe("verdictFor", () => {
 		expect(verdictFor(decisions, SITE, ["Microphone"])).toBe("Allow")
 	})
 
-	it("asks about what nobody decided, opening an app's link too", () => {
+	it("asks about what nobody decided, opening an app's link and local network access too", () => {
 		expect(verdictFor(blocked, SITE, ["Location"])).toBe("Ask")
 		expect(verdictFor(blocked, SITE, ["Apps"])).toBe("Ask")
+		expect(verdictFor(blocked, SITE, ["LocalNetwork"])).toBe("Ask")
 		expect(verdictFor(withSetting([], SITE, "Apps", "Block"), SITE, ["Apps"])).toBe("Block")
+		expect(verdictFor(withSetting([], SITE, "LocalNetwork", "Allow"), SITE, ["LocalNetwork"])).toBe(
+			"Allow",
+		)
+		expect(verdictFor(withSetting([], SITE, "LocalNetwork", "Block"), SITE, ["LocalNetwork"])).toBe(
+			"Block",
+		)
 	})
 
 	it("asks while one permission of a call is undecided", () => {
