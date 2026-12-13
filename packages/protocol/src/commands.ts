@@ -13,7 +13,7 @@ import { DownloadId } from "./downloads.ts"
 import { LittleArcId, LittleArcNavigation } from "./links.ts"
 import { ExternalLinkPolicy, LinkDecision, PendingLinkId, RoutingRule, RoutingRuleId } from "./routing.ts"
 import { FolderId } from "./folders.ts"
-import { AddressBarPlace } from "./sidebar.ts"
+import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
 import { MOD_STATE_LIMIT } from "./mod-state.ts"
 import { ModManifest, ModSurface } from "./mod.ts"
 import { LiveFolderId } from "./live-folders.ts"
@@ -325,6 +325,10 @@ export const ShellCommand = Schema.TaggedUnion({
 	SetExternalLinkPolicy: { policy: ExternalLinkPolicy },
 	/** Answers the pending external link `id` held at the gate. */
 	AnswerPendingLink: { id: PendingLinkId, decision: LinkDecision },
+	/** Sets the sidebar to `Visible`, `Minimal` (icon rail), or `Hidden`. */
+	SetSidebarMode: { mode: SidebarMode },
+	/** Shows or hides the floating expanded sidebar over the page while in `Minimal` mode. */
+	SetSidebarHovered: { hovered: Schema.Boolean },
 })
 export type ShellCommand = typeof ShellCommand.Type
 

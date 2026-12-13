@@ -145,6 +145,8 @@ const COUNTED = {
 	ReorderRoutingRules: false,
 	SetExternalLinkPolicy: false,
 	AnswerPendingLink: false,
+	SetSidebarMode: true,
+	SetSidebarHovered: false,
 } satisfies Record<ShellCommand["_tag"], boolean>
 
 /** The fixed words a command carries that say what was chosen; nothing the user typed or a page's. */

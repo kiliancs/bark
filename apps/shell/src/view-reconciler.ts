@@ -1,10 +1,18 @@
 import type { HostWindow, View } from "@bark/engine"
-import { type TabId, type Split, CONTENT_INSET, pageTopOf, type AddressBarPlace } from "@bark/protocol"
+import {
+	type TabId,
+	type Split,
+	CONTENT_INSET,
+	pageTopOf,
+	type AddressBarPlace,
+	UNIFIED_BAR_HEIGHT,
+} from "@bark/protocol"
 import { Match } from "effect"
 import type { OpenTab } from "./browser-model.ts"
 import {
 	findBounds,
 	peekBounds,
+	sidebarHoverBounds,
 	sidePanelBounds,
 	splitBounds,
 	tabBounds,
@@ -21,7 +29,8 @@ interface Scene {
 	readonly sidePanel: View | undefined
 	readonly peek: View | undefined
 	readonly overlayShown: boolean
-	readonly overlayFits: "Window" | "FindBar" | "Toast"
+	readonly overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover"
+	readonly sidebarWidth: number
 	readonly splitDrop: boolean
 	readonly findTab: TabId | null
 	readonly cornerToast: boolean
@@ -123,6 +132,13 @@ export const makeViewReconciler = (
 					Match.when("FindBar", () => findBounds(pane(scene.findTab ?? scene.active))),
 					Match.when("Toast", () =>
 						scene.cornerToast ? zoomToastBounds(pane(scene.active)) : toastBounds(page),
+					),
+					Match.when("SidebarHover", () =>
+						sidebarHoverBounds(
+							height,
+							scene.sidebarWidth,
+							scene.addressBar === "Unified" ? UNIFIED_BAR_HEIGHT : 0,
+						),
 					),
 					Match.when("Window", () => (scene.splitDrop ? page : frame)),
 					Match.exhaustive,

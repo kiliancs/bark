@@ -10,11 +10,13 @@ import {
 	isSearchTemplate,
 	type MemorySaver,
 	type SearchEngine,
+	type SidebarMode,
 } from "@bark/protocol"
 
 export interface LayoutPrefs {
 	readonly sidebarWidth: number
 	readonly sidebarVisible: boolean
+	readonly sidebarMode: SidebarMode
 	readonly addressBar: AddressBarPlace
 	/** How solid the window's backdrop is (Settings ▸ Appearance); below 1 the desktop shows through. */
 	readonly windowOpacity: number
@@ -49,6 +51,7 @@ export const keptSearchEngine = (engine: SearchEngine): SearchEngine | undefined
 const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	a.sidebarWidth === b.sidebarWidth &&
 	a.sidebarVisible === b.sidebarVisible &&
+	a.sidebarMode === b.sidebarMode &&
 	a.addressBar === b.addressBar &&
 	a.windowOpacity === b.windowOpacity &&
 	a.confirmQuit === b.confirmQuit &&

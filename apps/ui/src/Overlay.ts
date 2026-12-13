@@ -24,6 +24,7 @@ import { PermissionPrompt } from "./PermissionPrompt.ts"
 import { ProfileEditor } from "./ProfileEditor.ts"
 import { Settings } from "./Settings.ts"
 import { Shortcuts } from "./Shortcuts.ts"
+import { SidebarHover } from "./SidebarHover.ts"
 import { SignIn } from "./SignIn.ts"
 import { SiteControls } from "./SiteControls.ts"
 import { SplitDrop } from "./SplitDrop.ts"
@@ -59,6 +60,7 @@ export const Overlay = Html.component({
 				PermissionPrompt(h, {}),
 				SignIn(h, {}),
 				LinkGate(h, {}),
+				SidebarHover(h, {}),
 				Menu(h, {}),
 				SplitDrop(h, {}),
 				Toast(h, {}),

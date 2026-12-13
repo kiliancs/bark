@@ -57,6 +57,8 @@ describe("addressAnchor", () => {
 	const layout = {
 		addressBar: "TopBar",
 		sidebarVisible: true,
+		sidebarMode: "Visible",
+		sidebarHovered: false,
 		sidebarWidth: 260,
 		windowButtons: "System",
 		windowOpacity: 1,
