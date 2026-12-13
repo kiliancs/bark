@@ -97,8 +97,17 @@ jobs:
               run: |
                   xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
                   [[ -n $xcode ]] && sudo xcode-select -s "$xcode" || true
+            - name: Detect optional signing secrets
+              id: signing
+              env:
+                  MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+                  EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+                  EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+              run: |
+                  [[ -n $MAC_CERTIFICATE_P12 ]] && echo "has_signing=true" >> "$GITHUB_OUTPUT" || echo "has_signing=false" >> "$GITHUB_OUTPUT"
+                  [[ -n $EVS_ACCOUNT_NAME && -n $EVS_PASSWD ]] && echo "has_evs=true" >> "$GITHUB_OUTPUT" || echo "has_evs=false" >> "$GITHUB_OUTPUT"
             - name: Load the signing certificate and notary key
-              if: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
+              if: steps.signing.outputs.has_signing == 'true'
               env:
                   MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
                   MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
@@ -117,7 +126,7 @@ jobs:
                   printf '%s' "$ASC_KEY_P8" > $RUNNER_TEMP/notary.p8
                   echo "ASC_KEY_PATH=$RUNNER_TEMP/notary.p8" >> $GITHUB_ENV
             - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
-              if: ${{ secrets.EVS_ACCOUNT_NAME != '' && secrets.EVS_PASSWD != '' }}
+              if: steps.signing.outputs.has_evs == 'true'
             - name: Pack macOS release
               env:
                   EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
@@ -126,7 +135,7 @@ jobs:
                   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
                   BARK_RELEASES_REPO: ${{ env.RELEASES_REPO }}
                   NOTES: ${{ inputs.notes }}
-                  HAS_SIGNING: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
+                  HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
               run: |
                   printf '%s' "$NOTES" > $RUNNER_TEMP/notes.md
                   if [[ $HAS_SIGNING == true ]]; then
