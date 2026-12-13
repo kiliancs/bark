@@ -28,6 +28,8 @@ export const testBrowser: BrowserState = {
 	extensions: [],
 	extensionInstall: null,
 	sidebarVisible: true,
+	sidebarMode: "Visible",
+	sidebarHovered: false,
 	sidebarWidth: 260,
 	addressBar: "TopBar",
 	overlay: null,

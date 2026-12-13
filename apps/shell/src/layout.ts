@@ -29,6 +29,20 @@ export interface Bounds {
 	readonly height: number
 }
 
+/** The clear room on the right of the floating hover sidebar, for its shadow over the page. */
+const SIDEBAR_HOVER_SHADOW_ROOM = 24
+
+/**
+ * Where the overlay's view goes while the `Minimal` sidebar rail is hovered: from the window's left
+ * edge across `sidebarWidth` plus shadow room, leaving the rest of the page clickable and unresized.
+ */
+export const sidebarHoverBounds = (height: number, sidebarWidth: number, top: number): Bounds => ({
+	x: 0,
+	y: top,
+	width: Math.round(sidebarWidth + SIDEBAR_HOVER_SHADOW_ROOM),
+	height: Math.max(0, height - top),
+})
+
 /**
  * Where the active tab sits in a window of this content size when its left edge is at `left`: the
  * sidebar's width when it shows, the inset when it is hidden, and in between while it animates. Its top

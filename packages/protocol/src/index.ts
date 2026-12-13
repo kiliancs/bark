@@ -249,12 +249,16 @@ export {
 	UNIFIED_BAR_HEIGHT,
 	AddressBarPlace,
 	nextAddressBar,
+	nextSidebarMode,
 	normalizeAddressBar,
 	pageTopOf,
 	SIDEBAR_ANIMATION_MS,
 	SIDEBAR_MAX_WIDTH,
 	SIDEBAR_MIN_WIDTH,
+	SIDEBAR_MINIMAL_WIDTH,
 	SIDEBAR_WIDTH,
+	sidebarLeftOf,
+	SidebarMode,
 } from "./sidebar.ts"
 export { MOD_STATE_LIMIT } from "./mod-state.ts"
 export {

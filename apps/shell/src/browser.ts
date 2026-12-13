@@ -117,9 +117,13 @@ import {
 	DEFAULT_THEME_ID,
 	nextAddressBar,
 	normalizeAddressBar,
+	nextSidebarMode,
 	pageTopOf,
 	SIDEBAR_ANIMATION_MS,
 	SIDEBAR_WIDTH,
+	sidebarLeftOf,
+	type SidebarMode,
+	UNIFIED_BAR_HEIGHT,
 	type Scheme,
 	type ThemeColor,
 	type ThemeId,
@@ -218,6 +222,7 @@ import {
 	littleArcPageBounds,
 	peekBounds,
 	sidebarEasing,
+	sidebarHoverBounds,
 	sidePanelBounds,
 	splitBounds,
 	tabBounds,
@@ -660,7 +665,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 * (`findBounds`), so the page keeps the pointer. It stays fitted to the bar while the bar animates
 		 * away, and covers the window again once that is over.
 		 */
-		let overlayFits: "Window" | "FindBar" | "Toast" = "Window"
+		let overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover" = "Window"
+		let sidebarHovered = false
 		/**
 		 * The toast to show (`Toast`), from when a shortcut asks for it until it has shown long enough. It
 		 * waits while an overlay animates away (Copy URL picked in the palette), and shows once that is over.
@@ -681,7 +687,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		/** Shows a window still waiting for the intro's cover (`INTRO_START_DEADLINE_MS`). */
 		const introDeadline = yield* makeTimer
 		/** The active tab's left edge: the sidebar's width or the inset, and in between while animating. */
-		let tabLeft = prefs.sidebarVisible ? prefs.sidebarWidth : CONTENT_INSET
+		let tabLeft = sidebarLeftOf(prefs.sidebarMode, prefs.sidebarWidth)
 		let animation: ReturnType<typeof setInterval> | undefined
 		/** The tab whose page is in its own full screen (a video's full screen button), filling the window. */
 		let fullScreenTab: TabId | null = null
@@ -1007,6 +1013,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			tabs: tabsOf(profile),
 			activeTabId: profile.activeTabId,
 			sidebarVisible: prefs.sidebarVisible,
+			sidebarMode: prefs.sidebarMode,
+			sidebarHovered,
 			sidebarWidth: prefs.sidebarWidth,
 			addressBar: prefs.addressBar,
 			overlay,
@@ -1779,7 +1787,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const isShown = (id: TabId) => shownIdsOf(profile).includes(id)
 
 		/** Whether the overlay's view is over the page: while one is open, and while it animates away. */
-		const overlayShown = () => overlay !== null || overlayExiting || overlayFits === "Toast"
+		const overlayShown = () =>
+			overlay !== null || overlayExiting || overlayFits === "Toast" || overlayFits === "SidebarHover"
 
 		/**
 		 * Over everything while shown; otherwise at the bottom, under the UI's view, still drawing. The
@@ -1879,6 +1888,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							? zoomToastBounds(paneOf(page, profile.activeTabId))
 							: toastBounds(page),
 					),
+					Match.when("SidebarHover", () =>
+						sidebarHoverBounds(
+							height,
+							prefs.sidebarWidth,
+							prefs.addressBar === "Unified" ? UNIFIED_BAR_HEIGHT : 0,
+						),
+					),
 					Match.when("Window", () =>
 						Overlay.guards.SplitDrop(overlay) ? page : { x: 0, y: 0, width, height },
 					),
@@ -1925,11 +1941,32 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		/** Cycles through the available address bar layouts for this platform. */
 		const switchAddressBar = () => setAddressBar(nextAddressBar(prefs.addressBar, allowUnified))
 
-		const toggleSidebar = () => {
-			void changeLayout({ sidebarVisible: !prefs.sidebarVisible })
-			window.setButtonsVisible(buttonsVisible())
-			animateTabLeft(prefs.sidebarVisible ? prefs.sidebarWidth : CONTENT_INSET)
+		const setSidebarHovered = (hovered: boolean) => {
+			if (tearingDown()) return
+			const next = hovered && prefs.sidebarMode === "Minimal" && overlay === null && !overlayExiting
+			if (next === sidebarHovered) return
+			sidebarHovered = next
+			if (overlay === null && !overlayExiting) {
+				overlayFits = sidebarHovered ? "SidebarHover" : toast !== null ? "Toast" : "Window"
+				stackOverlay()
+				layout()
+			}
+			publish()
 		}
+
+		const setSidebarMode = (mode: SidebarMode) => {
+			sidebarHovered = false
+			void changeLayout({ sidebarMode: mode, sidebarVisible: mode === "Visible" })
+			if (overlayFits === "SidebarHover") {
+				overlayFits = toast !== null ? "Toast" : "Window"
+				stackOverlay()
+				layout()
+			}
+			window.setButtonsVisible(buttonsVisible())
+			animateTabLeft(sidebarLeftOf(mode, prefs.sidebarWidth))
+		}
+
+		const toggleSidebar = () => setSidebarMode(nextSidebarMode(prefs.sidebarMode))
 
 		/**
 		 * A drag of the sidebar's edge stops a show or hide in progress. The page stays where it is in the
@@ -2271,6 +2308,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (!Overlay.guards.Peek(next)) dropPeek()
 			// Another overlay takes the menu's place, or the place of the popover it was opened from.
 			if (!Overlay.guards.Menu(next)) dropMenu()
+			sidebarHovered = false
 			overlay = next
 			overlayFits = find ? "FindBar" : "Window"
 			// A toast showing gives the view up to the overlay, and goes.
@@ -2290,7 +2328,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			arcImport.forget()
 			chromiumImport.forget()
 			// Lowered under the UI's view, it covers the window again, ready for the next overlay.
-			if (overlayFits === "FindBar") {
+			if (overlayFits === "FindBar" || overlayFits === "SidebarHover") {
 				overlayFits = "Window"
 				layout()
 			}
@@ -2304,7 +2342,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 */
 		const fitToast = () => {
 			if (tearingDown() || overlay !== null || overlayExiting) return
-			const fits = toast === null ? "Window" : "Toast"
+			const fits = sidebarHovered ? "SidebarHover" : toast === null ? "Window" : "Toast"
 			if (fits === overlayFits) return publish()
 			overlayFits = fits
 			stackOverlay()
@@ -5430,6 +5468,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						linkRouter.setExternalPolicy(policy).pipe(Effect.andThen(Effect.sync(publish))),
 					),
 				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
+				SetSidebarMode: ({ mode }) => setSidebarMode(mode),
+				SetSidebarHovered: ({ hovered }) => setSidebarHovered(hovered),
 			})
 
 		const {

@@ -64,6 +64,8 @@ const browser: BrowserState = {
 	extensions: [],
 	extensionInstall: null,
 	sidebarVisible: true,
+	sidebarMode: "Visible",
+	sidebarHovered: false,
 	sidebarWidth: 260,
 	addressBar: "TopBar",
 	overlay: { _tag: "Palette", mode: "NewTab" },

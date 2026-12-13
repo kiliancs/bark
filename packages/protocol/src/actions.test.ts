@@ -57,6 +57,8 @@ const browser = (tabs: ReadonlyArray<Tab>, overrides: Partial<BrowserState>): Br
 	extensions: [],
 	extensionInstall: null,
 	sidebarVisible: true,
+	sidebarMode: "Visible",
+	sidebarHovered: false,
 	sidebarWidth: SIDEBAR_WIDTH,
 	addressBar: "TopBar",
 	overlay: null,

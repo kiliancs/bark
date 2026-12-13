@@ -5,6 +5,29 @@ import { Match, Schema } from "effect"
 export const SIDEBAR_WIDTH = 260
 export const SIDEBAR_MIN_WIDTH = 200
 export const SIDEBAR_MAX_WIDTH = 440
+/** Width of the compact icon-only rail when `sidebarMode` is `Minimal`. */
+export const SIDEBAR_MINIMAL_WIDTH = 56
+
+export const SidebarMode = Schema.Literals(["Visible", "Minimal", "Hidden"])
+export type SidebarMode = typeof SidebarMode.Type
+
+/** Cycles `Visible` → `Minimal` → `Hidden` → `Visible` (⌘S). */
+export const nextSidebarMode = (mode: SidebarMode): SidebarMode =>
+	Match.value(mode).pipe(
+		Match.when("Visible", () => "Minimal" as const),
+		Match.when("Minimal", () => "Hidden" as const),
+		Match.when("Hidden", () => "Visible" as const),
+		Match.exhaustive,
+	)
+
+/** The page's resting left edge for a given sidebar mode and full width. */
+export const sidebarLeftOf = (mode: SidebarMode, width: number): number =>
+	Match.value(mode).pipe(
+		Match.when("Visible", () => width),
+		Match.when("Minimal", () => SIDEBAR_MINIMAL_WIDTH),
+		Match.when("Hidden", () => CONTENT_INSET),
+		Match.exhaustive,
+	)
 
 export const clampSidebarWidth = (width: number) =>
 	Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)))

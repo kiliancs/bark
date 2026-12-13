@@ -464,6 +464,60 @@ const FeedbackButton = (h: H, open: boolean) =>
 		.on("click", AppMessage.ClickedFeedback())
 		.children(Icon(h, "chat"))
 
+const MinimalRail = (h: H, browser: BrowserState) => {
+	const favorites = browser.tabs.filter((each) => each.zone === "Favorite")
+	const pinned = browser.tabs.filter((each) => each.zone === "Pinned")
+	const today = browser.tabs.filter((each) => each.zone === "Today")
+	const railTab = (tab: Tab) =>
+		h.button
+			.class("minimal-rail-tab", tab.id === browser.activeTabId && "active")
+			.attrs({ title: titleOf(tab), "aria-label": titleOf(tab) })
+			.on("click", AppMessage.ClickedTab({ id: tab.id }))
+			.children(Favicon(h, tab))
+
+	return h.aside
+		.class("minimal-rail")
+		.on("mouseenter", AppMessage.EnteredMinimalSidebar())
+		.children(
+			h.button
+				.class("minimal-rail-btn")
+				.attrs({ title: "Expand sidebar (⌘S)", "aria-label": "Expand sidebar" })
+				.on("click", AppMessage.ClickedSetSidebarMode({ mode: "Visible" }))
+				.children(Icon(h, "sidebar")),
+			h.button
+				.class("minimal-rail-btn")
+				.attrs({ title: "Search or enter URL (⌘L)", "aria-label": "Search or enter URL" })
+				.on("click", AppMessage.ClickedAddress())
+				.children(Icon(h, "search")),
+			h.div.class("minimal-rail-divider"),
+			h.div
+				.class("minimal-rail-tabs")
+				.children(
+					favorites.map(railTab),
+					pinned.map(railTab),
+					favorites.length + pinned.length > 0 &&
+						today.length > 0 &&
+						h.div.class("minimal-rail-divider"),
+					today.map(railTab),
+					h.button
+						.class("minimal-rail-btn", "minimal-rail-new")
+						.attrs({ title: "New Tab (⌘T)", "aria-label": "New Tab" })
+						.on("click", AppMessage.ClickedNewTab())
+						.children(Icon(h, "plus")),
+				),
+			browser.profiles.length > 1 &&
+				h.div.class("minimal-rail-profiles").children(
+					browser.profiles.map((profile) =>
+						h.button
+							.class("minimal-rail-profile", profile.id === browser.activeProfileId && "active")
+							.attrs({ title: profile.name, "aria-label": profile.name })
+							.on("click", AppMessage.SwipedToProfile({ id: profile.id }))
+							.children(ProfileMark(h, profile)),
+					),
+				),
+		)
+}
+
 const Sidebar = (h: H, model: AppModel) => {
 	const browser = model.browser
 	const profiles = browser?.profiles ?? []
@@ -753,6 +807,11 @@ const AppNoDeps = AppDef.make({
 		SwipedToProfile: ($, { id }) => $.run(send(ShellCommand.cases.SelectProfile.make({ id }))),
 		ClickedClearToday: ($) => $.run(runAction("ClearToday")),
 		ClickedToggleSidebar: ($) => $.run(runAction("ToggleSidebar")),
+		ClickedSetSidebarMode: ($, { mode }) => $.run(send(ShellCommand.cases.SetSidebarMode.make({ mode }))),
+		EnteredMinimalSidebar: ($) =>
+			$.model.browser?.sidebarMode === "Minimal" && $.model.browser.overlay === null
+				? $.run(send(ShellCommand.cases.SetSidebarHovered.make({ hovered: true })))
+				: $.model,
 		PressedSidebarEdge: ($) =>
 			$.model.browser === null
 				? $.model
@@ -891,11 +950,13 @@ const AppNoDeps = AppDef.make({
 	],
 	view: (h, model) => {
 		const { backdrop } = shownTheme(model.browser)
+		const mode = model.browser?.sidebarMode ?? "Visible"
 		return h.div
 			.class(
 				"app",
 				backdrop.scheme === "Dark" ? "theme-dark" : "theme-light",
-				model.browser?.sidebarVisible === false && "sidebar-hidden",
+				mode === "Hidden" && "sidebar-hidden",
+				mode === "Minimal" && "sidebar-minimal",
 				model.browser !== null && model.browser.windowButtons !== "System" && "own-buttons",
 				model.browser?.windowButtons === "Hidden" && "no-window-buttons",
 				model.browser?.addressBar === "Sidebar" && "address-in-sidebar",
@@ -915,7 +976,9 @@ const AppNoDeps = AppDef.make({
 				Backdrops(h, model.browser),
 				model.browser?.addressBar === "TopBar" && TopBar(h, model),
 				model.browser?.addressBar === "Unified" && UnifiedBar(h, model),
-				Sidebar(h, model),
+				mode === "Minimal" && model.browser !== null
+					? MinimalRail(h, model.browser)
+					: Sidebar(h, model),
 				h.div
 					.class("sidebar-edge")
 					.attr("aria-hidden", "true")

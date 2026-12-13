@@ -11,7 +11,7 @@ import { LittleArc, Peek } from "./links.ts"
 import { ExternalLinkPolicy, PendingExternalLink, RoutingRule } from "./routing.ts"
 import { SidePanel } from "./side-panel.ts"
 import { FolderId, PinnedFolder } from "./folders.ts"
-import { AddressBarPlace } from "./sidebar.ts"
+import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
 import { ModView } from "./mod.ts"
 import { LiveFolder } from "./live-folders.ts"
 import { OpenMenu } from "./menu.ts"
@@ -91,8 +91,12 @@ export const BrowserState = Schema.Struct({
 	extensions: Schema.Array(Extension),
 	/** The extension Settings is installing, or the last one it could not, or `null`. */
 	extensionInstall: Schema.NullOr(ExtensionInstall),
-	/** Whether the sidebar shows; when it is hidden (Cmd+S) the active tab takes the whole window. */
+	/** Whether the sidebar shows full width; derived from `sidebarMode === "Visible"`. */
 	sidebarVisible: Schema.Boolean,
+	/** Three-state sidebar mode: full width (`Visible`), compact icon rail (`Minimal`), or `Hidden`. */
+	sidebarMode: SidebarMode,
+	/** Whether the `Minimal` sidebar rail is currently hovered and expanded over the page. */
+	sidebarHovered: Schema.Boolean,
 	/** The sidebar's width in CSS pixels, between `SIDEBAR_MIN_WIDTH` and `SIDEBAR_MAX_WIDTH`. */
 	sidebarWidth: Schema.Int,
 	/** Where navigation and the address are: the sidebar's top, as Arc's, or a bar on the page, as Dia's. */
