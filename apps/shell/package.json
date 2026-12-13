@@ -1,6 +1,6 @@
 {
 	"name": "@bark/shell",
-	"version": "0.1.34",
+	"version": "0.1.35",
 	"private": true,
 	"description": "A Chromium browser in the spirit of Arc",
 	"license": "MIT",
