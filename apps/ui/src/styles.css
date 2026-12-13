@@ -12099,12 +12099,12 @@ button.mod-row:focus-visible {
 	border: none;
 	border-radius: 10px;
 	background: transparent;
-	color: var(--fg);
+	color: var(--text);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	cursor: pointer;
-	opacity: 0.78;
+	opacity: 0.82;
 	transition:
 		background 120ms ease,
 		opacity 120ms ease;
@@ -12113,25 +12113,25 @@ button.mod-row:focus-visible {
 .minimal-rail-btn:hover,
 .minimal-rail-tab:hover,
 .minimal-rail-profile:hover {
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 	opacity: 1;
 }
 
 .minimal-rail-tab.active,
 .minimal-rail-profile.active {
-	background: var(--active);
+	background: color-mix(in srgb, var(--text) 18%, transparent);
 	opacity: 1;
 }
 
 .minimal-rail-new {
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 	margin-top: 4px;
 }
 
 .minimal-rail-divider {
 	width: 28px;
 	height: 1px;
-	background: var(--divider);
+	background: var(--line);
 	margin: 2px 0;
 	flex-shrink: 0;
 }
@@ -12153,7 +12153,7 @@ button.mod-row:focus-visible {
 	align-items: center;
 	gap: 4px;
 	padding-top: 6px;
-	border-top: 1px solid var(--divider);
+	border-top: 1px solid var(--line);
 }
 
 .sidebar-hover-layer {
@@ -12176,10 +12176,11 @@ button.mod-row:focus-visible {
 	flex-direction: column;
 	gap: 6px;
 	padding: 12px 10px;
-	background: var(--bg);
-	color: var(--fg);
-	border-right: 1px solid var(--divider);
-	box-shadow: 6px 0 24px rgba(0, 0, 0, 0.28);
+	background: var(--backdrop, var(--backdrop-solid));
+	background-color: var(--backdrop-solid);
+	color: var(--text);
+	border-right: 1px solid var(--line);
+	box-shadow: 6px 0 24px rgba(0, 0, 0, 0.32);
 	border-top-right-radius: 12px;
 	border-bottom-right-radius: 12px;
 	animation: sidebar-hover-in 140ms cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -12218,7 +12219,7 @@ button.mod-row:focus-visible {
 }
 
 .sidebar-hover-icon-btn:hover {
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 	opacity: 1;
 }
 
@@ -12238,7 +12239,7 @@ button.mod-row:focus-visible {
 	padding: 7px 10px;
 	border: none;
 	border-radius: 10px;
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 	color: inherit;
 	font-size: 12.5px;
 	cursor: pointer;
@@ -12248,12 +12249,12 @@ button.mod-row:focus-visible {
 
 .sidebar-hover-action:hover {
 	opacity: 1;
-	background: var(--active);
+	background: color-mix(in srgb, var(--text) 16%, transparent);
 }
 
 .sidebar-hover-divider {
 	height: 1px;
-	background: var(--divider);
+	background: var(--line);
 	margin: 4px 4px;
 	flex-shrink: 0;
 }
@@ -12293,11 +12294,11 @@ button.mod-row:focus-visible {
 }
 
 .sidebar-hover-tab:hover {
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 .sidebar-hover-tab.active {
-	background: var(--active);
+	background: color-mix(in srgb, var(--text) 18%, transparent);
 	font-weight: 500;
 }
 
@@ -12338,7 +12339,7 @@ button.mod-row:focus-visible {
 
 .sidebar-hover-close:hover {
 	opacity: 1 !important;
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 
 .sidebar-hover-new-tab {
@@ -12346,7 +12347,7 @@ button.mod-row:focus-visible {
 	height: 34px;
 	border: none;
 	border-radius: 10px;
-	background: var(--hover);
+	background: color-mix(in srgb, var(--text) 10%, transparent);
 	color: inherit;
 	display: flex;
 	align-items: center;
@@ -12357,7 +12358,7 @@ button.mod-row:focus-visible {
 
 .sidebar-hover-new-tab:hover {
 	opacity: 1;
-	background: var(--active);
+	background: color-mix(in srgb, var(--text) 16%, transparent);
 }
 
 .sidebar-hover-profiles {
@@ -12365,7 +12366,7 @@ button.mod-row:focus-visible {
 	align-items: center;
 	gap: 6px;
 	padding-top: 8px;
-	border-top: 1px solid var(--divider);
+	border-top: 1px solid var(--line);
 }
 
 .sidebar-hover-profile {
@@ -12384,6 +12385,6 @@ button.mod-row:focus-visible {
 
 .sidebar-hover-profile:hover,
 .sidebar-hover-profile.active {
-	background: var(--active);
+	background: color-mix(in srgb, var(--text) 18%, transparent);
 	opacity: 1;
 }
