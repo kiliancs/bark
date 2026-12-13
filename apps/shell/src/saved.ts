@@ -16,6 +16,7 @@ import {
 	isSearchTemplate,
 	MemorySaver,
 	SearchEngine,
+	SidebarMode,
 	type LiveFolder,
 	SIDEBAR_WIDTH,
 } from "@bark/protocol"
@@ -30,6 +31,8 @@ const LayoutJson = Schema.fromJsonString(
 	Schema.Struct({
 		sidebarWidth: Schema.Int,
 		sidebarVisible: Schema.Boolean,
+		/** Missing from a layout saved before Minimal mode existed: derived from `sidebarVisible`. */
+		sidebarMode: Schema.optionalKey(SidebarMode),
 		/** Missing from a layout saved before there was a choice. */
 		addressBar: Schema.optionalKey(AddressBarPlace),
 		/** Missing from a layout saved before the window could be made see-through: solid. */
@@ -87,6 +90,7 @@ export const savedLayout = {
 			onNone: () => ({
 				sidebarWidth: SIDEBAR_WIDTH,
 				sidebarVisible: true,
+				sidebarMode: "Visible" as const,
 				addressBar: defaultAddressBar(process.platform),
 				windowOpacity: 1,
 				confirmQuit: true,
@@ -96,24 +100,30 @@ export const savedLayout = {
 				windowButtonsShown: true,
 				appIcon: DEFAULT_APP_ICON,
 			}),
-			onSome: (layout) => ({
-				...layout,
-				sidebarWidth: clampSidebarWidth(layout.sidebarWidth),
-				addressBar: layout.addressBar ?? ADDRESS_BAR_BEFORE_CHOICE,
-				windowOpacity: clampWindowOpacity(layout.windowOpacity ?? 1),
-				confirmQuit: layout.confirmQuit ?? true,
-				memorySaver:
-					layout.memorySaver !== undefined && isMemorySaver(layout.memorySaver)
-						? layout.memorySaver
-						: DEFAULT_MEMORY_SAVER,
-				betaUpdates: layout.betaUpdates ?? false,
-				searchEngine: searchEngineOf(layout.searchEngine),
-				windowButtonsShown: layout.windowButtonsShown ?? true,
-				appIcon:
-					layout.appIcon !== undefined && isAppIcon(layout.appIcon)
-						? layout.appIcon
-						: DEFAULT_APP_ICON,
-			}),
+			onSome: (layout) => {
+				const sidebarMode: SidebarMode =
+					layout.sidebarMode ?? (layout.sidebarVisible ? "Visible" : "Hidden")
+				return {
+					...layout,
+					sidebarWidth: clampSidebarWidth(layout.sidebarWidth),
+					sidebarVisible: sidebarMode === "Visible",
+					sidebarMode,
+					addressBar: layout.addressBar ?? ADDRESS_BAR_BEFORE_CHOICE,
+					windowOpacity: clampWindowOpacity(layout.windowOpacity ?? 1),
+					confirmQuit: layout.confirmQuit ?? true,
+					memorySaver:
+						layout.memorySaver !== undefined && isMemorySaver(layout.memorySaver)
+							? layout.memorySaver
+							: DEFAULT_MEMORY_SAVER,
+					betaUpdates: layout.betaUpdates ?? false,
+					searchEngine: searchEngineOf(layout.searchEngine),
+					windowButtonsShown: layout.windowButtonsShown ?? true,
+					appIcon:
+						layout.appIcon !== undefined && isAppIcon(layout.appIcon)
+							? layout.appIcon
+							: DEFAULT_APP_ICON,
+				}
+			},
 		}),
 	readable: wholly(decodeLayout),
 	write: Schema.encodeSync(LayoutJson),
