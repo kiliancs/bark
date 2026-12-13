@@ -2,10 +2,34 @@
  * Bridges Electron's `session-created` and `web-contents-created` events to the portable Effect
  * `AdBlocker` service. Lives under `engine/electron/` so the rest of the shell stays Electron-free.
  */
-import { fromElectronDetails } from "@ghostery/adblocker-electron"
+import { Request, type RequestType } from "@ghostery/adblocker"
 import { Match } from "effect"
 import { app, type Session, type WebContents } from "electron"
 import type { AdBlockerAdapter, AdBlockerHostInbox } from "../../adblocker.ts"
+
+const resourceTypeOf = (type: string): RequestType =>
+	Match.value(type).pipe(
+		Match.when("mainFrame", () => "main_frame" as const),
+		Match.when("subFrame", () => "sub_frame" as const),
+		Match.when("stylesheet", () => "stylesheet" as const),
+		Match.when("script", () => "script" as const),
+		Match.when("image", () => "image" as const),
+		Match.when("font", () => "font" as const),
+		Match.when("object", () => "object" as const),
+		Match.when("xhr", () => "xmlhttprequest" as const),
+		Match.when("ping", () => "ping" as const),
+		Match.when("cspReport", () => "csp_report" as const),
+		Match.when("media", () => "media" as const),
+		Match.when("webSocket", () => "websocket" as const),
+		Match.orElse(() => "other" as const),
+	)
+
+const requestFromElectron = (details: Electron.OnBeforeRequestListenerDetails, pageUrl: string) =>
+	Request.fromRawDetails({
+		url: details.url,
+		sourceUrl: details.referrer || pageUrl || details.url,
+		type: resourceTypeOf(details.resourceType),
+	})
 
 export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 	const sessions = new Set<Session>()
@@ -20,7 +44,11 @@ export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 				details.webContents !== undefined && !details.webContents.isDestroyed()
 					? details.webContents.getURL()
 					: details.referrer || details.url
-			const verdict = adapter.evaluate(pageUrl, fromElectronDetails(details), details.webContentsId)
+			const verdict = adapter.evaluate(
+				pageUrl,
+				requestFromElectron(details, pageUrl),
+				details.webContentsId,
+			)
 			Match.value(verdict).pipe(
 				Match.tags({
 					Allow: () => callback({ cancel: false }),
