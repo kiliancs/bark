@@ -58,6 +58,7 @@ export const permissionsFor = (
 	Location: settingFor(decisions, origin, "Location"),
 	Notifications: settingFor(decisions, origin, "Notifications"),
 	Apps: settingFor(decisions, origin, "Apps"),
+	LocalNetwork: settingFor(decisions, origin, "LocalNetwork"),
 })
 
 /** The decisions with `permission` set to `setting` for `origin`; `Ask` forgets the decision. */
@@ -171,8 +172,9 @@ export interface AskedDetails {
 
 /**
  * What Chromium's `permission` comes to (`Asked`). `media` is the camera, the microphone or both, by its
- * media types; `openExternal` is `Apps` unless its link is one never opened. An extension's own page gets
- * reading the clipboard when its manifest asks for it, as in Chrome.
+ * media types; `openExternal` is `Apps` unless its link is one never opened; `local-network-access`,
+ * `local-network` and `loopback-network` are `LocalNetwork`. An extension's own page gets reading the
+ * clipboard when its manifest asks for it, as in Chrome.
  */
 export const askedFor = (permission: string, details: AskedDetails = {}): Asked => {
 	const mediaTypes = details.mediaTypes ?? []
@@ -191,6 +193,12 @@ export const askedFor = (permission: string, details: AskedDetails = {}): Asked 
 		return appSchemeOf(details.externalUrl) === null
 			? Asked.Refused()
 			: Asked.Site({ permissions: ["Apps"] })
+	if (
+		permission === "local-network-access" ||
+		permission === "local-network" ||
+		permission === "loopback-network"
+	)
+		return Asked.Site({ permissions: ["LocalNetwork"] })
 	if (permission === "clipboard-read" && (details.extensionPermissions ?? []).includes("clipboardRead"))
 		return Asked.Granted()
 	return GRANTED.has(permission) ? Asked.Granted() : Asked.Refused()

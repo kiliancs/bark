@@ -149,8 +149,16 @@ export type Overlay = typeof Overlay.Type
 /**
  * What a site may be allowed or refused; the shell maps Chromium's permissions onto these. `Apps` is
  * opening a link in another app on the computer (`zoommtg:`, `vscode:`): any link that is not the web's.
+ * `LocalNetwork` is connecting to devices on the local network or apps on this device (`localhost`).
  */
-export const SitePermission = Schema.Literals(["Camera", "Microphone", "Location", "Notifications", "Apps"])
+export const SitePermission = Schema.Literals([
+	"Camera",
+	"Microphone",
+	"Location",
+	"Notifications",
+	"Apps",
+	"LocalNetwork",
+])
 export type SitePermission = typeof SitePermission.Type
 
 export const SITE_PERMISSIONS: ReadonlyArray<SitePermission> = SitePermission.literals
@@ -224,6 +232,7 @@ const PERMISSION_WISHES = {
 	Location: "know your location",
 	Notifications: "show notifications",
 	Apps: "open a link in another app",
+	LocalNetwork: "connect to devices and apps on your local network",
 } satisfies Record<SitePermission, string>
 
 /** Opening `link`, as the prompt says it: by the app's name, else by the kind of link it is. */
@@ -260,6 +269,7 @@ export const SitePermissions = Schema.Struct({
 	Location: PermissionSetting,
 	Notifications: PermissionSetting,
 	Apps: PermissionSetting,
+	LocalNetwork: PermissionSetting,
 })
 export type SitePermissions = typeof SitePermissions.Type
 

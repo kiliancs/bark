@@ -5,8 +5,9 @@
 The sliders button in the address bar opens a popover over the page, in the same overlay view as the
 palette: share, copy link, screenshot (to the clipboard and Downloads) and developer tools; the extensions,
 each with a pin that decides whether its button also shows in the address bar (`extensions.json` in the
-profile); and the site's camera, microphone, location, notifications and Apps, opening links in other
-apps on the computer (Ask, Allowed or Blocked per origin, in `site-permissions.json`), sound and zoom.
+profile); and the site's camera, microphone, location, notifications, Apps (opening links in other
+apps on the computer) and Local Network (connecting to devices on the local network or apps on this
+device such as Okta Verify, Ask, Allowed or Blocked per origin, in `site-permissions.json`), sound and zoom.
 Its "…" opens the rest (clearing the site's data, resetting its permissions, actual size, reloading
 without the cache, the page's source) as a menu over the popover. Like a tab's and a folder's menu in the
 sidebar, it is Bark's own (`Menu.ts`), not the system's: the arrow keys, Home, End, Enter and Space move
@@ -27,7 +28,9 @@ reads as not granted (`Notification.permission` is `"denied"`), and a site has t
 
 A site that follows a link for another app (`zoommtg:`, `vscode:`, `mailto:`) asks the same way, and the
 card names the app the system would open it in (or the kind of link, when it names none). Allow and Block
-are kept for the origin, whichever app it opens next. Links that run code, open a file or have been used
+are kept for the origin, whichever app it opens next. Chromium's Local Network Access permissions
+(`local-network-access`, `local-network`, `loopback-network`) map to Local Network so sites like Okta
+FastPass can be allowed per origin in the site controls or when prompted. Links that run code, open a file or have been used
 to attack Windows (`file:`, `javascript:`, `ms-msdt:`, `search-ms:` and the like) never open, and a page
 cannot open a tab on a file, a script, a `data:` page or the browser's own pages either. Everything else a
 site can ask Chromium for is refused without a word, as Chrome refuses what it has no prompt for

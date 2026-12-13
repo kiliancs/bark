@@ -57,6 +57,7 @@ describe("securityOf", () => {
 describe("promptWish", () => {
 	it.each([
 		[["Location"], "know your location"],
+		[["LocalNetwork"], "connect to devices and apps on your local network"],
 		[["Camera", "Microphone"], "use your camera and microphone"],
 		[["Microphone", "Camera", "Notifications"], "use your camera and microphone and show notifications"],
 		[

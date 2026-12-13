@@ -219,7 +219,17 @@ export const PERMISSION_GLYPHS = {
 	Location: "location",
 	Notifications: "bell",
 	Apps: "share",
+	LocalNetwork: "globe",
 } satisfies Record<SitePermission, Glyph>
+
+const PERMISSION_LABELS = {
+	Camera: "Camera",
+	Microphone: "Microphone",
+	Location: "Location",
+	Notifications: "Notifications",
+	Apps: "Apps",
+	LocalNetwork: "Local Network",
+} satisfies Record<SitePermission, string>
 
 const SETTING_LABELS = {
 	Ask: "Ask",
@@ -243,7 +253,14 @@ const PermissionRow = (h: H, permission: SitePermission, site: Site) => {
 		.class("site-row", setting === "Allow" && "on", setting === "Block" && "blocked")
 		.disabled(site.origin === null)
 		.on("click", SiteControlsMessage.ClickedPermission({ permission }))
-		.children(RowContent(h, PERMISSION_GLYPHS[permission], permission, SETTING_LABELS[setting]))
+		.children(
+			RowContent(
+				h,
+				PERMISSION_GLYPHS[permission],
+				PERMISSION_LABELS[permission],
+				SETTING_LABELS[setting],
+			),
+		)
 }
 
 const Settings = (h: H, site: Site) =>
