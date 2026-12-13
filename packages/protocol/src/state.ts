@@ -3,6 +3,7 @@ import { Predicate, Schema } from "effect"
 import { SyncStatus } from "./sync.ts"
 import { SearchEngine } from "./address.ts"
 import { Archive } from "./archive.ts"
+import { AutoplayOverride, AutoplayPolicy } from "./autoplay.ts"
 import { MemorySaver } from "./memory-saver.ts"
 import { ProfileId } from "./profile.ts"
 import { ArcImport } from "./arc.ts"
@@ -231,6 +232,10 @@ export const BrowserState = Schema.Struct({
 	adBlockerEnabled: Schema.Boolean,
 	/** Hosts where native ad & tracker blocking is paused (allowlist). */
 	adBlockerDisabledHosts: Schema.Array(Schema.String),
+	/** Default media autoplay policy for websites (Settings ▸ Privacy). */
+	autoplayPolicy: AutoplayPolicy,
+	/** Active profile's per-origin autoplay overrides (Settings ▸ Privacy and Site Controls). */
+	autoplayOverrides: Schema.Array(AutoplayOverride),
 })
 export type BrowserState = typeof BrowserState.Type
 

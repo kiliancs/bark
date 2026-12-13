@@ -8,8 +8,10 @@
 import {
 	AddressBarPlace,
 	AppIcon,
+	AutoplayPolicy,
 	clampSidebarWidth,
 	clampWindowOpacity,
+	DEFAULT_AUTOPLAY_POLICY,
 	DEFAULT_MEMORY_SAVER,
 	DEFAULT_SEARCH_ENGINE,
 	HistoryEntry,
@@ -55,10 +57,16 @@ const LayoutJson = Schema.fromJsonString(
 		 * to Bark's own rather than losing the rest of the layout. Missing from a layout saved before: Bark's.
 		 */
 		appIcon: Schema.optionalKey(Schema.String),
+		/**
+		 * Default autoplay policy across websites. A string so an unknown value falls back to the default
+		 * (`BlockAudio`) rather than discarding the rest of the layout.
+		 */
+		autoplayPolicy: Schema.optionalKey(Schema.String),
 	}),
 )
 const decodeLayout = Schema.decodeUnknownOption(LayoutJson)
 const isAppIcon = Schema.is(AppIcon)
+const isAutoplayPolicy = Schema.is(AutoplayPolicy)
 const isMemorySaver = Schema.is(MemorySaver)
 const DEFAULT_APP_ICON: AppIcon = "Default"
 
@@ -81,7 +89,7 @@ const searchEngineOf = (engine: SearchEngine | undefined): SearchEngine =>
 /**
  * The sidebar's width, whether it shows, where the address bar is, how solid the window's backdrop is,
  * whether ⌘Q asks before quitting, how eagerly tabs sleep, where the address field searches, off macOS whether the window's
- * buttons show, and on macOS the Dock's icon, kept across launches.
+ * buttons show, on macOS the Dock's icon, and the default autoplay policy, kept across launches.
  */
 export const savedLayout = {
 	name: "layout.json",
@@ -99,6 +107,7 @@ export const savedLayout = {
 				searchEngine: DEFAULT_SEARCH_ENGINE,
 				windowButtonsShown: true,
 				appIcon: DEFAULT_APP_ICON,
+				autoplayPolicy: DEFAULT_AUTOPLAY_POLICY,
 			}),
 			onSome: (layout) => {
 				const sidebarMode: SidebarMode =
@@ -122,6 +131,10 @@ export const savedLayout = {
 						layout.appIcon !== undefined && isAppIcon(layout.appIcon)
 							? layout.appIcon
 							: DEFAULT_APP_ICON,
+					autoplayPolicy:
+						layout.autoplayPolicy !== undefined && isAutoplayPolicy(layout.autoplayPolicy)
+							? layout.autoplayPolicy
+							: DEFAULT_AUTOPLAY_POLICY,
 				}
 			},
 		}),

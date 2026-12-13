@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { ActionId } from "./actions.ts"
 import { SearchEngine } from "./address.ts"
 import { ArchiveAfter, ArchivedTabId } from "./archive.ts"
+import { AutoplayPolicy } from "./autoplay.ts"
 import { MemorySaver } from "./memory-saver.ts"
 import { ThemeMode } from "./color.ts"
 import { ProfileIcon, ProfileId } from "./profile.ts"
@@ -333,6 +334,10 @@ export const ShellCommand = Schema.TaggedUnion({
 	SetAdBlockerEnabled: { enabled: Schema.Boolean },
 	/** Enables or pauses native ad & tracker blocking for `host`. */
 	SetSiteAdBlocker: { host: Schema.String, enabled: Schema.Boolean },
+	/** Sets the global default media autoplay policy (Settings ▸ Privacy). */
+	SetAutoplayPolicy: { policy: AutoplayPolicy },
+	/** Sets or clears (`null`) the active profile's per-origin autoplay override. */
+	SetSiteAutoplay: { origin: Schema.String, policy: Schema.NullOr(AutoplayPolicy) },
 })
 export type ShellCommand = typeof ShellCommand.Type
 

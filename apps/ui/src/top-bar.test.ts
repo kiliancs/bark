@@ -72,6 +72,8 @@ describe("addressAnchor", () => {
 		pendingLink: null,
 		adBlockerEnabled: true,
 		adBlockerDisabledHosts: [],
+		autoplayPolicy: "BlockAudio",
+		autoplayOverrides: [],
 	} as const
 
 	it("hangs from the top bar's address, after the sidebar and the four buttons", () => {

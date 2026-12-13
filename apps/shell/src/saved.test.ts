@@ -34,6 +34,7 @@ describe("savedLayout", () => {
 			searchEngine: { _tag: "Google" },
 			windowButtonsShown: true,
 			appIcon: "Default",
+			autoplayPolicy: "BlockAudio",
 		}
 		expect(savedLayout.read(undefined)).toEqual(first)
 		expect(savedLayout.read("{")).toEqual(first)
@@ -53,6 +54,7 @@ describe("savedLayout", () => {
 			searchEngine: { _tag: "Custom", template: "https://example.com/?q=%s" },
 			windowButtonsShown: false,
 			appIcon: "GoldOnyx",
+			autoplayPolicy: "BlockAll",
 		} as const
 		expect(savedLayout.read(savedLayout.write(layout))).toEqual(layout)
 		const minimal = { ...layout, sidebarMode: "Minimal" } as const
@@ -111,6 +113,13 @@ describe("savedLayout", () => {
 		expect(savedLayout.read(`{${base}}`).memorySaver).toBe("Balanced")
 		expect(savedLayout.read(`{${base},"memorySaver":"Extreme"}`).memorySaver).toBe("Balanced")
 		expect(savedLayout.read(`{${base},"memorySaver":"Off"}`).memorySaver).toBe("Off")
+	})
+
+	it("blocks audio autoplay by default for an older layout or an unknown policy", () => {
+		const base = '"sidebarWidth":300,"sidebarVisible":true'
+		expect(savedLayout.read(`{${base}}`).autoplayPolicy).toBe("BlockAudio")
+		expect(savedLayout.read(`{${base},"autoplayPolicy":"Strict"}`).autoplayPolicy).toBe("BlockAudio")
+		expect(savedLayout.read(`{${base},"autoplayPolicy":"Allow"}`).autoplayPolicy).toBe("Allow")
 	})
 
 	it("asks before quitting for a layout saved before ⌘Q asked", () => {

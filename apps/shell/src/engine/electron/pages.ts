@@ -428,6 +428,12 @@ export const pageOf = (contents: WebContents): Page => {
 		send: (channel, payload) => {
 			if (!contents.isDestroyed()) contents.send(channel, payload)
 		},
+		broadcast: (channel, payload) => {
+			if (contents.isDestroyed()) return
+			for (const frame of contents.mainFrame.framesInSubtree) {
+				if (!frame.isDestroyed()) frame.send(channel, payload)
+			}
+		},
 		find: (text, forward, findNext) =>
 			contents.isDestroyed() ? -1 : contents.findInPage(text, { forward, findNext }),
 		stopFinding: alive((selection: "Keep" | "Clear") =>

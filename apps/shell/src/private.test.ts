@@ -161,6 +161,8 @@ const state = (active: ProfileId, personal: Tab, hidden: Tab): BrowserState => (
 	pendingLink: null,
 	adBlockerEnabled: true,
 	adBlockerDisabledHosts: [],
+	autoplayPolicy: "BlockAudio",
+	autoplayOverrides: [],
 	toast: null,
 	windowButtons: "System",
 })
