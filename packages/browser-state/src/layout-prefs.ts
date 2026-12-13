@@ -7,6 +7,7 @@
 import {
 	type AddressBarPlace,
 	type AppIcon,
+	type AutoplayPolicy,
 	isSearchTemplate,
 	type MemorySaver,
 	type SearchEngine,
@@ -35,6 +36,8 @@ export interface LayoutPrefs {
 	readonly windowButtonsShown: boolean
 	/** Bark's icon in the Dock, on macOS (Settings ▸ Appearance). */
 	readonly appIcon: AppIcon
+	/** Default media autoplay policy across websites (Settings ▸ Privacy). */
+	readonly autoplayPolicy: AutoplayPolicy
 }
 
 /** Whether two search engines search in the same place. */
@@ -59,7 +62,8 @@ const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	a.betaUpdates === b.betaUpdates &&
 	sameSearchEngine(a.searchEngine, b.searchEngine) &&
 	a.windowButtonsShown === b.windowButtonsShown &&
-	a.appIcon === b.appIcon
+	a.appIcon === b.appIcon &&
+	a.autoplayPolicy === b.autoplayPolicy
 
 /** The prefs with `patch` applied, or `undefined` when it changes none of them. */
 export const changedLayout = (prefs: LayoutPrefs, patch: Partial<LayoutPrefs>): LayoutPrefs | undefined => {

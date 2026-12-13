@@ -13,6 +13,7 @@ const prefs: LayoutPrefs = {
 	searchEngine: { _tag: "Custom", template: "https://search.example/?q=%s" },
 	windowButtonsShown: true,
 	appIcon: "Default",
+	autoplayPolicy: "BlockAudio",
 }
 
 describe("changedLayout", () => {

@@ -23,3 +23,14 @@ Protected video (Prime Video, Netflix, Disney+) uses Widevine DRM: Bark ships ca
 (`+wvcus`), waits for Widevine's CDM (`components.whenReady()` in `ElectronEngine.ts`), VMP-signs packaged
 macOS and Windows builds with castLabs EVS, and grants `Bark Helper.app` `disable-library-validation` on
 macOS so Google's signed CDM loads under the hardened runtime.
+
+## Autoplay
+
+By default Bark matches Firefox's desktop autoplay policy (**Block Audio**): unmuted audio and video wait
+until you interact with the page (sticky user activation), muted clips may play once the tab is visible,
+and background tabs wait until focused before starting allowed autoplay. Settings ▸ Privacy ▸ **Autoplay**
+changes the global default (`Allow`, `Block Audio`, or `Block All`, stored in `layout.json`) and lists the
+active profile's per-site overrides (`autoplay.json`). Each site's policy can also be overridden or reset
+directly from the site controls popover, and applies live to every frame (`apps/shell/src/autoplay-guard.ts`).
+
+![Settings ▸ Privacy ▸ Autoplay with global default and per-site overrides](images/autoplay-settings.webp)

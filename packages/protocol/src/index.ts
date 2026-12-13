@@ -39,6 +39,16 @@ export {
 	privateOnScreen,
 } from "./actions.ts"
 export {
+	AUTOPLAY_POLICIES,
+	AutoplayOverride,
+	AutoplayPolicy,
+	autoplayOriginLabel,
+	autoplayPolicyDescription,
+	autoplayPolicyLabel,
+	autoplayPolicySummary,
+	DEFAULT_AUTOPLAY_POLICY,
+} from "./autoplay.ts"
+export {
 	DEFAULT_MEMORY_SAVER,
 	MEMORY_SAVER,
 	MemorySaver,

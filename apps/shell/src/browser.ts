@@ -28,6 +28,8 @@ import {
 	type ArchivedTabId,
 	type ArchiveReason,
 	ArcImport,
+	type AutoplayOverride,
+	type AutoplayPolicy,
 	type Boost,
 	boostFor,
 	boostHostOf,
@@ -172,6 +174,7 @@ import {
 	live,
 	nameOf,
 	NOTHING_SAVED,
+	autoplayOverridesFile,
 	type OpenSidePanel,
 	type OpenTab,
 	type PeekPage,
@@ -184,6 +187,17 @@ import {
 	titleOf,
 	urlOf,
 } from "./browser-model.ts"
+import {
+	AUTOPLAY_OVERRIDES_FILE,
+	autoplayOverrideFor,
+	autoplayOverridesReadable,
+	decodeAutoplayOverrides,
+	effectiveAutoplayPolicy,
+	encodeAutoplayOverrides,
+	sortedAutoplayOverrides,
+	withAutoplayOverride,
+	withoutAutoplayOrigin,
+} from "./autoplay.ts"
 import { makeDownloads } from "./downloads.ts"
 import { installWarnings } from "./extension-manifest.ts"
 import { makeImportSheet } from "./imports.ts"
@@ -853,14 +867,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const siteOf = (contents: Page): Site => {
 			const url = contents.url()
 			const origin = originOf(url)
+			const owner = ownerOf(contents)
 			const adHost = adBlockerHostOf(url)
 			return {
 				origin,
 				permissions: permissionsFor(profile.decisions, origin),
+				autoplay: autoplayOverrideFor(owner.autoplayOverrides, origin),
 				muted: contents.isMuted(),
 				zoom: Math.round(contents.zoom() * 100),
 				boostHost: boostHostOf(url),
-				boost: boostFor(ownerOf(contents).boosts, url) ?? null,
+				boost: boostFor(owner.boosts, url) ?? null,
 				adBlockerDisabled: adHost !== null && !adBlocker.isEnabledForHost(adHost),
 				blockedCount: adBlocker.blockedCountFor(contents.id),
 			}
@@ -1055,6 +1071,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			pendingLink: linkGate.current(),
 			adBlockerEnabled: adBlocker.snapshot().enabled,
 			adBlockerDisabledHosts: adBlocker.snapshot().disabledHosts,
+			autoplayPolicy: prefs.autoplayPolicy,
+			autoplayOverrides: sortedAutoplayOverrides(profile.autoplayOverrides),
 			toast: overlayFits === "Toast" ? toast : null,
 			windowButtons: windowButtonsOf({
 				drawn: drawnButtons,
@@ -3049,6 +3067,39 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			savePermissions(withSetting(owner.decisions, origin, permission, setting), owner)
 		}
 
+		/** Pushes the effective autoplay policy to every live page of `target` (or every profile). */
+		const syncAutoplayPages = (target?: Profile) => {
+			const push = (owner: Profile, contents: Page) => {
+				if (target !== undefined && owner !== target) return
+				const effective = effectiveAutoplayPolicy(
+					prefs.autoplayPolicy,
+					owner.autoplayOverrides,
+					contents.url(),
+				)
+				if (contents.broadcast !== undefined) contents.broadcast(Channel.autoplayPolicy, effective)
+				else contents.send(Channel.autoplayPolicy, effective)
+			}
+			for (const open of tabs.values()) {
+				const contents = live(open)
+				if (contents !== undefined) push(open.profile, contents)
+			}
+			if (peek !== null) push(peek.owner, peek.view.page)
+			for (const little of littleArcs.values()) push(little.owner, little.view.page)
+		}
+
+		const saveAutoplayOverrides = (next: ReadonlyArray<AutoplayOverride>, owner = profile) => {
+			owner.autoplayOverrides = next
+			if (!owner.private) write(autoplayOverridesFile(owner), encodeAutoplayOverrides(next))
+			syncAutoplayPages(owner)
+			publish()
+		}
+
+		const setSiteAutoplay = (rawOrigin: string, policy: AutoplayPolicy | null, owner = profile) => {
+			const origin = originOf(rawOrigin)
+			if (origin === null) return
+			saveAutoplayOverrides(withAutoplayOverride(owner.autoplayOverrides, origin, policy), owner)
+		}
+
 		const zoomSite = (direction: ZoomDirection, contents = active()) => {
 			if (contents === undefined) return
 			contents.setZoom(zoomed(Math.round(contents.zoom() * 100), direction) / 100)
@@ -3244,9 +3295,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					}),
 					item(
 						"Reset Permissions for This Site",
-						profile.decisions.some((each) => each.origin === origin),
+						profile.decisions.some((each) => each.origin === origin) ||
+							profile.autoplayOverrides.some((each) => each.origin === origin),
 						() => {
-							if (origin !== null) savePermissions(withoutOrigin(profile.decisions, origin))
+							if (origin === null) return
+							if (profile.decisions.some((each) => each.origin === origin))
+								savePermissions(withoutOrigin(profile.decisions, origin))
+							if (profile.autoplayOverrides.some((each) => each.origin === origin))
+								saveAutoplayOverrides(
+									withoutAutoplayOrigin(profile.autoplayOverrides, origin),
+								)
 						},
 					),
 					MenuItem.Separator(),
@@ -5256,6 +5314,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							),
 						),
 					),
+				SetAutoplayPolicy: ({ policy }) => {
+					if (changeLayout({ autoplayPolicy: policy })) syncAutoplayPages()
+				},
+				SetSiteAutoplay: ({ origin, policy }) => setSiteAutoplay(origin, policy),
 			})
 
 		const {
@@ -5399,6 +5461,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 								) === "Allow"
 							)
 						},
+						autoplayPolicy: (url) =>
+							effectiveAutoplayPolicy(prefs.autoplayPolicy, owner.autoplayOverrides, url),
 						chooseDisplay,
 						chooseDevice,
 						confirmPairing,
@@ -5469,6 +5533,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				history: saved.history,
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
+				autoplayOverrides: saved.autoplayOverrides,
 				mods: yield* makeModHost({
 					initial: saved.mods,
 					publish,
@@ -5550,6 +5615,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				),
 				decisions: decodeDecisions(
 					yield* storage.load(join(dir, "site-permissions.json"), decisionsReadable),
+				),
+				autoplayOverrides: decodeAutoplayOverrides(
+					yield* storage.load(join(dir, AUTOPLAY_OVERRIDES_FILE), autoplayOverridesReadable),
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),

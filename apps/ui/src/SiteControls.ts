@@ -14,6 +14,9 @@
  */
 import { ExtensionButton } from "./ExtensionButton.ts"
 import {
+	AUTOPLAY_POLICIES,
+	AutoplayPolicy,
+	autoplayPolicyLabel,
 	BOOST_COLORS,
 	BOOST_FONTS,
 	BOOST_TINTS,
@@ -45,6 +48,7 @@ import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { type Glyph, Icon } from "./Icon.ts"
 import { CHECK_MS } from "./motion.ts"
 import { closeOverlay, finishExit, SITE_EXIT_MS, WaitForExit, waitForExit } from "./overlay-exit.ts"
+import { RadioButton } from "./SheetControls.ts"
 import { Spark } from "./Spark.ts"
 import { runAction, send, SendShellCommand } from "./SendShellCommand.ts"
 import { ShellBridge } from "./ShellBridge.ts"
@@ -70,6 +74,8 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedPinExtension: { id: Schema.String },
 	ClickedAddExtension: {},
 	ClickedPermission: { permission: SitePermission },
+	ClickedAutoplay: { policy: AutoplayPolicy },
+	ClickedResetAutoplay: {},
 	ClickedAdBlocker: {},
 	ClickedSound: {},
 	ClickedZoomOut: {},
@@ -246,10 +252,50 @@ const PermissionRow = (h: H, permission: SitePermission, site: Site) => {
 		.children(RowContent(h, PERMISSION_GLYPHS[permission], permission, SETTING_LABELS[setting]))
 }
 
-const Settings = (h: H, site: Site) =>
+const AutoplayRow = (h: H, browser: BrowserState, site: Site) => {
+	const effective = site.autoplay ?? browser.autoplayPolicy
+	const overridden = site.autoplay !== null
+	const state = overridden
+		? `${autoplayPolicyLabel(effective)} on this site`
+		: `Default · ${autoplayPolicyLabel(effective)}`
+	return h.div.class("site-autoplay", site.origin === null && "disabled").children(
+		h.div.class("site-row", overridden && (effective === "Allow" ? "on" : "blocked")).children(
+			RowContent(h, "play", "Autoplay", state),
+			overridden &&
+				h.button
+					.class("site-round")
+					.attrs({
+						"aria-label": "Use Default Autoplay Setting",
+						title: "Use Default",
+					})
+					.on("click", SiteControlsMessage.ClickedResetAutoplay())
+					.children(Icon(h, "reload")),
+		),
+		h.div
+			.class("site-autoplay-choices")
+			.attrs({ role: "radiogroup", "aria-label": "Autoplay for this site" })
+			.children(
+				AUTOPLAY_POLICIES.map((policy) =>
+					RadioButton(h, AUTOPLAY_POLICIES, policy, effective, (chosen) =>
+						SiteControlsMessage.ClickedAutoplay({ policy: chosen }),
+					)
+						.class(
+							"site-autoplay-choice",
+							policy === effective && (overridden ? "chosen" : "inherited"),
+							overridden && policy === effective && policy !== "Allow" && "blocked",
+						)
+						.disabled(site.origin === null)
+						.children(autoplayPolicyLabel(policy)),
+				),
+			),
+	)
+}
+
+const Settings = (h: H, browser: BrowserState, site: Site) =>
 	h.section.children(
 		h.h2.class("site-heading").children("Settings"),
 		SITE_PERMISSIONS.map((permission) => PermissionRow(h, permission, site)),
+		AutoplayRow(h, browser, site),
 		h.button
 			.class("site-row", !site.muted && "on")
 			.on("click", SiteControlsMessage.ClickedSound())
@@ -624,6 +670,18 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 						),
 					)
 		},
+		ClickedAutoplay: ($, { policy }) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null) return $.model
+			if (site.autoplay === policy) return $.model
+			return $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin: site.origin, policy })))
+		},
+		ClickedResetAutoplay: ($) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null || site.autoplay === null)
+				return $.model
+			return $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin: site.origin, policy: null })))
+		},
 		ClickedAdBlocker: ($) => {
 			const browser = $.model.browser
 			const host = browser?.site?.boostHost ?? null
@@ -751,7 +809,7 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 												AdBlockerRow(h, browser, browser.site),
 												BoostSection(h, browser.site),
 												browser.supportsExtensions && Extensions(h, browser),
-												Settings(h, browser.site),
+												Settings(h, browser, browser.site),
 											),
 										Footer(h, tab),
 									]

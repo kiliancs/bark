@@ -1,4 +1,4 @@
-import { PromptId, SignInId } from "@bark/protocol"
+import { PromptId, SignInId, TabId } from "@bark/protocol"
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing"
 import { Locator, TestHost } from "@effect/ui/testing"
 import { Effect, Layer } from "effect"
@@ -326,5 +326,96 @@ it("imports only the selected Chrome data and shows partial failures", () =>
 			yield* play.expect(Locator.text("One bookmark was unreadable")).toExist()
 			yield* play.click(button("Done"))
 			expect(shell.sent.at(-1)).toEqual({ _tag: "CloseOverlay" })
+		}),
+	))
+
+it("changes the global autoplay default and manages site overrides in Settings ▸ Privacy", () =>
+	run(
+		Effect.gen(function* () {
+			const { play, shell } = yield* mount
+			const state = {
+				...testBrowser,
+				overlay: { _tag: "Settings", section: "Privacy" } as const,
+				autoplayOverrides: [{ origin: "https://www.youtube.com", policy: "BlockAll" as const }],
+			}
+			yield* shell.state(state)
+			yield* play.click(HtmlLocator.role("radio", { name: "Block All" }))
+			expect(shell.sent).toEqual([{ _tag: "SetAutoplayPolicy", policy: "BlockAll" }])
+
+			yield* play.expect(Locator.text("youtube.com")).toExist()
+			yield* play.click(button("Reset"))
+			expect(shell.sent[1]).toEqual({
+				_tag: "SetSiteAutoplay",
+				origin: "https://www.youtube.com",
+				policy: null,
+			})
+		}),
+	))
+
+it("overrides and resets per-site autoplay from Site Controls", () =>
+	run(
+		Effect.gen(function* () {
+			const { play, shell } = yield* mount
+			const baseSite = {
+				origin: "https://www.youtube.com",
+				permissions: {
+					Camera: "Ask" as const,
+					Microphone: "Ask" as const,
+					Location: "Ask" as const,
+					Notifications: "Ask" as const,
+					Apps: "Ask" as const,
+				},
+				autoplay: null,
+				muted: false,
+				zoom: 100,
+				boostHost: "youtube.com",
+				boost: null,
+				adBlockerDisabled: false,
+				blockedCount: 0,
+			}
+			const tab = {
+				id: TabId.make("tab-1"),
+				url: "https://www.youtube.com/watch?v=1",
+				title: "YouTube",
+				zone: "Today" as const,
+				folder: null,
+				favicon: null,
+				tint: null,
+				color: null,
+				loading: false,
+				canGoBack: false,
+				canGoForward: false,
+				audible: false,
+				muted: false,
+				problem: null,
+				waking: false,
+				asleep: false,
+				snapshot: null,
+				certificateError: false,
+				name: null,
+			}
+			const base = {
+				...testBrowser,
+				tabs: [tab],
+				activeTabId: tab.id,
+				overlay: { _tag: "SiteControls", anchor: { x: 120, y: 40, width: 32, height: 32 } } as const,
+				site: baseSite,
+			}
+			yield* shell.state(base)
+			yield* play.expect(Locator.text("Default · Block Audio")).toExist()
+
+			yield* play.click(HtmlLocator.role("radio", { name: "Block All" }))
+			expect(shell.sent).toEqual([
+				{ _tag: "SetSiteAutoplay", origin: "https://www.youtube.com", policy: "BlockAll" },
+			])
+
+			yield* shell.state({ ...base, site: { ...baseSite, autoplay: "BlockAll" as const } })
+			yield* play.expect(Locator.text("Block All on this site")).toExist()
+			yield* play.click(button("Use Default Autoplay Setting"))
+			expect(shell.sent[1]).toEqual({
+				_tag: "SetSiteAutoplay",
+				origin: "https://www.youtube.com",
+				policy: null,
+			})
 		}),
 	))

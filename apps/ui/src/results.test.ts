@@ -109,6 +109,8 @@ const browser: BrowserState = {
 	pendingLink: null,
 	adBlockerEnabled: true,
 	adBlockerDisabledHosts: [],
+	autoplayPolicy: "BlockAudio",
+	autoplayOverrides: [],
 }
 
 const archived = (id: string, title: string, url: string): ArchivedTab => ({

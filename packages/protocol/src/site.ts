@@ -3,6 +3,7 @@
  * active tab's site, and the overlay (that popover or the command palette) the shell lays over the page.
  */
 import { Schema } from "effect"
+import { AutoplayPolicy } from "./autoplay.ts"
 import { Boost } from "./boost.ts"
 import { ProfileId } from "./profile.ts"
 import { TabId } from "./tab-id.ts"
@@ -268,6 +269,8 @@ export const Site = Schema.Struct({
 	/** The origin permissions are kept for, or `null` for a page that has none (`about:blank`, a file). */
 	origin: Schema.NullOr(Schema.String),
 	permissions: SitePermissions,
+	/** Per-origin autoplay override for this site, or `null` when inheriting the global default. */
+	autoplay: Schema.NullOr(AutoplayPolicy),
 	muted: Schema.Boolean,
 	/** The page's zoom in percent. */
 	zoom: Schema.Int,

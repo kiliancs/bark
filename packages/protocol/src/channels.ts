@@ -29,6 +29,11 @@ export const Channel = {
 	 */
 	sidePanel: "bark:side-panel",
 	/**
+	 * A frame asking synchronously for its tab's effective autoplay policy on commit, and the shell pushing
+	 * updates when the global default or site override changes.
+	 */
+	autoplayPolicy: "bark:autoplay-policy",
+	/**
 	 * A call from an agent's script to one control request (`control/code.ts`), from the hidden page's
 	 * preload; it is answered with the request's result or why it failed.
 	 */
@@ -46,6 +51,13 @@ export const SIDE_PANEL_METHODS = [
 	"getLayout",
 ] as const
 export type SidePanelMethod = (typeof SIDE_PANEL_METHODS)[number]
+
+/** Autoplay policies carried over `Channel.autoplayPolicy` to sandboxed frame preloads without Effect. */
+export const AUTOPLAY_POLICY_VALUES = ["Allow", "BlockAudio", "BlockAll"] as const
+export type PreloadAutoplayPolicy = (typeof AUTOPLAY_POLICY_VALUES)[number]
+
+export const isAutoplayPolicyValue = (value: unknown): value is PreloadAutoplayPolicy =>
+	value === "Allow" || value === "BlockAudio" || value === "BlockAll"
 
 /** What `Channel.tabActivity` answers; a tab Bark does not know is inactive, in window -1. */
 export interface TabActivity {
