@@ -58,11 +58,7 @@ jobs:
                     echo "tagged=true" >> $GITHUB_OUTPUT
                     exit 0
                   fi
-                  # On the first release, no RELEASES.json exists yet; skip monotonic feed check when absent.
-                  if curl -fsI "https://github.com/$RELEASES_REPO/releases/latest/download/RELEASES.json" >/dev/null 2>&1; then
-                    bun apps/shell/scripts/update-feed.ts check $VERSION \
-                      "https://github.com/$RELEASES_REPO/releases/latest/download/RELEASES.json"
-                  fi
+                  bun apps/shell/scripts/update-feed.ts check $VERSION "$RELEASES_REPO"
             - name: Bump the version and tag it
               if: steps.check.outputs.tagged != 'true'
               run: |
