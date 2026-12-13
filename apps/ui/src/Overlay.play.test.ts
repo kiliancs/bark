@@ -364,6 +364,7 @@ it("overrides and resets per-site autoplay from Site Controls", () =>
 					Location: "Ask" as const,
 					Notifications: "Ask" as const,
 					Apps: "Ask" as const,
+					LocalNetwork: "Ask" as const,
 				},
 				autoplay: null,
 				muted: false,
