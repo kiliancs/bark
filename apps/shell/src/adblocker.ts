@@ -6,7 +6,7 @@
  * engine binary (`adblocker-engine.bin`) on disk for instant startup, and delegates Electron session
  * wiring to `AdBlockerHost` (`engine/electron/adblocker-host.ts`).
  */
-import { FiltersEngine, type Request } from "@ghostery/adblocker-electron"
+import { FiltersEngine, type Request } from "@ghostery/adblocker"
 import { Context, Effect, FileSystem, Layer, Option, Ref, Schema } from "effect"
 import { join } from "node:path"
 import { wholly } from "./recovery.ts"
