@@ -58,7 +58,9 @@ export const SidebarMessage = UiSchema.TaggedEnum({
 	ClickedClearToday: {},
 	ClickedToggleSidebar: {},
 	EnteredMinimalSidebar: {},
-	LeftFloatingSidebar: {},
+	EnteredFloatingSidebar: {},
+	LeftFloatingSidebar: { x: Schema.Finite, y: Schema.Finite },
+	CompletedWaitBeforeCollapse: {},
 	ClickedBack: {},
 	ClickedForward: {},
 	ClickedReload: {},
@@ -134,6 +136,8 @@ export const SidebarModel = Schema.Struct({
 	reloads: Schema.Int,
 	/** Whether the pointer is on the bucket, which peeks at the downloads once it has rested there. */
 	hoveringBucket: Schema.Boolean,
+	/** Whether the pointer recently left the floating hover sidebar and is within the collapse grace period. */
+	leavingHover: Schema.Boolean,
 	/**
 	 * The active pane's listed tabs well out of view, which don't glide when the arrangement changes
 	 * (`TrackOffScreenTabs`). Favorites and tabs not measured yet do.
