@@ -12062,127 +12062,278 @@ button.mod-row:focus-visible {
 	opacity: 0.8;
 }
 
-/* 3-state sidebar: Minimal icon rail & floating SidebarHover overlay */
-.app.sidebar-minimal {
-	--sidebar-room: 56px;
+/* 3-state sidebar: Minimal icon rail & floating hover sidebar (shared Sidebar component) */
+.address-minimal-icon {
+	display: none;
+}
+
+.app.sidebar-minimal:not(.address-in-sidebar):not(.address-unified)::before,
+.app.sidebar-minimal .top-bar,
+.app.sidebar-minimal .split-panes,
+.app.sidebar-minimal .empty-page {
+	left: 56px;
+}
+
+.app.sidebar-minimal:not(.own-buttons) .top-bar {
+	padding-left: 22px;
 }
 
 .app.sidebar-minimal .sidebar-edge {
 	display: none;
 }
 
-.minimal-rail {
-	position: fixed;
-	top: 0;
-	left: 0;
-	bottom: 0;
+.sidebar.minimal {
 	width: 56px;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 6px;
-	padding: 12px 8px;
-	z-index: 4;
 	-webkit-app-region: no-drag;
 }
 
-.app.address-unified .minimal-rail {
-	top: 42px;
-}
-
-.minimal-rail-btn,
-.minimal-rail-tab,
-.minimal-rail-profile {
-	width: 38px;
-	height: 34px;
-	border: none;
-	border-radius: 10px;
-	background: transparent;
-	color: var(--text);
-	display: inline-flex;
-	align-items: center;
+.sidebar.minimal .titlebar {
 	justify-content: center;
-	cursor: pointer;
-	opacity: 0.82;
-	transition:
-		background 120ms ease,
-		opacity 120ms ease;
 }
 
-.minimal-rail-btn:hover,
-.minimal-rail-tab:hover,
-.minimal-rail-profile:hover {
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-	opacity: 1;
+.sidebar.minimal .titlebar .traffic-lights,
+.sidebar.minimal .titlebar .caption-buttons,
+.sidebar.minimal .titlebar .spacer,
+.sidebar.minimal .titlebar .icon-button:not(.sidebar-toggle-button) {
+	display: none;
 }
 
-.minimal-rail-tab.active,
-.minimal-rail-profile.active {
-	background: color-mix(in srgb, var(--text) 18%, transparent);
-	opacity: 1;
+/* On macOS, native traffic lights occupy the top-left 44px; keep the titlebar spacer empty. */
+.app:not(.own-buttons) .sidebar.minimal .titlebar .sidebar-toggle-button {
+	display: none;
 }
 
-.minimal-rail-new {
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-	margin-top: 4px;
+.sidebar.minimal .address {
+	padding: 0;
 }
 
-.minimal-rail-divider {
-	width: 28px;
-	height: 1px;
-	background: var(--line);
-	margin: 2px 0;
-	flex-shrink: 0;
+.sidebar.minimal .address-site {
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	padding: 0;
 }
 
-.minimal-rail-tabs {
-	flex: 1;
-	width: 100%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
+.sidebar.minimal .address-minimal-icon {
+	display: grid;
+	place-items: center;
+	color: var(--text-muted);
+}
+
+.sidebar.minimal .address-text,
+.sidebar.minimal .address-placeholder,
+.sidebar.minimal .address-not-secure,
+.sidebar.minimal .address .extensions,
+.sidebar.minimal .address .mod-strip,
+.sidebar.minimal .address .address-actions {
+	display: none;
+}
+
+/* Preserve the expanded favorites grid height so Pinned, New Tab, and Today tabs stay at the exact same Y. */
+.sidebar.minimal .favorites {
+	height: var(--favorites-height);
+	grid-template-columns: repeat(2, 18px);
+	grid-auto-rows: 18px;
 	gap: 4px;
-	overflow-y: auto;
-	scrollbar-width: none;
+	place-content: center;
+	overflow: hidden;
 }
 
-.minimal-rail-profiles {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 4px;
-	padding-top: 6px;
-	border-top: 1px solid var(--line);
+.sidebar.minimal .favorites:has(> :only-child) {
+	grid-template-columns: 38px;
+	grid-auto-rows: 38px;
 }
 
+.sidebar.minimal .favorite-select {
+	height: 100%;
+	border-radius: 6px;
+}
+
+.sidebar.minimal .favorites:has(> :only-child) .favorite-select {
+	border-radius: 10px;
+}
+
+.sidebar.minimal .favorite .favicon {
+	width: 14px;
+	height: 14px;
+	border-radius: 3px;
+}
+
+.sidebar.minimal .favorites:has(> :only-child) .favorite .favicon {
+	width: 18px;
+	height: 18px;
+}
+
+.sidebar.minimal .profile-header {
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+}
+
+.sidebar.minimal .profile-header-name,
+.sidebar.minimal .private-note {
+	display: none;
+}
+
+.sidebar.minimal .tab-select {
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+}
+
+.sidebar.minimal .tab-title,
+.sidebar.minimal .tab-close,
+.sidebar.minimal .tab-sound,
+.sidebar.minimal .tab-drive,
+.sidebar.minimal .tab-name-input {
+	display: none;
+}
+
+.sidebar.minimal .split-parts {
+	justify-content: center;
+	gap: 2px;
+}
+
+.sidebar.minimal .split-part {
+	flex: 0 0 auto;
+}
+
+.sidebar.minimal .split-part + .split-part::before {
+	display: none;
+}
+
+.sidebar.minimal .pinned-folder-toggle,
+.sidebar.minimal .live-folder-toggle,
+.sidebar.minimal .tab-group-toggle {
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+}
+
+.sidebar.minimal .pinned-folder-name,
+.sidebar.minimal .pinned-folder-input,
+.sidebar.minimal .live-folder-name,
+.sidebar.minimal .live-folder-key,
+.sidebar.minimal .live-folder-spinner,
+.sidebar.minimal .tab-group-name,
+.sidebar.minimal .tab-group-header .tab-close {
+	display: none;
+}
+
+.sidebar.minimal .pinned-folder-children {
+	padding-left: 0;
+}
+
+.sidebar.minimal .divider {
+	margin: 2px 6px;
+}
+
+.sidebar.minimal .divider .clear {
+	display: none;
+}
+
+.sidebar.minimal .new-tab {
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+}
+
+.sidebar.minimal .new-tab-label {
+	display: none;
+}
+
+.sidebar.minimal .sidebar-mod,
+.sidebar.minimal .mod-provider {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.sidebar.minimal .agent-bar,
+.sidebar.minimal .update-bar,
+.sidebar.minimal .media-stack {
+	display: none;
+}
+
+.sidebar.minimal .bottom-bar {
+	grid-template-columns: 1fr;
+	justify-items: center;
+	padding: 0;
+}
+
+.sidebar.minimal .bottom-start,
+.sidebar.minimal .new-button,
+.sidebar.minimal .space:not(.active) {
+	display: none;
+}
+
+/* Floating expanded sidebar in the overlay view while Minimal rail is hovered */
 .sidebar-hover-layer {
 	position: fixed;
 	inset: 0;
 	pointer-events: none;
+	color: var(--text);
 }
 
 .sidebar-hover-layer.open {
 	pointer-events: auto;
 }
 
-.sidebar-hover-panel {
+.sidebar-hover-layer.overlay-open {
+	pointer-events: none;
+}
+
+.sidebar-hover-layer .sidebar.floating {
 	position: fixed;
 	top: 0;
 	left: 0;
 	bottom: 0;
 	width: var(--sidebar-width, 260px);
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 12px 10px;
 	background: var(--backdrop, var(--backdrop-solid));
 	background-color: var(--backdrop-solid);
-	color: var(--text);
 	border-right: 1px solid var(--line);
 	box-shadow: 6px 0 24px rgba(0, 0, 0, 0.32);
 	border-top-right-radius: 12px;
 	border-bottom-right-radius: 12px;
+	-webkit-app-region: no-drag;
 	animation: sidebar-hover-in 140ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.sidebar-hover-layer.no-window-buttons:not(.address-in-sidebar):not(.address-unified) .titlebar {
+	display: none;
+}
+
+.sidebar-hover-layer.no-window-buttons:not(.address-in-sidebar):not(.address-unified) .sidebar.floating {
+	padding-top: 2px;
+}
+
+/*
+ * In Unified mode, `sidebarHoverBounds` starts at `y = 42px` (under UnifiedBar), whereas the docked/minimal
+ * sidebar has `margin-top: 36px` + `.profile-pane` `padding-top: 6px` = `42px`. Dropping the pane's top
+ * padding here aligns tabs to the exact pixel, and shifting `top: 42px` while another overlay expands the
+ * view to the full window prevents any vertical jump.
+ */
+.sidebar-hover-layer.address-unified .sidebar.floating .profile-pane {
+	padding-top: 0;
+}
+
+.sidebar-hover-layer.address-unified.overlay-open .sidebar.floating {
+	top: 42px;
+}
+
+.sidebar-hover-layer.theme-light .favorite.icon-light .favicon {
+	filter: invert(0.88);
+}
+
+.sidebar-hover-layer.theme-light .favorite.icon-light.active .favicon {
+	filter: invert(0.88) drop-shadow(0 1px 1.5px rgb(0 0 0 / 18%));
+}
+
+.sidebar-hover-layer.theme-dark .favorite.icon-dark .favicon {
+	filter: invert(1);
+}
+
+.sidebar-hover-layer.theme-dark .favorite.icon-dark.active .favicon {
+	filter: invert(1) drop-shadow(0 1px 1.5px rgb(0 0 0 / 28%));
 }
 
 @keyframes sidebar-hover-in {
@@ -12194,196 +12345,4 @@ button.mod-row:focus-visible {
 		opacity: 1;
 		transform: translateX(0);
 	}
-}
-
-.sidebar-hover-header {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 2px 4px 4px;
-}
-
-.sidebar-hover-icon-btn {
-	width: 30px;
-	height: 30px;
-	border: none;
-	border-radius: 8px;
-	background: transparent;
-	color: inherit;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	opacity: 0.8;
-}
-
-.sidebar-hover-icon-btn:hover {
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-	opacity: 1;
-}
-
-.sidebar-hover-space {
-	font-size: 13px;
-	font-weight: 600;
-	opacity: 0.9;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.sidebar-hover-action {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 7px 10px;
-	border: none;
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-	color: inherit;
-	font-size: 12.5px;
-	cursor: pointer;
-	text-align: left;
-	opacity: 0.88;
-}
-
-.sidebar-hover-action:hover {
-	opacity: 1;
-	background: color-mix(in srgb, var(--text) 16%, transparent);
-}
-
-.sidebar-hover-divider {
-	height: 1px;
-	background: var(--line);
-	margin: 4px 4px;
-	flex-shrink: 0;
-}
-
-.sidebar-hover-list {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	overflow-y: auto;
-	scrollbar-width: none;
-}
-
-.sidebar-hover-tab {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 4px;
-	border-radius: 10px;
-	font-size: 13px;
-	color: inherit;
-}
-
-.sidebar-hover-tab-main {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 4px;
-	border: none;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-}
-
-.sidebar-hover-tab:hover {
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-}
-
-.sidebar-hover-tab.active {
-	background: color-mix(in srgb, var(--text) 18%, transparent);
-	font-weight: 500;
-}
-
-.sidebar-hover-favicon {
-	width: 18px;
-	height: 18px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.sidebar-hover-title {
-	flex: 1;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.sidebar-hover-close {
-	width: 22px;
-	height: 22px;
-	border: none;
-	border-radius: 6px;
-	background: transparent;
-	color: inherit;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	opacity: 0;
-}
-
-.sidebar-hover-tab:hover .sidebar-hover-close,
-.sidebar-hover-tab.active .sidebar-hover-close {
-	opacity: 0.65;
-}
-
-.sidebar-hover-close:hover {
-	opacity: 1 !important;
-	background: color-mix(in srgb, var(--text) 12%, transparent);
-}
-
-.sidebar-hover-new-tab {
-	margin-top: 4px;
-	height: 34px;
-	border: none;
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--text) 10%, transparent);
-	color: inherit;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	opacity: 0.85;
-}
-
-.sidebar-hover-new-tab:hover {
-	opacity: 1;
-	background: color-mix(in srgb, var(--text) 16%, transparent);
-}
-
-.sidebar-hover-profiles {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding-top: 8px;
-	border-top: 1px solid var(--line);
-}
-
-.sidebar-hover-profile {
-	width: 30px;
-	height: 30px;
-	border: none;
-	border-radius: 8px;
-	background: transparent;
-	color: inherit;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	opacity: 0.72;
-}
-
-.sidebar-hover-profile:hover,
-.sidebar-hover-profile.active {
-	background: color-mix(in srgb, var(--text) 18%, transparent);
-	opacity: 1;
 }

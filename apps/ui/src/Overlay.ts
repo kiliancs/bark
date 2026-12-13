@@ -42,6 +42,7 @@ export const Overlay = Html.component({
 		h.div
 			.class("overlay")
 			.children(
+				SidebarHover(h, {}),
 				Palette(h, {}),
 				SiteControls(h, {}),
 				ThemeEditor(h, {}),
@@ -60,7 +61,6 @@ export const Overlay = Html.component({
 				PermissionPrompt(h, {}),
 				SignIn(h, {}),
 				LinkGate(h, {}),
-				SidebarHover(h, {}),
 				Menu(h, {}),
 				SplitDrop(h, {}),
 				Toast(h, {}),

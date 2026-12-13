@@ -1353,9 +1353,19 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		}
 
 		/** Starts editing the folder's name in the sidebar, which takes the keyboard for it. */
+		const focusSidebarForRename = () => {
+			if (prefs.sidebarMode !== "Minimal") return ui.page.focus()
+			sidebarHovered = true
+			if (overlay === null && !overlayExiting) {
+				overlayFits = "SidebarHover"
+				layout()
+			}
+			overlayView.page.focus()
+		}
+
 		const renameFolderLater = (id: FolderId | null) => {
 			renamingFolder = id
-			if (id !== null) ui.page.focus()
+			if (id !== null) focusSidebarForRename()
 			publish()
 		}
 
@@ -1363,7 +1373,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const renameTabLater = (id: TabId) => {
 			if (placeOf(id)?.zone === "Today") return
 			renamingTab = id
-			ui.page.focus()
+			focusSidebarForRename()
 			publish()
 		}
 
@@ -2023,6 +2033,14 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			menuRuns = new Map()
 		}
 
+		const isSidebarAnchoredOverlay = (next: Overlay) =>
+			Overlay.guards.Menu(next) ||
+			Overlay.guards.NewMenu(next) ||
+			Overlay.guards.EditProfile(next) ||
+			Overlay.guards.ThemeEditor(next) ||
+			Overlay.guards.Downloads(next) ||
+			(Overlay.guards.SiteControls(next) && prefs.addressBar === "Sidebar")
+
 		/**
 		 * Lays the overlay's view over the window and gives it the keyboard, unless it is only peeking (the
 		 * downloads on hover), when the page keeps it.
@@ -2037,7 +2055,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (!Overlay.guards.Peek(next)) dropPeek()
 			// Another overlay takes the menu's place, or the place of the popover it was opened from.
 			if (!Overlay.guards.Menu(next)) dropMenu()
-			sidebarHovered = false
+			if (!isSidebarAnchoredOverlay(next)) sidebarHovered = false
 			overlay = next
 			overlayFits = find ? "FindBar" : "Window"
 			// A toast showing gives the view up to the overlay, and goes.
@@ -2057,7 +2075,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			chromiumImport.forget()
 			// Lowered under the UI's view, it covers the window again, ready for the next overlay.
 			if (overlayFits === "FindBar" || overlayFits === "SidebarHover") overlayFits = "Window"
+			if (sidebarHovered && prefs.sidebarMode === "Minimal") overlayFits = "SidebarHover"
 			layout()
+			if (sidebarHovered && (renamingTab !== null || renamingFolder !== null)) overlayView.page.focus()
 			// A toast that waited for the overlay shows now.
 			if (toast !== null) fitToast()
 		}
@@ -2169,6 +2189,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			// The prompt never had the keyboard, so it leaves it wherever it is (the page, or the sidebar).
 			const hadKeyboard = !Overlay.guards.PermissionPrompt(overlay)
 			overlay = null
+			if (renamingTab === null && renamingFolder === null) sidebarHovered = false
 			overlayExiting = true
 			overlayDeadline.restart(deadline, Effect.sync(finishOverlayExit))
 			if (hadKeyboard) (active() ?? ui.page).focus()

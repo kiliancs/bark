@@ -93,7 +93,7 @@ const Widget = Mount.make(
 			const observer = new MutationObserver(() => {
 				if (loaded) port1.postMessage({ theme: theme() })
 			})
-			const app = node.closest(".app, .palette-layer, .little-arc, .mod-window")
+			const app = node.closest(".app, .sidebar-hover-layer, .palette-layer, .little-arc, .mod-window")
 			if (app) observer.observe(app, { attributes: true, attributeFilter: ["style"] })
 			frame.addEventListener(
 				"load",
