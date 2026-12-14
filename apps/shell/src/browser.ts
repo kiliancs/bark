@@ -273,7 +273,7 @@ import {
 	tabNode,
 	tabsOf as pinnedTabsOf,
 } from "@bark/browser-state/pinned"
-import { type Placed, placeInZone } from "@bark/browser-state/tabs"
+import { type Placed, placeInZone, todayIndexAfter } from "@bark/browser-state/tabs"
 import {
 	activeTheme,
 	addThemes,
@@ -2854,7 +2854,14 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				items.push(
 					MenuItem.Action({
 						label: "Open Link in New Tab",
-						run: () => void openTab(owner, params.linkUrl, false, "Today"),
+						run: () =>
+							void openTab(
+								owner,
+								params.linkUrl,
+								false,
+								"Today",
+								contentsTab === undefined ? undefined : afterLinkOpener(owner, contentsTab),
+							),
 					}),
 					MenuItem.Separator(),
 				)
@@ -3501,11 +3508,27 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		}
 
 		/**
+		 * Where a link opened in a new tab from `from` goes in Today: directly below `from` (and the rest of
+		 * its split or group) when `from` is a Today tab, or at the top of Today for a Favorite or Pinned tab.
+		 */
+		const afterLinkOpener = (owner: Profile, from: TabId): number =>
+			todayIndexAfter(owner.order, from, [
+				...(owner.splits.find((split) => split.tabs.includes(from))?.tabs ?? []),
+				...(groupOf(from)?.tabs ?? []),
+			])
+
+		/**
 		 * Opens a tab of `owner`'s in `zone` and loads its page. Activated, it brings its profile on screen;
 		 * so does a first tab of the profile on screen.
 		 */
-		const openTab = (owner: Profile, url: string, activate: boolean, zone: TabZone): OpenTab => {
-			const open = addTab(owner, zone, { url })
+		const openTab = (
+			owner: Profile,
+			url: string,
+			activate: boolean,
+			zone: TabZone,
+			index?: number,
+		): OpenTab => {
+			const open = addTab(owner, zone, { url }, index)
 			if (activate || (owner.activeTabId === null && owner === profile)) select(open.id)
 			else {
 				// Another profile's first tab is the one it shows when it comes on screen.
@@ -3728,7 +3751,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						openPeek(owner, target, open.id)
 						return "Deny"
 					}
-					const opened = openTab(owner, target, disposition !== "BackgroundTab", "Today")
+					const opened = openTab(
+						owner,
+						target,
+						disposition !== "BackgroundTab",
+						"Today",
+						afterLinkOpener(owner, open.id),
+					)
 					openers.set(opened.id, open.id)
 					return "Deny"
 				},
