@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest"
 import { Effect, Fiber, Layer, Stream, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { Desktop, type MenuItem } from "@bark/engine/desktop"
-import { type CookieDetails, Engine, OpenActivation, PageEvent, type PageHandlers } from "@bark/engine"
+import {
+	type CookieDetails,
+	Engine,
+	OpenActivation,
+	PageEvent,
+	type PageHandlers,
+	type PageMessage,
+	UiHost,
+} from "@bark/engine"
 import { savedHistory, savedTabs } from "../../saved.ts"
 import { applyBrowserUpdate, BrowserUpdate, type BrowserSnapshot, TabId, ShellCommand } from "@bark/protocol"
 import { Channel } from "@bark/protocol/channels"
@@ -863,6 +871,82 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 				browser.runUserAction("ClearToday", "Ui")
 				yield* Effect.yieldNow
 				expect(todayUrls()).toEqual([])
+			}),
+		{ runtime },
+	)
+})
+
+it("switches profiles and opens the New Tab palette via openNewTabInProfileAt", () =>
+	withBrowser((browser) =>
+		Effect.gen(function* () {
+			const first = browser.state().activeProfileId
+			browser.runUserAction("NewProfile", "Ui")
+			while (browser.state().activeProfileId === first) yield* Effect.sleep(1)
+			const second = browser.state().activeProfileId
+			browser.run(ShellCommand.cases.CloseOverlay.make({}))
+			browser.selectProfileAt(0)
+			expect(browser.state().activeProfileId).toBe(first)
+			expect(browser.state().overlay).toBeNull()
+
+			browser.openNewTabInProfileAt(1)
+			expect(browser.state().activeProfileId).toBe(second)
+			expect(browser.state().overlay).toMatchObject({ _tag: "Palette", mode: "NewTab" })
+
+			// Switching profiles while the New Tab palette is already open keeps it open on the target profile.
+			browser.openNewTabInProfileAt(0)
+			expect(browser.state().activeProfileId).toBe(first)
+			expect(browser.state().overlay).toMatchObject({ _tag: "Palette", mode: "NewTab" })
+
+			// Pressing the shortcut again for the active profile toggles the New Tab palette closed.
+			browser.openNewTabInProfileAt(0)
+			expect(browser.state().overlay).toBeNull()
+
+			// Out-of-range profile indices do nothing.
+			browser.openNewTabInProfileAt(8)
+			expect(browser.state().activeProfileId).toBe(first)
+			expect(browser.state().overlay).toBeNull()
+		}),
+	))
+
+it("navigates shown tab history from Channel.navigateHistory and ignores overlays or bad payloads", () => {
+	const historyMessages = events<PageMessage>()
+	const runtime = memoryBrowser().pipe(
+		Layer.updateService(UiHost, (ui) => ({
+			...ui,
+			messages: (channel) =>
+				channel === Channel.navigateHistory ? historyMessages.stream : ui.messages(channel),
+		})),
+	)
+	return withBrowser(
+		(browser) =>
+			Effect.gen(function* () {
+				const id = browser.openTab("https://first.example/", true, "Today")
+				const page = browser.contentsOf(id)
+				if (page === undefined) throw new Error("Expected opened tab page")
+				yield* Effect.yieldNow
+				yield* page.loadAndWait("https://second.example/")
+				expect(page.url()).toBe("https://second.example/")
+
+				const sendHistory = (payload: string) =>
+					historyMessages.emit({ page, fromMainFrame: true, fromUiDocument: false, payload })
+
+				sendHistory("Back")
+				while (page.url() !== "https://first.example/") yield* Effect.sleep(1)
+				expect(page.url()).toBe("https://first.example/")
+
+				sendHistory("Forward")
+				while (page.url() !== "https://second.example/") yield* Effect.sleep(1)
+				expect(page.url()).toBe("https://second.example/")
+
+				sendHistory("Sideways")
+				yield* Effect.sleep(5)
+				expect(page.url()).toBe("https://second.example/")
+
+				browser.runUserAction("NewTab", "Ui")
+				expect(browser.state().overlay).toMatchObject({ _tag: "Palette", mode: "NewTab" })
+				sendHistory("Back")
+				yield* Effect.sleep(5)
+				expect(page.url()).toBe("https://second.example/")
 			}),
 		{ runtime },
 	)

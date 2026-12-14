@@ -52,6 +52,7 @@ import {
 	type MediaAction,
 	MediaReport,
 	type NowPlaying,
+	HistoryDirection,
 	type LittleArc,
 	LITTLE_ARC_TOOLBAR_HEIGHT,
 	LittleArcId,
@@ -448,6 +449,7 @@ const keepsPaletteOpen = ShellCommand.isAnyOf([
 	"SetModState",
 ])
 const decodeMediaReport = Schema.decodeUnknownOption(MediaReport)
+const decodeHistoryDirection = Schema.decodeUnknownOption(HistoryDirection)
 
 /**
  * `BARK_DRAWN_BUTTONS=1` has a Bark run from this workspace on macOS draw its own window buttons, as it
@@ -6087,6 +6089,37 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (profile.activeTabId !== id || !isShown(id)) select(id)
 			window.activate()
 		})
+		// BOUNDARY: a page's preload asking to go Back or Forward on Backspace / Shift+Backspace, decoded before use.
+		yield* onMessages(Channel.navigateHistory, ({ page, payload }) => {
+			if (tearingDown()) return
+			const decoded = decodeHistoryDirection(payload)
+			if (Option.isNone(decoded)) return
+			const target = (() => {
+				if (Overlay.guards.Peek(overlay) && peek !== null && peek.view.page === page)
+					return peek.view.page
+				for (const little of littleArcs.values()) {
+					if (little.view.page === page) return little.view.page
+				}
+				const id = tabIdOf(page)
+				if (
+					id !== undefined &&
+					isShown(id) &&
+					(overlay === null || Overlay.guards.PermissionPrompt(overlay))
+				)
+					return page
+				return undefined
+			})()
+			if (target === undefined || target.isDestroyed()) return
+			Match.value(decoded.value).pipe(
+				Match.when("Back", () => {
+					if (target.canGoBack()) target.goBack()
+				}),
+				Match.when("Forward", () => {
+					if (target.canGoForward()) target.goForward()
+				}),
+				Match.exhaustive,
+			)
+		})
 
 		window.setButtonsVisible(buttonsVisible())
 		// Saved while the pages still answer, before closing makes them unreadable.
@@ -6738,6 +6771,20 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			selectProfileAt: (index: number) => {
 				const next = profiles[index]
 				if (next !== undefined) selectProfile(next)
+			},
+			/** Switches to the profile at `index` in the sidebar's order and opens the New Tab palette (⌃⇧1 to ⌃⇧9). */
+			openNewTabInProfileAt: (index: number) => {
+				const next = profiles[index]
+				if (next === undefined) return
+				const switching = next !== profile
+				window.show()
+				window.focus()
+				if (switching) {
+					selectProfile(next)
+					openOverlay(Overlay.cases.Palette.make({ mode: "NewTab" }))
+				} else {
+					openPalette("NewTab")
+				}
 			},
 			/** An agent's close: its tabs stay out of the ones ⇧⌘T brings back. */
 			close: (id: TabId) => close(id, false),

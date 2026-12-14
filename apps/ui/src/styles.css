@@ -9586,6 +9586,12 @@ button.arc-card:disabled:active {
 	min-width: 0;
 }
 
+.shortcuts-or {
+	padding: 0 3px;
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
 /*
  * The feedback sheet (`Feedback.ts`): a palette-like panel with a bug-or-idea switch, a title, the
  * details, and for a bug what is attached to it.

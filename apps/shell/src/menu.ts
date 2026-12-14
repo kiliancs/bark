@@ -134,6 +134,13 @@ export const installMenu = Effect.gen(function* () {
 				accelerator: `Ctrl+${index + 1}`,
 				click: () => browser.selectProfileAt(index),
 			}))
+		const newTabInProfileItems: Array<MenuItemConstructorOptions> = state.profiles
+			.slice(0, PROFILE_SHORTCUTS)
+			.map((each, index) => ({
+				label: menuLabel(each.name, mac),
+				accelerator: `Ctrl+Shift+${index + 1}`,
+				click: () => browser.openNewTabInProfileAt(index),
+			}))
 		/**
 		 * As in Arc: the profile on screen's extensions by name, each with its icon, which click its toolbar
 		 * button (its popup opens at the top right of the tab), then adding and managing them.
@@ -304,6 +311,7 @@ export const installMenu = Effect.gen(function* () {
 					item("NextProfile"),
 					item("PreviousProfile"),
 					{ label: "Go to Profile", submenu: profileItems },
+					{ label: "New Tab in Profile", submenu: newTabInProfileItems },
 					separator,
 					item("NewProfile"),
 					item("NewPrivateProfile"),
