@@ -3,10 +3,11 @@
  * page has made sound, those making sound now before those that were paused, and the latest heard first.
  * Pure, so it is tested without Electron; `browser.ts` gives it the tabs.
  */
-import type { MediaReport, NowPlaying, TabId } from "@bark/protocol"
+import type { MediaReport, NowPlaying, ProfileId, TabId } from "@bark/protocol"
 
 export interface MediaTab {
 	readonly id: TabId
+	readonly profileId: ProfileId
 	readonly title: string
 	readonly url: string
 	/** Its icon as the UI shows it, for a page whose session gives no artwork. */
@@ -61,6 +62,7 @@ export const nowPlayingOf = (tab: MediaTab, artwork: (src: string) => string | n
 	const { media } = tab
 	return {
 		tabId: tab.id,
+		profileId: tab.profileId,
 		title: (media === null || media.title === "" ? tab.title : media.title).slice(0, MAX_TEXT),
 		artist: (media?.artist ?? "").slice(0, MAX_TEXT),
 		site: siteOf(tab.url),
