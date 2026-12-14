@@ -1039,6 +1039,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			activeTabId: profile.activeTabId,
 			sidebarVisible: prefs.sidebarVisible,
 			sidebarMode: prefs.sidebarMode,
+			compactSidebar: prefs.compactSidebar,
 			sidebarHovered,
 			sidebarWidth: prefs.sidebarWidth,
 			addressBar: prefs.addressBar,
@@ -1781,6 +1782,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		}
 
 		const toggleSidebar = () => setSidebarMode(nextSidebarMode(prefs.sidebarMode))
+
+		const setCompactSidebar = (compact: boolean) => {
+			void changeLayout({ compactSidebar: compact })
+		}
 
 		/**
 		 * A drag of the sidebar's edge stops a show or hide in progress. The page stays where it is in the
@@ -5444,6 +5449,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					),
 				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
 				SetSidebarMode: ({ mode }) => setSidebarMode(mode),
+				SetCompactSidebar: ({ compact }) => setCompactSidebar(compact),
 				SetSidebarHovered: ({ hovered }) => setSidebarHovered(hovered),
 				SetAdBlockerEnabled: ({ enabled }) =>
 					void runFork(

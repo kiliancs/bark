@@ -86,6 +86,7 @@ const state = (active: ProfileId, personal: Tab, hidden: Tab): BrowserState => (
 	defaultBrowserRoute: "Direct",
 	sidebarVisible: true,
 	sidebarMode: "Visible",
+	compactSidebar: false,
 	sidebarHovered: false,
 	sidebarWidth: SIDEBAR_WIDTH,
 	addressBar: "Sidebar",

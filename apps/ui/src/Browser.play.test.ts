@@ -433,3 +433,45 @@ it("collapses the floating Minimal sidebar when moving outside during the Downlo
 			expect(browser.state().sidebarHovered).toBe(false)
 		}),
 	))
+
+it("applies compact sidebar across Visible, Minimal, and Floating modes and hides header and New Tab button", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			const profileName =
+				browser.state().profiles.find((each) => each.id === browser.state().activeProfileId)?.name ??
+				"Personal"
+			const profileHeader = Locator.attr("title", `Rename ${profileName} or Change Its Icon`)
+			const newTabButton = HtmlLocator.role("button", { name: "New Tab" })
+
+			yield* app.expect(profileHeader).toExist()
+			yield* app.expect(newTabButton).toExist()
+
+			browser.run({ _tag: "SetCompactSidebar", compact: true })
+			yield* publish
+			expect(browser.state().compactSidebar).toBe(true)
+			yield* app.expect(Locator.tag("aside")).toHaveAttribute("data-compact", "true")
+			yield* app.expect(profileHeader).toBeAbsent()
+			yield* app.expect(newTabButton).toBeAbsent()
+			// Bottom bar profile button stays present.
+			yield* app.expect(HtmlLocator.role("button", { name: profileName })).toExist()
+
+			// Compact mode also applies in Minimal rail and Floating hover overlay.
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+			yield* app.expect(Locator.tag("aside")).toHaveAttribute("data-compact", "true")
+			yield* app.expect(profileHeader).toBeAbsent()
+			yield* app.expect(newTabButton).toBeAbsent()
+
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			yield* play.expect(Locator.tag("aside")).toHaveAttribute("data-compact", "true")
+			yield* play.expect(profileHeader).toBeAbsent()
+			yield* play.expect(newTabButton).toBeAbsent()
+
+			// Disabling compact sidebar restores both controls.
+			browser.run({ _tag: "SetCompactSidebar", compact: false })
+			yield* publish
+			yield* play.expect(profileHeader).toExist()
+			yield* play.expect(newTabButton).toExist()
+		}),
+	))

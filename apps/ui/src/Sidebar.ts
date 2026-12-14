@@ -315,7 +315,8 @@ const ProfilePane = (h: H, model: SidebarModel, props: SidebarProps, profile: Pr
 		orb: orbLookOf(model.browser),
 		splits: model.browser?.splits ?? [],
 	}
-	const palette = active && model.browser !== null ? paletteModeOf(model.browser) : null
+	const compact = model.browser?.compactSidebar === true
+	const palette = !compact && active && model.browser !== null ? paletteModeOf(model.browser) : null
 	// The profile's name, just above Pinned, takes a drop as the top of Pinned: a tab carried up past the
 	// first row, a folder's header above all, still lands first.
 	const topOfPinned = DropSlot.cases.Pinned.make({ folder: null, index: 0 })
@@ -367,48 +368,49 @@ const ProfilePane = (h: H, model: SidebarModel, props: SidebarProps, profile: Pr
 						.class("favorite-rename")
 						.children(Favicon(h, each), TabNameField(h, each, pane.tabName)),
 				),
-			profile.private
-				? // The Private profile is not renamed: it says what it is, and its menu closes it.
-					h.div
-						.class("profile-header", "private")
-						.dropTarget({ accepts: [TAB_DRAG, FOLDER_DRAG], dropEffect: "move" })
-						.on("dragover", () => SidebarMessage.DraggedOver({ slot: topOfPinned }))
-						.on("drop", ({ data }) => droppedOn(data, topOfPinned))
-						.attr(
-							"title",
-							"Private: nothing here is kept, and it all goes when you close it or quit",
-						)
-						.on(
-							"contextmenu",
-							({ x, y }) => SidebarMessage.RightClickedProfile({ id: profile.id, x, y }),
-							{ preventDefault: true },
-						)
-						.children(
-							ProfileMark(h, profile),
-							h.span.class("profile-header-name").children(profile.name),
-							h.span.class("private-note").children("Nothing is kept"),
-						)
-				: h.button
-						.class("profile-header")
-						.dropTarget({ accepts: [TAB_DRAG, FOLDER_DRAG], dropEffect: "move" })
-						.on("dragover", () => SidebarMessage.DraggedOver({ slot: topOfPinned }))
-						.on("drop", ({ data }) => droppedOn(data, topOfPinned))
-						.attrs({
-							title: `Rename ${profile.name} or Change Its Icon`,
-							"aria-haspopup": "dialog",
-						})
-						.on("click", ({ x, y }) =>
-							SidebarMessage.ClickedProfileName({ id: profile.id, x, y }),
-						)
-						.on(
-							"contextmenu",
-							({ x, y }) => SidebarMessage.RightClickedProfile({ id: profile.id, x, y }),
-							{ preventDefault: true },
-						)
-						.children(
-							ProfileMark(h, profile),
-							h.span.class("profile-header-name").children(profile.name),
-						),
+			!compact &&
+				(profile.private
+					? // The Private profile is not renamed: it says what it is, and its menu closes it.
+						h.div
+							.class("profile-header", "private")
+							.dropTarget({ accepts: [TAB_DRAG, FOLDER_DRAG], dropEffect: "move" })
+							.on("dragover", () => SidebarMessage.DraggedOver({ slot: topOfPinned }))
+							.on("drop", ({ data }) => droppedOn(data, topOfPinned))
+							.attr(
+								"title",
+								"Private: nothing here is kept, and it all goes when you close it or quit",
+							)
+							.on(
+								"contextmenu",
+								({ x, y }) => SidebarMessage.RightClickedProfile({ id: profile.id, x, y }),
+								{ preventDefault: true },
+							)
+							.children(
+								ProfileMark(h, profile),
+								h.span.class("profile-header-name").children(profile.name),
+								h.span.class("private-note").children("Nothing is kept"),
+							)
+					: h.button
+							.class("profile-header")
+							.dropTarget({ accepts: [TAB_DRAG, FOLDER_DRAG], dropEffect: "move" })
+							.on("dragover", () => SidebarMessage.DraggedOver({ slot: topOfPinned }))
+							.on("drop", ({ data }) => droppedOn(data, topOfPinned))
+							.attrs({
+								title: `Rename ${profile.name} or Change Its Icon`,
+								"aria-haspopup": "dialog",
+							})
+							.on("click", ({ x, y }) =>
+								SidebarMessage.ClickedProfileName({ id: profile.id, x, y }),
+							)
+							.on(
+								"contextmenu",
+								({ x, y }) => SidebarMessage.RightClickedProfile({ id: profile.id, x, y }),
+								{ preventDefault: true },
+							)
+							.children(
+								ProfileMark(h, profile),
+								h.span.class("profile-header-name").children(profile.name),
+							)),
 			h.div
 				.class("tab-scroll")
 				// The list's rows glide inside its group, which clips them to the list (`styles.css`).
@@ -445,14 +447,16 @@ const ProfilePane = (h: H, model: SidebarModel, props: SidebarProps, profile: Pr
 										.on("click", SidebarMessage.ClickedClearToday())
 										.children(Icon(h, "clear"), "Clear"),
 							),
-					h.button
-						.class("new-tab", palette === "NewTab" && "opening")
-						.style({
-							viewTransitionName: active && props.variant !== "Minimal" ? "new-tab" : "none",
-						})
-						.attrs({ "aria-label": "New Tab", title: "New Tab" })
-						.on("click", SidebarMessage.ClickedNewTab())
-						.children(Icon(h, "plus"), h.span.class("new-tab-label").children("New Tab")),
+					!compact &&
+						h.button
+							.class("new-tab", palette === "NewTab" && "opening")
+							.style({
+								viewTransitionName:
+									active && props.variant !== "Minimal" ? "new-tab" : "none",
+							})
+							.attrs({ "aria-label": "New Tab", title: "New Tab" })
+							.on("click", SidebarMessage.ClickedNewTab())
+							.children(Icon(h, "plus"), h.span.class("new-tab-label").children("New Tab")),
 					DropZone(
 						h.div.class("today-zone"),
 						DropSlot.cases.Zone.make({ zone: "Today", index: today.length }),
@@ -926,7 +930,9 @@ const SidebarNoDeps = SidebarDef.make({
 					dragging && "dragging",
 					props.variant === "Minimal" && "minimal",
 					props.variant === "Floating" && "floating",
+					browser?.compactSidebar === true && "compact",
 				)
+				.attr("data-compact", browser?.compactSidebar ? "true" : undefined)
 				.onMount(SelectAtOnce({}))
 				.on("mouseenter", () =>
 					props.variant === "Minimal"
