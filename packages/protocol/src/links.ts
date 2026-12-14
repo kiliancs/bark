@@ -48,3 +48,7 @@ export type LittleArcNavigation = typeof LittleArcNavigation.Type
 
 /** How tall a Little Arc's toolbar is, above its page. */
 export const LITTLE_ARC_TOOLBAR_HEIGHT = 40
+
+/** Stepping backward or forward in a page's navigation history (e.g. Backspace / Shift+Backspace). */
+export const HistoryDirection = Schema.Literals(["Back", "Forward"])
+export type HistoryDirection = typeof HistoryDirection.Type

@@ -16,6 +16,8 @@ export const Channel = {
 	 * the shell to bring the tab and the window forward. Electron does nothing with the button itself.
 	 */
 	backToTab: "bark:back-to-tab",
+	/** A tab's preload asking to navigate Back or Forward on Backspace / Shift+Backspace. */
+	navigateHistory: "bark:navigate-history",
 	/** The active profile's browsing history, to the command palette's view while it is open. */
 	history: "bark:history",
 	/**

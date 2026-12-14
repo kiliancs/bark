@@ -17,12 +17,27 @@ describe("SHORTCUT_SECTIONS", () => {
 		const copy = rows.find((row) => row.title === "Copy URL")
 		expect(copy?.keys).toEqual(["⇧", "⌘", "C"])
 	})
+	it("lists New Tab in Profile 1 to 9 and Back/Forward Backspace shortcuts", () => {
+		const rows = SHORTCUT_SECTIONS.flatMap((section) => section.rows)
+		expect(rows.find((row) => row.title === "New Tab in Profile 1 to 9")).toEqual({
+			title: "New Tab in Profile 1 to 9",
+			keys: ["⌃", "⇧", "1–9"],
+		})
+		expect(rows.find((row) => row.title === "Back")?.altKeys).toEqual(["⌫"])
+		expect(rows.find((row) => row.title === "Forward")?.altKeys).toEqual(["⇧", "⌫"])
+	})
 })
 
 describe("shortcutMatches", () => {
 	it("keeps the rows with every word typed, in their sections", () => {
 		expect(shortcutMatches("copy markdown")).toEqual([
 			{ title: "Page", rows: [{ title: "Copy URL as Markdown", keys: ["⌥", "⇧", "⌘", "C"] }] },
+		])
+		expect(shortcutMatches("new tab profile")).toEqual([
+			{
+				title: "Window",
+				rows: [{ title: "New Tab in Profile 1 to 9", keys: ["⌃", "⇧", "1–9"] }],
+			},
 		])
 	})
 

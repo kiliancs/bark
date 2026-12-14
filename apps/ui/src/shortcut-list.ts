@@ -8,6 +8,8 @@ export interface ShortcutRow {
 	readonly title: string
 	/** The keys, one chip each: `⇧⌘C` is three. */
 	readonly keys: ReadonlyArray<string>
+	/** Alternate shortcut keys shown beside `keys` (e.g. `⌫` for Back). */
+	readonly altKeys?: ReadonlyArray<string>
 }
 
 export interface ShortcutSection {
@@ -47,8 +49,8 @@ export const SHORTCUT_SECTIONS: ReadonlyArray<ShortcutSection> = [
 			action("Reload"),
 			action("ReloadWithoutCache"),
 			action("ClearCacheAndReload"),
-			action("GoBack"),
-			action("GoForward"),
+			{ ...action("GoBack"), altKeys: ["⌫"] },
+			{ ...action("GoForward"), altKeys: ["⇧", "⌫"] },
 			action("FindInPage"),
 			action("FindNext"),
 			action("FindPrevious"),
@@ -70,6 +72,7 @@ export const SHORTCUT_SECTIONS: ReadonlyArray<ShortcutSection> = [
 			action("NextProfile"),
 			action("PreviousProfile"),
 			{ title: "Go to Profile 1 to 9", keys: ["⌃", "1–9"] },
+			{ title: "New Tab in Profile 1 to 9", keys: ["⌃", "⇧", "1–9"] },
 			action("NewPrivateProfile"),
 			action("OpenUiDevTools"),
 			action("ShowShortcuts"),

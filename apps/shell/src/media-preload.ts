@@ -20,6 +20,11 @@ import {
 } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer, webFrame } from "electron"
 import { type AutoplayGuardController, installAutoplayGuard } from "./autoplay-guard.ts"
+import { installBackspaceNavigation } from "./backspace-navigation.ts"
+
+installBackspaceNavigation(window, document, (direction) =>
+	ipcRenderer.send(Channel.navigateHistory, direction),
+)
 
 /** The player's buttons, as the Media Session names their actions. */
 type SessionAction = "play" | "pause" | "previoustrack" | "nexttrack"
