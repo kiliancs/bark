@@ -111,6 +111,8 @@ const browser: BrowserState = {
 	adBlockerDisabledHosts: [],
 	autoplayPolicy: "BlockAudio",
 	autoplayOverrides: [],
+	popupPolicy: "Block",
+	popupOverrides: [],
 }
 
 const archived = (id: string, title: string, url: string): ArchivedTab => ({

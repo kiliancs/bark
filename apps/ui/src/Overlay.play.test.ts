@@ -367,6 +367,8 @@ it("overrides and resets per-site autoplay from Site Controls", () =>
 					LocalNetwork: "Ask" as const,
 				},
 				autoplay: null,
+				popups: null,
+				blockedPopups: [],
 				muted: false,
 				zoom: 100,
 				boostHost: "youtube.com",

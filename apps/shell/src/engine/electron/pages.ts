@@ -20,6 +20,7 @@ import {
 	PageEvent,
 	PageId,
 	ScriptFailed,
+	userActivation,
 } from "@bark/engine"
 import { Channel } from "@bark/protocol/channels"
 import { knownPage, registerPage } from "./natives.ts"
@@ -335,20 +336,33 @@ export const pageOf = (contents: WebContents): Page => {
 	const known = knownPage(contents)
 	if (known !== undefined) return known
 	let handlers: PageHandlers = {}
+	const activation = userActivation()
 	contents.on("will-navigate", (event) => {
 		if (handlers.navigate?.(event.url, false) === "Deny") event.preventDefault()
 	})
 	contents.on("will-redirect", (event) => {
 		if (event.isMainFrame && handlers.navigate?.(event.url, true) === "Deny") event.preventDefault()
 	})
+	contents.on("did-navigate", () => {
+		activation.resetNavigation()
+	})
 	contents.setWindowOpenHandler(({ url, disposition }) => ({
-		action: openWindowAnswer(handlers, url, dispositionOf(disposition)) === "Allow" ? "allow" : "deny",
+		action:
+			openWindowAnswer(handlers, url, dispositionOf(disposition), activation.consume(url)) === "Allow"
+				? "allow"
+				: "deny",
 	}))
+	contents.on("before-mouse-event", (_event, mouse) => {
+		if (mouse.type === "mouseDown") activation.recordMouseDown()
+		else if (mouse.type === "mouseUp") activation.recordMouseUp()
+	})
 	contents.on("before-input-event", (event, input) => {
+		if (input.type === "keyDown") activation.recordKeyDown(input.key)
 		if (input.type === "keyDown" && handlers.keyDown?.(input.key) === true) event.preventDefault()
 	})
 	// Electron cancels the leaving unless it is let go.
 	contents.on("will-prevent-unload", (event) => {
+		activation.markUnloading()
 		if (handlers.beforeUnload?.() === true) event.preventDefault()
 	})
 	const history = contents.navigationHistory

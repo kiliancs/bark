@@ -10,6 +10,7 @@ import {
 	type AutoplayPolicy,
 	isSearchTemplate,
 	type MemorySaver,
+	type PopupPolicy,
 	type SearchEngine,
 	type SidebarMode,
 } from "@bark/protocol"
@@ -38,6 +39,8 @@ export interface LayoutPrefs {
 	readonly appIcon: AppIcon
 	/** Default media autoplay policy across websites (Settings ▸ Privacy). */
 	readonly autoplayPolicy: AutoplayPolicy
+	/** Default pop-up blocking policy across websites (Settings ▸ Privacy). */
+	readonly popupPolicy: PopupPolicy
 }
 
 /** Whether two search engines search in the same place. */
@@ -63,7 +66,8 @@ const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	sameSearchEngine(a.searchEngine, b.searchEngine) &&
 	a.windowButtonsShown === b.windowButtonsShown &&
 	a.appIcon === b.appIcon &&
-	a.autoplayPolicy === b.autoplayPolicy
+	a.autoplayPolicy === b.autoplayPolicy &&
+	a.popupPolicy === b.popupPolicy
 
 /** The prefs with `patch` applied, or `undefined` when it changes none of them. */
 export const changedLayout = (prefs: LayoutPrefs, patch: Partial<LayoutPrefs>): LayoutPrefs | undefined => {

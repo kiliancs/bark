@@ -71,6 +71,9 @@ import {
 	type PaletteMode,
 	type PermissionPrompt,
 	PageProblem,
+	type BlockedPopupId,
+	type PopupOverride,
+	type PopupPolicy,
 	type PromptAnswer,
 	PRIVACY_URL,
 	type PromptId,
@@ -179,6 +182,7 @@ import {
 	type OpenTab,
 	type PeekPage,
 	pinnedExtensionsFile,
+	popupOverridesFile,
 	privateExtensionsRoot,
 	type Profile,
 	type SavedProfile,
@@ -198,6 +202,17 @@ import {
 	withAutoplayOverride,
 	withoutAutoplayOrigin,
 } from "./autoplay.ts"
+import {
+	POPUP_OVERRIDES_FILE,
+	PopupBlocker,
+	decodePopupOverrides,
+	encodePopupOverrides,
+	popupOverrideFor,
+	popupOverridesReadable,
+	sortedPopupOverrides,
+	withPopupOverride,
+	withoutPopupOrigin,
+} from "./popups.ts"
 import { makeDownloads } from "./downloads.ts"
 import { installWarnings } from "./extension-manifest.ts"
 import { makeImportSheet } from "./imports.ts"
@@ -491,6 +506,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const linkRouter = yield* LinkRouter
 		const linkGate = yield* LinkGate
 		const adBlocker = yield* AdBlocker
+		const popupBlocker = yield* PopupBlocker
 		const updater = yield* Updater
 		const telemetry = yield* Telemetry
 		/** Runs what the engine's callbacks start, which are not Effects, with the layer's services. */
@@ -869,10 +885,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const origin = originOf(url)
 			const owner = ownerOf(contents)
 			const adHost = adBlockerHostOf(url)
+			const tabId = tabOfContents.get(contents.id)
 			return {
 				origin,
 				permissions: permissionsFor(profile.decisions, origin),
 				autoplay: autoplayOverrideFor(owner.autoplayOverrides, origin),
+				popups: popupOverrideFor(owner.popupOverrides, origin),
+				blockedPopups: tabId === undefined ? [] : popupBlocker.list(tabId),
 				muted: contents.isMuted(),
 				zoom: Math.round(contents.zoom() * 100),
 				boostHost: boostHostOf(url),
@@ -1073,6 +1092,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			adBlockerDisabledHosts: adBlocker.snapshot().disabledHosts,
 			autoplayPolicy: prefs.autoplayPolicy,
 			autoplayOverrides: sortedAutoplayOverrides(profile.autoplayOverrides),
+			popupPolicy: prefs.popupPolicy,
+			popupOverrides: sortedPopupOverrides(profile.popupOverrides),
 			toast: overlayFits === "Toast" ? toast : null,
 			windowButtons: windowButtonsOf({
 				drawn: drawnButtons,
@@ -3107,6 +3128,66 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			saveAutoplayOverrides(withAutoplayOverride(owner.autoplayOverrides, origin, policy), owner)
 		}
 
+		const savePopupOverrides = (next: ReadonlyArray<PopupOverride>, owner = profile) => {
+			owner.popupOverrides = next
+			if (!owner.private) write(popupOverridesFile(owner), encodePopupOverrides(next))
+			publish()
+		}
+
+		const setSitePopups = (rawOrigin: string, policy: PopupPolicy | null, owner = profile) => {
+			const origin = originOf(rawOrigin)
+			if (origin === null) return
+			savePopupOverrides(withPopupOverride(owner.popupOverrides, origin, policy), owner)
+		}
+
+		const openBlockedEntry = (
+			owner: Profile,
+			from: TabId,
+			entry: { readonly url: string; readonly disposition: string },
+		) => {
+			if (!opensFromPage(entry.url)) return
+			const activate = entry.disposition !== "BackgroundTab"
+			const routed = routeInApp(entry.url, owner)
+			if (routed !== null) {
+				openTab(routed, entry.url, activate, "Today")
+				if (activate) selectProfile(routed)
+				return
+			}
+			const opened = openTab(owner, entry.url, activate, "Today", afterLinkOpener(owner, from))
+			openers.set(opened.id, from)
+		}
+
+		const openBlockedPopup = (id: BlockedPopupId) => {
+			const shown = shownTab()
+			if (shown === undefined) return
+			const entry = popupBlocker.take(shown.id, id)
+			if (entry === undefined) return
+			openBlockedEntry(shown.profile, shown.id, entry)
+			publish()
+		}
+
+		const allowBlockedPopups = () => {
+			const shown = shownTab()
+			const contents = shown === undefined ? undefined : live(shown)
+			if (shown === undefined || contents === undefined) return
+			const origin = originOf(contents.url())
+			if (origin !== null) {
+				savePopupOverrides(
+					withPopupOverride(shown.profile.popupOverrides, origin, "Allow"),
+					shown.profile,
+				)
+			}
+			for (const entry of popupBlocker.takeAll(shown.id)) {
+				openBlockedEntry(shown.profile, shown.id, entry)
+			}
+			publish()
+		}
+
+		const dismissBlockedPopups = () => {
+			const shown = shownTab()
+			if (shown !== undefined && popupBlocker.clear(shown.id)) publish()
+		}
+
 		const zoomSite = (direction: ZoomDirection, contents = active()) => {
 			if (contents === undefined) return
 			contents.setZoom(zoomed(Math.round(contents.zoom() * 100), direction) / 100)
@@ -3303,7 +3384,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					item(
 						"Reset Permissions for This Site",
 						profile.decisions.some((each) => each.origin === origin) ||
-							profile.autoplayOverrides.some((each) => each.origin === origin),
+							profile.autoplayOverrides.some((each) => each.origin === origin) ||
+							profile.popupOverrides.some((each) => each.origin === origin),
 						() => {
 							if (origin === null) return
 							if (profile.decisions.some((each) => each.origin === origin))
@@ -3312,6 +3394,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 								saveAutoplayOverrides(
 									withoutAutoplayOrigin(profile.autoplayOverrides, origin),
 								)
+							if (profile.popupOverrides.some((each) => each.origin === origin))
+								savePopupOverrides(withoutPopupOrigin(profile.popupOverrides, origin))
 						},
 					),
 					MenuItem.Separator(),
@@ -3795,8 +3879,19 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				},
 				// A popup with window features (OAuth sign-in, a payment sheet) stays a real window, so
 				// `window.opener` keeps working; links that open a tab become one.
-				openWindow: (target, disposition) => {
+				openWindow: (target, disposition, activation) => {
 					if (!opensFromPage(target)) return "Deny"
+					const verdict = popupBlocker.evaluate({
+						globalPolicy: prefs.popupPolicy,
+						overrides: owner.popupOverrides,
+						pageUrl: contents.url(),
+						activation,
+						isVisible: shownTabs().includes(open),
+					})
+					if (verdict._tag === "Block") {
+						if (verdict.record && popupBlocker.record(open.id, target, disposition)) publish()
+						return "Deny"
+					}
 					if (disposition === "NewWindow") return "Allow"
 					const routed = routeInApp(target, owner)
 					if (routed !== null) {
@@ -3891,8 +3986,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 									),
 								)
 							remember(open, url, "", false)
-							// A new document: the last one's requests and its Allow Once go with it.
+							// A new document: the last one's requests, Allow Once and blocked pop-ups go with it.
 							prompts.forget(open.id)
+							popupBlocker.clear(open.id)
 							syncPrompt()
 							// Its matches were the page it left; the find bar closes with them.
 							if (finding?.tab === open.id) closeOverlay()
@@ -3941,6 +4037,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						Effect.sync(() => {
 							stopAskingAboutHang(open.id)
 							prompts.forget(open.id)
+							popupBlocker.clear(open.id)
 							signIns.forget(open.id)
 							syncPrompt()
 							// The engine leaves a crashed page blank; the UI says so, with Reload, in its place.
@@ -4013,8 +4110,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const current = () => peek?.view === view
 			contents.handle({
 				// A link in Peek that opens a tab opens a real one, and that tab takes Peek's place on screen.
-				openWindow: (target, disposition) => {
+				openWindow: (target, disposition, activation) => {
 					if (!opensFromPage(target)) return "Deny"
+					const verdict = popupBlocker.evaluate({
+						globalPolicy: prefs.popupPolicy,
+						overrides: owner.popupOverrides,
+						pageUrl: contents.url(),
+						activation,
+						isVisible: current(),
+					})
+					if (verdict._tag === "Block") return "Deny"
 					if (disposition === "NewWindow") return "Allow"
 					const opened = openTab(owner, target, disposition !== "BackgroundTab", "Today")
 					openers.set(opened.id, opener)
@@ -4286,8 +4391,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const contents = view.page
 			// A link that opens a tab opens it in the main window, as Arc's Little Arc does.
 			contents.handle({
-				openWindow: (target, disposition) => {
+				openWindow: (target, disposition, activation) => {
 					if (!opensFromPage(target)) return "Deny"
+					const verdict = popupBlocker.evaluate({
+						globalPolicy: prefs.popupPolicy,
+						overrides: owner.popupOverrides,
+						pageUrl: contents.url(),
+						activation,
+						isVisible: current(),
+					})
+					if (verdict._tag === "Block") return "Deny"
 					if (disposition === "NewWindow") return "Allow"
 					const activate = disposition !== "BackgroundTab"
 					const routed = routeInApp(target, owner)
@@ -4519,8 +4632,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			// What still waited on the page (a frame's document, to boost it) stops with its events.
 			watcher?.interruptUnsafe()
 			tabOfContents.delete(contents.id)
-			// Its page is gone, and with it what the page asked for and was allowed once.
+			// Its page is gone, and with it what the page asked for, was allowed once, and its blocked pop-ups.
 			prompts.forget(open.id)
+			popupBlocker.clear(open.id)
 			open.problem = null
 			signIns.forget(open.id)
 			leavePageFullScreen(open.id)
@@ -5354,6 +5468,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					if (changeLayout({ autoplayPolicy: policy })) syncAutoplayPages()
 				},
 				SetSiteAutoplay: ({ origin, policy }) => setSiteAutoplay(origin, policy),
+				SetPopupPolicy: ({ policy }) => {
+					changeLayout({ popupPolicy: policy })
+				},
+				SetSitePopups: ({ origin, policy }) => setSitePopups(origin, policy),
+				OpenBlockedPopup: ({ id }) => openBlockedPopup(id),
+				AllowBlockedPopups: () => allowBlockedPopups(),
+				DismissBlockedPopups: () => dismissBlockedPopups(),
 			})
 
 		const {
@@ -5570,6 +5691,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
 				autoplayOverrides: saved.autoplayOverrides,
+				popupOverrides: saved.popupOverrides,
 				mods: yield* makeModHost({
 					initial: saved.mods,
 					publish,
@@ -5654,6 +5776,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				),
 				autoplayOverrides: decodeAutoplayOverrides(
 					yield* storage.load(join(dir, AUTOPLAY_OVERRIDES_FILE), autoplayOverridesReadable),
+				),
+				popupOverrides: decodePopupOverrides(
+					yield* storage.load(join(dir, POPUP_OVERRIDES_FILE), popupOverridesReadable),
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),

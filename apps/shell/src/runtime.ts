@@ -6,6 +6,7 @@ import { ArchiveStore } from "./archive.ts"
 import { LinkGate } from "./link-gate.ts"
 import { LinkRouter } from "./link-router.ts"
 import { IncomingLinks } from "./links.ts"
+import { PopupBlocker } from "./popups.ts"
 import { Updater } from "./updater.ts"
 import { Browser, StartUrl } from "./browser.ts"
 import { CommandLineTool } from "./cli-install.ts"
@@ -26,7 +27,15 @@ const browserRuntime = ({
 	haptics = Haptics.layer,
 } = {}) =>
 	Browser.layer.pipe(
-		Layer.provide(Layer.mergeAll(ArchiveStore.layer, LinkRouter.layer, LinkGate.layer, AdBlocker.layer)),
+		Layer.provide(
+			Layer.mergeAll(
+				ArchiveStore.layer,
+				LinkRouter.layer,
+				LinkGate.layer,
+				AdBlocker.layer,
+				PopupBlocker.layer,
+			),
+		),
 		Layer.provideMerge(
 			Layer.mergeAll(
 				arc,

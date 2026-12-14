@@ -13,10 +13,12 @@ import {
 	clampWindowOpacity,
 	DEFAULT_AUTOPLAY_POLICY,
 	DEFAULT_MEMORY_SAVER,
+	DEFAULT_POPUP_POLICY,
 	DEFAULT_SEARCH_ENGINE,
 	HistoryEntry,
 	isSearchTemplate,
 	MemorySaver,
+	PopupPolicy,
 	SearchEngine,
 	SidebarMode,
 	type LiveFolder,
@@ -62,12 +64,18 @@ const LayoutJson = Schema.fromJsonString(
 		 * (`BlockAudio`) rather than discarding the rest of the layout.
 		 */
 		autoplayPolicy: Schema.optionalKey(Schema.String),
+		/**
+		 * Default pop-up blocking policy across websites. A string so an unknown value falls back to the
+		 * default (`Block`) rather than discarding the rest of the layout.
+		 */
+		popupPolicy: Schema.optionalKey(Schema.String),
 	}),
 )
 const decodeLayout = Schema.decodeUnknownOption(LayoutJson)
 const isAppIcon = Schema.is(AppIcon)
 const isAutoplayPolicy = Schema.is(AutoplayPolicy)
 const isMemorySaver = Schema.is(MemorySaver)
+const isPopupPolicy = Schema.is(PopupPolicy)
 const DEFAULT_APP_ICON: AppIcon = "Default"
 
 /**
@@ -89,7 +97,7 @@ const searchEngineOf = (engine: SearchEngine | undefined): SearchEngine =>
 /**
  * The sidebar's width, whether it shows, where the address bar is, how solid the window's backdrop is,
  * whether ⌘Q asks before quitting, how eagerly tabs sleep, where the address field searches, off macOS whether the window's
- * buttons show, on macOS the Dock's icon, and the default autoplay policy, kept across launches.
+ * buttons show, on macOS the Dock's icon, the default autoplay policy, and the default pop-up policy, kept across launches.
  */
 export const savedLayout = {
 	name: "layout.json",
@@ -108,6 +116,7 @@ export const savedLayout = {
 				windowButtonsShown: true,
 				appIcon: DEFAULT_APP_ICON,
 				autoplayPolicy: DEFAULT_AUTOPLAY_POLICY,
+				popupPolicy: DEFAULT_POPUP_POLICY,
 			}),
 			onSome: (layout) => {
 				const sidebarMode: SidebarMode =
@@ -135,6 +144,10 @@ export const savedLayout = {
 						layout.autoplayPolicy !== undefined && isAutoplayPolicy(layout.autoplayPolicy)
 							? layout.autoplayPolicy
 							: DEFAULT_AUTOPLAY_POLICY,
+					popupPolicy:
+						layout.popupPolicy !== undefined && isPopupPolicy(layout.popupPolicy)
+							? layout.popupPolicy
+							: DEFAULT_POPUP_POLICY,
 				}
 			},
 		}),

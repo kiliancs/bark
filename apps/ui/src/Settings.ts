@@ -24,6 +24,12 @@ import {
 	autoplayPolicyDescription,
 	autoplayPolicyLabel,
 	autoplayPolicySummary,
+	POPUP_POLICIES,
+	PopupPolicy,
+	popupOriginLabel,
+	popupPolicyDescription,
+	popupPolicyLabel,
+	popupPolicySummary,
 	MEMORY_SAVER,
 	MemorySaver,
 	memorySaverDescription,
@@ -196,6 +202,7 @@ const isRuleActionKind = Schema.is(RuleActionKind)
 const isOpenTarget = Schema.is(OpenTarget)
 const isExternalLinkPolicy = Schema.is(ExternalLinkPolicy)
 const isAutoplayPolicy = Schema.is(AutoplayPolicy)
+const isPopupPolicy = Schema.is(PopupPolicy)
 
 /** What of browsing a switch in Settings ▸ Privacy forgets. */
 const ClearKind = Schema.Literals(["history", "cookies", "cache", "downloads"])
@@ -276,6 +283,9 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
 	ChangedSiteAutoplay: { origin: Schema.String, policy: Schema.String },
 	ClickedResetSiteAutoplay: { origin: Schema.String },
+	ClickedPopupPolicy: { policy: PopupPolicy },
+	ChangedSitePopups: { origin: Schema.String, policy: Schema.String },
+	ClickedResetSitePopups: { origin: Schema.String },
 	ClickedBetaUpdates: { enabled: Schema.Boolean },
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
@@ -2022,9 +2032,49 @@ const AutoplayGroup = (h: H, browser: BrowserState) =>
 		}),
 	])
 
+const PopupsGroup = (h: H, browser: BrowserState) =>
+	Group(h, "Pop-ups and Redirects", [
+		Row(
+			h,
+			"Default for all websites",
+			popupPolicyDescription(browser.popupPolicy),
+			Segmented(
+				h,
+				"Default pop-up policy",
+				POPUP_POLICIES.map((policy) => ({ value: policy, label: popupPolicyLabel(policy) })),
+				browser.popupPolicy,
+				(policy) => SettingsMessage.ClickedPopupPolicy({ policy }),
+			),
+		),
+		...browser.popupOverrides.map(({ origin, policy }) => {
+			const site = popupOriginLabel(origin)
+			return Row(h, site, popupPolicySummary(policy), [
+				h.select
+					.class("settings-select")
+					.attr("aria-label", `Pop-ups for ${site}`)
+					.value(policy)
+					.on("change", ({ value }) => SettingsMessage.ChangedSitePopups({ origin, policy: value }))
+					.children(
+						POPUP_POLICIES.map((choice) =>
+							h.option
+								.attr("value", choice)
+								.selected(choice === policy)
+								.children(popupPolicyLabel(choice)),
+						),
+					),
+				h.button
+					.class("settings-button", "quiet")
+					.attr("type", "button")
+					.on("click", SettingsMessage.ClickedResetSitePopups({ origin }))
+					.children("Reset"),
+			])
+		}),
+	])
+
 const Privacy = (h: H, browser: BrowserState, model: SettingsModel) => [
 	AdBlockerGroup(h, browser),
 	AutoplayGroup(h, browser),
+	PopupsGroup(h, browser),
 	UsageGroup(h, browser),
 	BrowsingDataGroup(h, browser, model),
 ]
@@ -2496,6 +2546,16 @@ export const SettingsNoDeps = SettingsDef.make({
 				: $.model,
 		ClickedResetSiteAutoplay: ($, { origin }) =>
 			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
+		ClickedPopupPolicy: ($, { policy }) =>
+			$.model.browser?.popupPolicy === policy
+				? $.model
+				: $.run(send(ShellCommand.cases.SetPopupPolicy.make({ policy }))),
+		ChangedSitePopups: ($, { origin, policy }) =>
+			isPopupPolicy(policy)
+				? $.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy })))
+				: $.model,
+		ClickedResetSitePopups: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy: null }))),
 		ClickedPrivacyPolicy: ($) => $.run(send(ShellCommand.cases.ShowPrivacyPolicy.make({}))),
 		ClickedConfirmQuit: ($, { confirm }) =>
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),

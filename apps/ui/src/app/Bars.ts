@@ -168,6 +168,9 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 						.class("unified-address-end")
 						.children(
 							tab !== undefined &&
+								(browser?.site?.blockedPopups.length ?? 0) > 0 &&
+								PopupBlockedBadge(h, browser?.site?.blockedPopups.length ?? 0, appBarActions),
+							tab !== undefined &&
 								CopyLinkButton(h, model.copiedLink, appBarActions, "unified-copy"),
 							ReloadButtonFor(h, model, "address-button", appBarActions),
 						),
@@ -368,6 +371,17 @@ const CopyLinkButton = <Msg>(
 		.on("click", actions.clickedCopyLink())
 		.children(Icon(h, copied ? "check" : "link"), copied && Spark(h))
 
+/** Subtle indicator in the address bar when the active page had pop-ups blocked; opens Site Controls. */
+const PopupBlockedBadge = <Msg>(h: Html.H<Msg>, count: number, actions: BarActions<Msg>) =>
+	h.button
+		.class("address-button", "address-popup-badge")
+		.attrs({
+			"aria-label": count === 1 ? "1 pop-up blocked" : `${count} pop-ups blocked`,
+			title: count === 1 ? "1 pop-up blocked" : `${count} pop-ups blocked`,
+		})
+		.on("click", actions.clickedSiteControls())
+		.children(Icon(h, "duplicate"), h.span.class("address-popup-count").children(String(count)))
+
 /** The sliders, which open the site controls with their arrow pointing at it. */
 const SiteControlsOpener = <Msg>(h: Html.H<Msg>, controlling: boolean, actions: BarActions<Msg>) =>
 	h.button
@@ -381,14 +395,16 @@ const SiteControlsOpener = <Msg>(h: Html.H<Msg>, controlling: boolean, actions: 
 		.on("click", actions.clickedSiteControls())
 		.children(Icon(h, "sliders"))
 
-/** Copy link and the site controls, at the address's right end, shown while the pointer is over it. */
+/** Copy link, blocked-popup badge when present, and the site controls, at the address's right end. */
 const AddressActions = <Msg>(h: Html.H<Msg>, model: BarState, actions: BarActions<Msg>) => {
 	const controlling = hasOverlay(model.browser, "SiteControls")
+	const blockedPopups = model.browser?.site?.blockedPopups.length ?? 0
 	return (
 		activeTab(model.browser) !== undefined &&
 		h.div
-			.class("address-actions", controlling && "open")
+			.class("address-actions", (controlling || blockedPopups > 0) && "open")
 			.children(
+				blockedPopups > 0 && PopupBlockedBadge(h, blockedPopups, actions),
 				CopyLinkButton(h, model.copiedLink, actions),
 				SiteControlsOpener(h, controlling, actions),
 			)
