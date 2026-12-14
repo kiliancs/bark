@@ -18,6 +18,12 @@ import {
 	AppIcon,
 	AddressBarPlace,
 	ARCHIVE_AFTER,
+	AUTOPLAY_POLICIES,
+	AutoplayPolicy,
+	autoplayOriginLabel,
+	autoplayPolicyDescription,
+	autoplayPolicyLabel,
+	autoplayPolicySummary,
 	MEMORY_SAVER,
 	MemorySaver,
 	memorySaverDescription,
@@ -189,6 +195,7 @@ const isRuleScope = Schema.is(RuleScope)
 const isRuleActionKind = Schema.is(RuleActionKind)
 const isOpenTarget = Schema.is(OpenTarget)
 const isExternalLinkPolicy = Schema.is(ExternalLinkPolicy)
+const isAutoplayPolicy = Schema.is(AutoplayPolicy)
 
 /** What of browsing a switch in Settings ▸ Privacy forgets. */
 const ClearKind = Schema.Literals(["history", "cookies", "cache", "downloads"])
@@ -266,6 +273,9 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedUsageSharing: { enabled: Schema.Boolean },
 	ClickedAdBlockerEnabled: { enabled: Schema.Boolean },
 	ClickedEnableAdBlockerHost: { host: Schema.String },
+	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
+	ChangedSiteAutoplay: { origin: Schema.String, policy: Schema.String },
+	ClickedResetSiteAutoplay: { origin: Schema.String },
 	ClickedBetaUpdates: { enabled: Schema.Boolean },
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
@@ -1971,8 +1981,50 @@ const AdBlockerGroup = (h: H, browser: BrowserState) =>
 		),
 	])
 
+const AutoplayGroup = (h: H, browser: BrowserState) =>
+	Group(h, "Autoplay", [
+		Row(
+			h,
+			"Default for all websites",
+			autoplayPolicyDescription(browser.autoplayPolicy),
+			Segmented(
+				h,
+				"Default autoplay policy",
+				AUTOPLAY_POLICIES.map((policy) => ({ value: policy, label: autoplayPolicyLabel(policy) })),
+				browser.autoplayPolicy,
+				(policy) => SettingsMessage.ClickedAutoplayPolicy({ policy }),
+			),
+		),
+		...browser.autoplayOverrides.map(({ origin, policy }) => {
+			const site = autoplayOriginLabel(origin)
+			return Row(h, site, autoplayPolicySummary(policy), [
+				h.select
+					.class("settings-select")
+					.attr("aria-label", `Autoplay for ${site}`)
+					.value(policy)
+					.on("change", ({ value }) =>
+						SettingsMessage.ChangedSiteAutoplay({ origin, policy: value }),
+					)
+					.children(
+						AUTOPLAY_POLICIES.map((choice) =>
+							h.option
+								.attr("value", choice)
+								.selected(choice === policy)
+								.children(autoplayPolicyLabel(choice)),
+						),
+					),
+				h.button
+					.class("settings-button", "quiet")
+					.attr("type", "button")
+					.on("click", SettingsMessage.ClickedResetSiteAutoplay({ origin }))
+					.children("Reset"),
+			])
+		}),
+	])
+
 const Privacy = (h: H, browser: BrowserState, model: SettingsModel) => [
 	AdBlockerGroup(h, browser),
+	AutoplayGroup(h, browser),
 	UsageGroup(h, browser),
 	BrowsingDataGroup(h, browser, model),
 ]
@@ -2434,6 +2486,16 @@ export const SettingsNoDeps = SettingsDef.make({
 			$.run(send(ShellCommand.cases.SetAdBlockerEnabled.make({ enabled }))),
 		ClickedEnableAdBlockerHost: ($, { host }) =>
 			$.run(send(ShellCommand.cases.SetSiteAdBlocker.make({ host, enabled: true }))),
+		ClickedAutoplayPolicy: ($, { policy }) =>
+			$.model.browser?.autoplayPolicy === policy
+				? $.model
+				: $.run(send(ShellCommand.cases.SetAutoplayPolicy.make({ policy }))),
+		ChangedSiteAutoplay: ($, { origin, policy }) =>
+			isAutoplayPolicy(policy)
+				? $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy })))
+				: $.model,
+		ClickedResetSiteAutoplay: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
 		ClickedPrivacyPolicy: ($) => $.run(send(ShellCommand.cases.ShowPrivacyPolicy.make({}))),
 		ClickedConfirmQuit: ($, { confirm }) =>
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),

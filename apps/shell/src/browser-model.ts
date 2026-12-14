@@ -3,6 +3,7 @@
  * tab without the rest of the browser.
  */
 import {
+	type AutoplayOverride,
 	type Boost,
 	type ExtensionInstall,
 	DEFAULT_PROFILE_ID,
@@ -22,6 +23,7 @@ import {
 import { type Fiber, Option, type Scope } from "effect"
 import { join } from "node:path"
 import type { ModHost, SavedMod } from "./mods.ts"
+import { AUTOPLAY_OVERRIDES_FILE } from "./autoplay.ts"
 import { savedBoosts } from "./boosts.ts"
 import type { HostWindow, Page, PageHistory, Session, View } from "@bark/engine"
 import type { Decision } from "./permissions.ts"
@@ -45,8 +47,8 @@ export interface Profile extends SidebarState {
 	themeId: ThemeId
 	icon: ProfileIcon
 	/**
-	 * Where its files are: `sidebar.json`, `extensions.json`, `site-permissions.json`, `boosts.json`,
-	 * `Extensions/`.
+	 * Where its files are: `sidebar.json`, `extensions.json`, `site-permissions.json`, `autoplay.json`,
+	 * `boosts.json`, `Extensions/`.
 	 */
 	readonly dir: string
 	/** Its cookies, storage and extensions, in the engine. */
@@ -60,6 +62,8 @@ export interface Profile extends SidebarState {
 	readonly scope: Scope.Closeable
 	pinned: ReadonlySet<string>
 	decisions: ReadonlyArray<Decision>
+	/** Per-origin autoplay overrides (`autoplay.ts`), kept apart from site permissions. */
+	autoplayOverrides: ReadonlyArray<AutoplayOverride>
 	/** The profile's Bark extensions and their running feeds. */
 	readonly mods: ModHost
 	/** What the user changed about sites for themselves (`boosts.ts`). */
@@ -89,6 +93,8 @@ export const pinnedExtensionsFile = (profile: Profile) => join(profile.dir, save
 export const liveFoldersFile = (profile: Profile) => join(profile.dir, savedLiveFolders.name)
 /** What each site was allowed or refused in the site controls (`permissions.ts`). */
 export const sitePermissionsFile = (profile: Profile) => join(profile.dir, "site-permissions.json")
+/** Per-origin autoplay overrides (`autoplay.ts`). */
+export const autoplayOverridesFile = (profile: Profile) => join(profile.dir, AUTOPLAY_OVERRIDES_FILE)
 export const boostsFile = (profile: Profile) => join(profile.dir, savedBoosts.name)
 
 /** What a profile saved of its own, read before it starts. */
@@ -97,6 +103,7 @@ export interface SavedProfile {
 	/** None for a profile from before extensions could be pinned. */
 	readonly pinned: Option.Option<ReadonlySet<string>>
 	readonly decisions: ReadonlyArray<Decision>
+	readonly autoplayOverrides: ReadonlyArray<AutoplayOverride>
 	readonly history: ReadonlyArray<HistoryEntry>
 	readonly mods: ReadonlyArray<SavedMod>
 	readonly boosts: ReadonlyArray<Boost>
@@ -107,6 +114,7 @@ export const NOTHING_SAVED: SavedProfile = {
 	liveFolders: [],
 	pinned: Option.some(new Set()),
 	decisions: [],
+	autoplayOverrides: [],
 	history: [],
 	boosts: [],
 	mods: [],

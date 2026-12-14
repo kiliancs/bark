@@ -12,8 +12,9 @@
  * BOUNDARY: the report crosses to the shell as the page shaped it; the shell decodes it with
  * `MediaReport` from `@bark/protocol`.
  */
-import { Channel } from "@bark/protocol/channels"
+import { Channel, isAutoplayPolicyValue, type PreloadAutoplayPolicy } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer } from "electron"
+import { type AutoplayGuardController, installAutoplayGuard } from "./autoplay-guard.ts"
 
 /** The player's buttons, as the Media Session names their actions. */
 type SessionAction = "play" | "pause" | "previoustrack" | "nexttrack"
@@ -142,8 +143,12 @@ const watchMedia = (): Watcher | null => {
 	}
 	const play = HTMLMediaElement.prototype.play
 	HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-		heard(this)
-		return play.call(this)
+		const result = play.call(this)
+		void result.then(
+			() => heard(this),
+			() => undefined,
+		)
+		return result
 	}
 
 	const prototype = MediaSession.prototype
@@ -228,6 +233,24 @@ const watchBackToTab = (): ((listener: () => void) => void) => {
 	}
 }
 
+/** Queries the shell synchronously for this tab's effective autoplay policy before page scripts run. */
+const initialAutoplayPolicy = (): PreloadAutoplayPolicy => {
+	// BOUNDARY: the shell's synchronous reply on `Channel.autoplayPolicy`, validated before use.
+	const reply: unknown = ipcRenderer.sendSync(Channel.autoplayPolicy, window.location.href)
+	return isAutoplayPolicyValue(reply) ? reply : "BlockAudio"
+}
+
+// Installed before `watchMedia` in every frame so blocked autoplay never registers as playing media.
+// SAFETY: `installAutoplayGuard` returns an `AutoplayGuardController`; Electron proxies its methods across.
+const autoplayGuard = contextBridge.executeInMainWorld({
+	func: installAutoplayGuard,
+	args: [initialAutoplayPolicy()],
+}) as AutoplayGuardController
+
+ipcRenderer.on(Channel.autoplayPolicy, (_event, next: unknown) => {
+	if (isAutoplayPolicyValue(next)) autoplayGuard.setPolicy(next)
+})
+
 // SAFETY: `watchBackToTab` returns a function; Electron proxies it across, and the listener back.
 const listenBackToTab = contextBridge.executeInMainWorld({ func: watchBackToTab }) as (
 	listener: () => void,
@@ -249,7 +272,9 @@ if (watcher !== null) {
 	watcher.listen((report) => ipcRenderer.send(Channel.media, report))
 	ipcRenderer.on(Channel.mediaAction, (_event, action: unknown) => {
 		const named = ACTIONS.get(action)
-		if (named !== undefined) watcher.act(named)
+		if (named === undefined) return
+		if (named === "play") autoplayGuard.markActivated()
+		watcher.act(named)
 	})
 }
 

@@ -16,6 +16,7 @@
  */
 import type {
 	AppLink,
+	AutoplayPolicy,
 	Credentials,
 	ModProvider,
 	ProfileId,
@@ -272,6 +273,8 @@ export interface Page {
 	readonly setBackgroundThrottling: (throttled: boolean) => void
 	/** Sends a message to the page's preload: the UI's bridge, or the media preload. */
 	readonly send: (channel: string, payload: unknown) => void
+	/** Sends a message to every frame's preload in the page, when the host supports it. */
+	readonly broadcast?: (channel: string, payload: unknown) => void
 
 	/** Starts a search, or steps to the next or previous match; gives the request's id. */
 	readonly find: (text: string, forward: boolean, findNext: boolean) => number
@@ -496,6 +499,8 @@ export interface SessionHandlers {
 	readonly requestPermission: (request: PermissionRequest) => Effect.Effect<boolean>
 	/** Answers at once whether a permission is granted, without asking. */
 	readonly checkPermission: (check: PermissionCheck) => boolean
+	/** Effective autoplay policy for a page at `url` in this session; defaults to `BlockAudio`. */
+	readonly autoplayPolicy?: (url: string) => AutoplayPolicy
 	/** The source to share, or none. */
 	readonly chooseDisplay: (request: DisplayRequest) => Effect.Effect<Option.Option<string>>
 	/** The device to connect, or none. */

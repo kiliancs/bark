@@ -55,7 +55,12 @@ import { chromeUserAgent } from "../../user-agent.ts"
 import { MenuItem } from "@bark/engine/desktop"
 import { floatPictureInPicture } from "./floating-pip.ts"
 import { quitUnderway } from "./quitting.ts"
-import { WIDGET_URL, type WindowTranslucency } from "@bark/protocol"
+import {
+	type AutoplayPolicy,
+	DEFAULT_AUTOPLAY_POLICY,
+	WIDGET_URL,
+	type WindowTranslucency,
+} from "@bark/protocol"
 import {
 	CaptureFailed,
 	type CertificateHandlers,
@@ -487,9 +492,11 @@ const createSession = (fs: FileSystem.FileSystem) => (options: SessionOptions, h
 				native.setDisplayMediaRequestHandler(null)
 				native.setBluetoothPairingHandler(null)
 				tabActivities.delete(native)
+				autoplayPolicies.delete(native)
 				sidePanelCalls.delete(native)
 			}),
 		)
+		autoplayPolicies.set(native, (url) => handlers.autoplayPolicy?.(url) ?? DEFAULT_AUTOPLAY_POLICY)
 		native.setUserAgent(chromeUserAgent(native.getUserAgent()))
 		const major = Number.parseInt(process.versions.chrome, 10)
 		native.webRequest.onBeforeSendHeaders(NAVIGATIONS, (details, callback) =>
@@ -1361,6 +1368,26 @@ const answerTabActivity = (
 const answerPagesTabActivity = (event: Electron.IpcMainEvent, tabId: unknown) =>
 	answerTabActivity(event, event.sender.session, tabId)
 
+/** How each session answers a frame's autoplay policy (`Channel.autoplayPolicy`), by the session. */
+const autoplayPolicies = new WeakMap<ElectronSession, (url: string) => AutoplayPolicy>()
+
+/** Answers `media-preload.ts` synchronously with the top-level document's effective autoplay policy. */
+const answerAutoplayPolicy = (
+	event: Electron.IpcMainEvent,
+	// BOUNDARY: the frame's `window.location.href` fallback from the sandboxed preload.
+	frameUrl: unknown,
+) => {
+	const mainUrl = event.sender.mainFrame?.url || event.sender.getURL()
+	const isMainFrame = event.senderFrame === event.sender.mainFrame
+	const url =
+		mainUrl !== "" && mainUrl !== "about:blank"
+			? mainUrl
+			: isMainFrame && typeof frameUrl === "string"
+				? frameUrl
+				: mainUrl
+	event.returnValue = autoplayPolicies.get(event.sender.session)?.(url) ?? DEFAULT_AUTOPLAY_POLICY
+}
+
 /** What each session answers its extensions' `chrome.sidePanel` calls with (`side-panels.ts`), by the session. */
 const sidePanelCalls = new WeakMap<
 	ElectronSession,
@@ -1524,8 +1551,15 @@ const Pages = Layer.effect(
 		yield* widevineReady
 		yield* floatPictureInPicture
 		yield* Effect.acquireRelease(
-			Effect.sync(() => ipcMain.on(Channel.tabActivity, answerPagesTabActivity)),
-			() => Effect.sync(() => ipcMain.off(Channel.tabActivity, answerPagesTabActivity)),
+			Effect.sync(() => {
+				ipcMain.on(Channel.tabActivity, answerPagesTabActivity)
+				ipcMain.on(Channel.autoplayPolicy, answerAutoplayPolicy)
+			}),
+			() =>
+				Effect.sync(() => {
+					ipcMain.off(Channel.tabActivity, answerPagesTabActivity)
+					ipcMain.off(Channel.autoplayPolicy, answerAutoplayPolicy)
+				}),
 		)
 		// The UI shows the extensions' buttons; their icons load over `crx://` in the UI's own session.
 		ElectronChromeExtensions.handleCRXProtocol(electronSession.defaultSession)

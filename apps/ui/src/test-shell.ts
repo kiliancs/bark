@@ -79,6 +79,8 @@ export const testBrowser: BrowserState = {
 	pendingLink: null,
 	adBlockerEnabled: true,
 	adBlockerDisabledHosts: [],
+	autoplayPolicy: "BlockAudio",
+	autoplayOverrides: [],
 }
 
 export const TestHtmlHost = Layer.succeed(

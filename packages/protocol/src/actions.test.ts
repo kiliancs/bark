@@ -106,6 +106,8 @@ const browser = (tabs: ReadonlyArray<Tab>, overrides: Partial<BrowserState>): Br
 	pendingLink: null,
 	adBlockerEnabled: true,
 	adBlockerDisabledHosts: [],
+	autoplayPolicy: "BlockAudio",
+	autoplayOverrides: [],
 	...overrides,
 })
 
