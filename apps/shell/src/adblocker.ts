@@ -6,9 +6,10 @@
  * engine binary (`adblocker-engine.bin`) on disk for instant startup, and delegates Electron session
  * wiring to `AdBlockerHost` (`engine/electron/adblocker-host.ts`).
  */
-import { FiltersEngine, type Request } from "@ghostery/adblocker"
+import { FiltersEngine, Request } from "@ghostery/adblocker"
 import { Context, Effect, FileSystem, Layer, Option, Ref, Schema } from "effect"
 import { join } from "node:path"
+import type { RedirectResource } from "./adblocker-redirect-server.ts"
 import { wholly } from "./recovery.ts"
 import { Storage } from "./storage.ts"
 
@@ -65,14 +66,20 @@ export const readAdBlockerConfig = (text: string | undefined): AdBlockerConfig =
 		}),
 	})
 
+export interface AdBlockerRedirect extends RedirectResource {
+	readonly dataUrl: string
+}
+
 export type BlockVerdict =
 	| { readonly _tag: "Allow" }
 	| { readonly _tag: "Block" }
-	| { readonly _tag: "Redirect"; readonly url: string }
+	| { readonly _tag: "Redirect"; readonly resource: AdBlockerRedirect }
 
 export interface AdBlockerAdapter {
 	readonly evaluate: (pageUrl: string, request: Request, pageId: number | undefined) => BlockVerdict
 	readonly cosmeticsFor: (url: string) => string
+	readonly scriptletsFor: (url: string) => ReadonlyArray<string>
+	readonly cspFor: (pageUrl: string, request: Request) => string | undefined
 	readonly resetPage: (pageId: number) => void
 	readonly forgetPage: (pageId: number) => void
 }
@@ -208,7 +215,15 @@ export class AdBlocker extends Context.Service<AdBlocker>()("bark/AdBlocker", {
 					counts.set(pageId, (counts.get(pageId) ?? 0) + 1)
 					notify()
 				}
-				return { _tag: "Redirect", url: redirect.dataUrl }
+				return {
+					_tag: "Redirect",
+					resource: {
+						filename: redirect.filename,
+						body: redirect.body,
+						contentType: redirect.contentType,
+						dataUrl: redirect.dataUrl,
+					},
+				}
 			}
 			if (match) {
 				if (pageId !== undefined) {
@@ -220,15 +235,26 @@ export class AdBlocker extends Context.Service<AdBlocker>()("bark/AdBlocker", {
 			return { _tag: "Allow" }
 		}
 
+		const cosmeticsTargetOf = (
+			url: string,
+		): { readonly hostname: string; readonly domain: string } | null => {
+			const host = adBlockerHostOf(url)
+			if (host === null || !isEnabledForHost(host)) return null
+			const parsed = Request.fromRawDetails({ url, type: "main_frame" })
+			const hostname = parsed.hostname || host
+			const domain = parsed.domain || hostname
+			return { hostname, domain }
+		}
+
 		const cosmeticsFor = (url: string): string => {
 			const engine = runSync(Ref.get(engineRef))
 			if (engine === null) return ""
-			const targetHost = adBlockerHostOf(url)
-			if (targetHost === null || !isEnabledForHost(targetHost)) return ""
+			const target = cosmeticsTargetOf(url)
+			if (target === null) return ""
 			return engine.getCosmeticsFilters({
 				url,
-				hostname: targetHost,
-				domain: targetHost,
+				hostname: target.hostname,
+				domain: target.domain,
 				getBaseRules: true,
 				getInjectionRules: false,
 				getExtendedRules: false,
@@ -237,9 +263,36 @@ export class AdBlocker extends Context.Service<AdBlocker>()("bark/AdBlocker", {
 			}).styles
 		}
 
+		const scriptletsFor = (url: string): ReadonlyArray<string> => {
+			const engine = runSync(Ref.get(engineRef))
+			if (engine === null) return []
+			const target = cosmeticsTargetOf(url)
+			if (target === null) return []
+			return engine.getCosmeticsFilters({
+				url,
+				hostname: target.hostname,
+				domain: target.domain,
+				getBaseRules: false,
+				getInjectionRules: true,
+				getExtendedRules: false,
+				getRulesFromHostname: true,
+				getRulesFromDOM: false,
+			}).scripts
+		}
+
+		const cspFor = (pageUrl: string, request: Request): string | undefined => {
+			const engine = runSync(Ref.get(engineRef))
+			if (engine === null) return undefined
+			const pageHost = adBlockerHostOf(pageUrl) ?? adBlockerHostOf(request.url)
+			if (!isEnabledForHost(pageHost)) return undefined
+			return engine.getCSPDirectives(request)
+		}
+
 		const unbindHost = host.bind({
 			evaluate,
 			cosmeticsFor,
+			scriptletsFor,
+			cspFor,
 			resetPage: resetCount,
 			forgetPage: (pageId) => {
 				counts.delete(pageId)

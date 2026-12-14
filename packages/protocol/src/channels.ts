@@ -34,6 +34,10 @@ export const Channel = {
 	 */
 	autoplayPolicy: "bark:autoplay-policy",
 	/**
+	 * A frame asking synchronously at document-start for adblocker scriptlets (`##+js(...)`) matching its URL.
+	 */
+	adBlockerScriptlets: "bark:adblocker-scriptlets",
+	/**
 	 * A call from an agent's script to one control request (`control/code.ts`), from the hidden page's
 	 * preload; it is answered with the request's result or why it failed.
 	 */
@@ -73,3 +77,7 @@ export const isTabActivity = (value: unknown): value is TabActivity =>
 	typeof value.active === "boolean" &&
 	"windowId" in value &&
 	typeof value.windowId === "number"
+
+/** Whether a preload IPC reply is an array of scriptlet source strings. */
+export const isStringArray = (value: unknown): value is ReadonlyArray<string> =>
+	Array.isArray(value) && value.every((entry) => typeof entry === "string")
