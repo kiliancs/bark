@@ -91,7 +91,7 @@ export const ShellCommand = Schema.TaggedUnion({
 	 */
 	FindInPage: { text: Schema.String, forward: Schema.Boolean },
 	/** Closes the palette or the site controls. The page has the keyboard again while they animate away. */
-	CloseOverlay: {},
+	CloseOverlay: { keepSidebarHover: Schema.optionalKey(Schema.Boolean) },
 	/**
 	 * The overlay's view has finished animating the closed overlay away, so the shell can take the view
 	 * off the page. Until then the view stays over the page, showing the exit.
