@@ -3,6 +3,7 @@ import { Channel } from "@bark/protocol/channels"
 import {
 	CaptureFailed,
 	type Frame,
+	OpenActivation,
 	type Page,
 	PageEvent,
 	type PageHandlers,
@@ -264,7 +265,8 @@ export const makeView = (
 			},
 			Focus: () => bus.emit(PageEvent.Focused()),
 			Open: (event) => {
-				if (profile !== null) handlers.openWindow?.(event.url, "ForegroundTab")
+				if (profile !== null)
+					handlers.openWindow?.(event.url, "ForegroundTab", OpenActivation.Active())
 			},
 			Found: (event) =>
 				bus.emit(

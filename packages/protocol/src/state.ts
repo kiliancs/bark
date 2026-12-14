@@ -4,6 +4,7 @@ import { SyncStatus } from "./sync.ts"
 import { SearchEngine } from "./address.ts"
 import { Archive } from "./archive.ts"
 import { AutoplayOverride, AutoplayPolicy } from "./autoplay.ts"
+import { PopupOverride, PopupPolicy } from "./popups.ts"
 import { MemorySaver } from "./memory-saver.ts"
 import { ProfileId } from "./profile.ts"
 import { ArcImport } from "./arc.ts"
@@ -236,6 +237,10 @@ export const BrowserState = Schema.Struct({
 	autoplayPolicy: AutoplayPolicy,
 	/** Active profile's per-origin autoplay overrides (Settings ▸ Privacy and Site Controls). */
 	autoplayOverrides: Schema.Array(AutoplayOverride),
+	/** Default pop-up blocking policy for websites (Settings ▸ Privacy). */
+	popupPolicy: PopupPolicy,
+	/** Active profile's per-origin pop-up overrides (Settings ▸ Privacy and Site Controls). */
+	popupOverrides: Schema.Array(PopupOverride),
 })
 export type BrowserState = typeof BrowserState.Type
 

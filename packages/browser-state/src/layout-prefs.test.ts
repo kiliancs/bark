@@ -14,6 +14,7 @@ const prefs: LayoutPrefs = {
 	windowButtonsShown: true,
 	appIcon: "Default",
 	autoplayPolicy: "BlockAudio",
+	popupPolicy: "Block",
 }
 
 describe("changedLayout", () => {

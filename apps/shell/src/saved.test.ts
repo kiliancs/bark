@@ -35,6 +35,7 @@ describe("savedLayout", () => {
 			windowButtonsShown: true,
 			appIcon: "Default",
 			autoplayPolicy: "BlockAudio",
+			popupPolicy: "Block",
 		}
 		expect(savedLayout.read(undefined)).toEqual(first)
 		expect(savedLayout.read("{")).toEqual(first)
@@ -55,6 +56,7 @@ describe("savedLayout", () => {
 			windowButtonsShown: false,
 			appIcon: "GoldOnyx",
 			autoplayPolicy: "BlockAll",
+			popupPolicy: "Allow",
 		} as const
 		expect(savedLayout.read(savedLayout.write(layout))).toEqual(layout)
 		const minimal = { ...layout, sidebarMode: "Minimal" } as const
