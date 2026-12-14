@@ -2193,11 +2193,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (menu?.id === id) closeMenu()
 		}
 
-		/**
-		 * Closes the overlay. The page has the keyboard at once, and the overlay's view stays over it
-		 * until the UI has animated the overlay away and says so, or the deadline passes.
-		 */
-		const closeOverlay = () => {
+		const dismissOverlay = (keepSidebarHover: boolean) => {
 			if (overlay === null) return
 			// A menu opened from the popover goes with it.
 			dropMenu()
@@ -2207,7 +2203,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			// The prompt never had the keyboard, so it leaves it wherever it is (the page, or the sidebar).
 			const hadKeyboard = !Overlay.guards.PermissionPrompt(overlay)
 			overlay = null
-			if (renamingTab === null && renamingFolder === null) sidebarHovered = false
+			if (!keepSidebarHover && renamingTab === null && renamingFolder === null) sidebarHovered = false
 			overlayExiting = true
 			overlayDeadline.restart(deadline, Effect.sync(finishOverlayExit))
 			if (hadKeyboard) (active() ?? ui.page).focus()
@@ -2215,6 +2211,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			syncPrompt()
 			publish()
 		}
+
+		/**
+		 * Closes the overlay. The page has the keyboard at once, and the overlay's view stays over it
+		 * until the UI has animated the overlay away and says so, or the deadline passes.
+		 */
+		const closeOverlay = () => dismissOverlay(false)
 
 		const toggleOverlay = (next: Overlay) =>
 			Match.value(overlay).pipe(
@@ -5086,7 +5088,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				OpenPalette: ({ mode }) => openPalette(mode),
 				OpenSiteControls: ({ anchor }) => openSiteControls(anchor),
 				FindInPage: ({ text, forward }) => findInPage(text, forward),
-				CloseOverlay: closeOverlay,
+				CloseOverlay: ({ keepSidebarHover }) => dismissOverlay(keepSidebarHover === true),
 				FinishedOverlayExit: finishOverlayExit,
 				StartedIntro: startedIntro,
 				ShareSite: ({ x, y }) => shareSite(x, y),

@@ -6042,6 +6042,18 @@ button.arc-card:disabled:active {
 	inset: 0;
 }
 
+.dl-sidebar-zone {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: var(--sidebar-width);
+}
+
+.dl-layer.address-unified .dl-sidebar-zone {
+	top: 42px;
+}
+
 /* Over the sidebar's own bucket, which shows through it: it only takes the hover and the click. */
 .dl-bucket {
 	position: fixed;

@@ -21,6 +21,7 @@ import {
 	type Rect,
 	ShellCommand,
 	thumbnailUrl,
+	UNIFIED_BAR_HEIGHT,
 } from "@bark/protocol"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Html, HtmlSubscription } from "@effect/ui/html"
@@ -46,8 +47,12 @@ const TILE_THUMBNAIL = 440
 const DownloadsMessage = UiSchema.TaggedEnum({
 	ChangedBrowserState: { state: BrowserState, now: Schema.Finite },
 	EnteredCard: {},
-	LeftCard: {},
+	LeftCard: { x: Schema.Finite, y: Schema.Finite },
+	EnteredSidebar: {},
+	LeftSidebar: { x: Schema.Finite, y: Schema.Finite },
+	EnteredOutside: {},
 	CompletedWaitToClose: {},
+	PressedSidebar: {},
 	PressedOutside: {},
 	PressedEscape: {},
 	CompletedWaitForExit: {},
@@ -70,6 +75,8 @@ const DownloadsModel = Schema.Struct({
 	leaving: Schema.NullOr(BrowserState),
 	/** Whether the pointer is over the card or the bucket, which keeps a peek open. */
 	hovered: Schema.Boolean,
+	/** Whether the pointer remains inside the expanded Minimal sidebar when outside the peek card. */
+	pointerInSidebar: Schema.Boolean,
 	/** The time of the last state, which the card's "3 days ago" counts from. */
 	now: Schema.Finite,
 })
@@ -97,6 +104,17 @@ class WaitToClose extends Command.Service<WaitToClose>()("downloads/WaitToClose"
 
 /** The downloads overlay while it is open, which is all that says it is. */
 const openOf = (browser: BrowserState | null) => (hasOverlay(browser, "Downloads") ? browser.overlay : null)
+
+const hasFloatingSidebar = (browser: BrowserState | null): boolean =>
+	browser !== null && browser.sidebarMode === "Minimal" && browser.sidebarHovered
+
+const isInsideSidebar = (x: number, y: number, browser: BrowserState | null): boolean => {
+	if (!hasFloatingSidebar(browser) || browser === null) return false
+	const top = browser.addressBar === "Unified" ? UNIFIED_BAR_HEIGHT : 0
+	const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 0
+	const insideY = y > top && (viewportHeight <= 0 || y < viewportHeight - 1)
+	return x > 0 && x < browser.sidebarWidth && insideY
+}
 
 const peekHeight = (count: number) => PEEK_PADDING * 2 + Math.max(1, count) * PEEK_ROW + PEEK_FOOTER
 
@@ -223,7 +241,7 @@ const Big = (h: H, browser: BrowserState, now: number) => {
 const Bucket = (h: H, anchor: Rect) =>
 	h.button
 		.class("dl-bucket")
-		.attrs({ "aria-label": "Downloads", title: "Downloads" })
+		.attrs({ "aria-label": "Downloads", title: "Downloads", "data-downloads-bucket": "true" })
 		.style({
 			left: `${anchor.x}px`,
 			top: `${anchor.y}px`,
@@ -231,12 +249,12 @@ const Bucket = (h: H, anchor: Rect) =>
 			height: `${anchor.height}px`,
 		})
 		.on("mouseenter", DownloadsMessage.EnteredCard())
-		.on("mouseleave", DownloadsMessage.LeftCard())
+		.on("mouseleave", ({ x, y }) => DownloadsMessage.LeftCard({ x, y }))
 		.on("click", DownloadsMessage.ClickedBucket())
 		.children(Icon(h, "downloads"))
 
 const DownloadsNoDeps = DownloadsDef.make({
-	init: () => ({ browser: null, leaving: null, hovered: true, now: 0 }),
+	init: () => ({ browser: null, leaving: null, hovered: true, pointerInSidebar: false, now: 0 }),
 	update: {
 		ChangedBrowserState: ($, { state, now }) => {
 			const wasOpen = openOf($.model.browser) !== null
@@ -248,26 +266,83 @@ const DownloadsNoDeps = DownloadsDef.make({
 					leaving: null,
 					now,
 					hovered: wasOpen ? $.model.hovered : true,
+					pointerInSidebar: wasOpen ? $.model.pointerInSidebar : hasFloatingSidebar(state),
 				})
 			}
 			return wasOpen
 				? $.evolve({ browser: state, leaving: $.model.browser, now }).run(
 						waitForExit(DOWNLOADS_EXIT_MS, DownloadsMessage.CompletedWaitForExit()),
 					)
-				: $.evolve({ browser: state, now })
+				: $.evolve({
+						browser: state,
+						now,
+						pointerInSidebar: $.model.leaving === null ? false : $.model.pointerInSidebar,
+					})
 		},
 		EnteredCard: ($) => $.evolve({ hovered: true }),
-		LeftCard: ($) => $.evolve({ hovered: false }).run(WaitToClose.make({})),
+		LeftCard: ($, { x, y }) =>
+			$.evolve({ hovered: false, pointerInSidebar: isInsideSidebar(x, y, $.model.browser) }).run(
+				WaitToClose.make({}),
+			),
+		EnteredSidebar: ($) =>
+			openOf($.model.browser) !== null
+				? $.evolve({ hovered: false, pointerInSidebar: true }).run(WaitToClose.make({}))
+				: $.evolve({ pointerInSidebar: true }),
+		LeftSidebar: ($, { x, y }) => {
+			if (isInsideSidebar(x, y, $.model.browser ?? $.model.leaving)) return $.model
+			const evolved = $.evolve({ pointerInSidebar: false })
+			return openOf($.model.browser) === null &&
+				$.model.leaving !== null &&
+				$.model.browser?.sidebarHovered === true
+				? evolved.run(send(ShellCommand.cases.SetSidebarHovered.make({ hovered: false })))
+				: evolved
+		},
+		EnteredOutside: ($) => {
+			if (openOf($.model.browser) !== null) {
+				return $.evolve({ hovered: false, pointerInSidebar: false }).run(WaitToClose.make({}))
+			}
+			if ($.model.leaving !== null && $.model.browser?.sidebarHovered === true) {
+				return $.evolve({ pointerInSidebar: false }).run(
+					send(ShellCommand.cases.SetSidebarHovered.make({ hovered: false })),
+				)
+			}
+			return $.evolve({ hovered: false, pointerInSidebar: false })
+		},
 		CompletedWaitToClose: ($) =>
-			openOf($.model.browser)?.expanded === false && !$.model.hovered ? $.run(closeOverlay) : $.model,
+			openOf($.model.browser)?.expanded === false && !$.model.hovered
+				? $.run(
+						$.model.pointerInSidebar
+							? send(ShellCommand.cases.CloseOverlay.make({ keepSidebarHover: true }))
+							: closeOverlay,
+					)
+				: $.model,
+		PressedSidebar: ($) => {
+			const open = openOf($.model.browser)
+			if (open !== null) {
+				return $.run(
+					open.expanded
+						? closeOverlay
+						: send(ShellCommand.cases.CloseOverlay.make({ keepSidebarHover: true })),
+				)
+			}
+			return $.model.leaving === null
+				? $.model
+				: $.evolve({ leaving: null, pointerInSidebar: false }).run(finishExit)
+		},
 		PressedOutside: ($) => {
 			if (openOf($.model.browser) !== null) return $.run(closeOverlay)
 			// A press while it animates away is meant for the page: the exit ends now, so the next one lands.
-			return $.model.leaving === null ? $.model : $.evolve({ leaving: null }).run(finishExit)
+			if ($.model.leaving === null) return $.model
+			const finished = $.evolve({ leaving: null, pointerInSidebar: false }).run(finishExit)
+			return $.model.browser?.sidebarHovered === true
+				? finished.run(send(ShellCommand.cases.SetSidebarHovered.make({ hovered: false })))
+				: finished
 		},
 		PressedEscape: ($) => $.run(closeOverlay),
 		CompletedWaitForExit: ($) =>
-			$.model.leaving === null ? $.model : $.evolve({ leaving: null }).run(finishExit),
+			$.model.leaving === null
+				? $.model
+				: $.evolve({ leaving: null, pointerInSidebar: false }).run(finishExit),
 		ClickedBucket: ($) =>
 			$.run(
 				send(
@@ -326,7 +401,12 @@ const DownloadsNoDeps = DownloadsDef.make({
 		const peek = !open.expanded
 		const shown = Math.min(PEEK_COUNT, browser.downloads.length)
 		return h.div
-			.class("dl-layer", open.expanded && "expanded", leaving && "leaving")
+			.class(
+				"dl-layer",
+				open.expanded && "expanded",
+				leaving && "leaving",
+				browser.addressBar === "Unified" && "address-unified",
+			)
 			.style({
 				...themeStyle(shownTheme(browser).backdrop),
 				// The peek is as wide as the sidebar it lies over.
@@ -335,15 +415,23 @@ const DownloadsNoDeps = DownloadsDef.make({
 			.children(
 				h.div
 					.class("dl-outside")
+					.attr("data-downloads-region", "outside")
 					.on("pointerdown", DownloadsMessage.PressedOutside())
-					.on("mouseenter", DownloadsMessage.LeftCard()),
+					.on("mouseenter", DownloadsMessage.EnteredOutside()),
+				hasFloatingSidebar(browser) &&
+					h.div
+						.class("dl-sidebar-zone")
+						.attr("data-downloads-region", "sidebar")
+						.on("pointerdown", DownloadsMessage.PressedSidebar())
+						.on("mouseenter", DownloadsMessage.EnteredSidebar())
+						.on("mouseleave", ({ x, y }) => DownloadsMessage.LeftSidebar({ x, y })),
 				open.anchor !== null && Bucket(h, open.anchor),
 				h.div
 					.class("dl-card", peek ? "peek" : "big")
 					.attrs({ role: "dialog", "aria-label": "Downloads" })
 					.style(peek ? { height: `${peekHeight(shown)}px` } : {})
 					.on("mouseenter", DownloadsMessage.EnteredCard())
-					.on("mouseleave", DownloadsMessage.LeftCard())
+					.on("mouseleave", ({ x, y }) => DownloadsMessage.LeftCard({ x, y }))
 					.children(peek ? Peek(h, browser, model.now) : Big(h, browser, model.now)),
 			)
 	},

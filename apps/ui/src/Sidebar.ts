@@ -619,12 +619,20 @@ const SidebarNoDeps = SidebarDef.make({
 			const selecting = stillSelecting($.model.selecting, sent)
 			const state = selecting === null ? sent : withActive(sent, selecting.id)
 			const leavingHover = state.sidebarHovered && state.overlay === null ? $.model.leavingHover : false
+			const hoveringBucket = state.overlay === null ? $.model.hoveringBucket : false
 			// A drop on the page's edge can take the dragged row away before its `dragend` comes, which then
 			// never does: the drag is over once the edges stop taking it.
 			const dropped = hasOverlay($.model.browser, "SplitDrop") && !hasOverlay(state, "SplitDrop")
 			const evolved = dropped
-				? $.evolve({ browser: state, selecting, leavingHover, dragging: null, dropSlot: null })
-				: $.evolve({ browser: state, selecting, leavingHover })
+				? $.evolve({
+						browser: state,
+						selecting,
+						leavingHover,
+						hoveringBucket,
+						dragging: null,
+						dropSlot: null,
+					})
+				: $.evolve({ browser: state, selecting, leavingHover, hoveringBucket })
 			const arranged =
 				$.props.variant !== "Minimal" &&
 				$.model.browser !== null &&

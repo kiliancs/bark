@@ -10,7 +10,7 @@ import { App } from "./App.ts"
 import { TAB_DRAG } from "./SplitDrop.ts"
 import { Overlay } from "./Overlay.ts"
 import { bridgeFrom, ShellBridge } from "./ShellBridge.ts"
-import { PALETTE_EXIT_MS, THEME_EDITOR_EXIT_MS } from "./overlay-exit.ts"
+import { DOWNLOADS_EXIT_MS, PALETTE_EXIT_MS, THEME_EDITOR_EXIT_MS } from "./overlay-exit.ts"
 import { HOVER_LEAVE_GRACE_MS } from "./Sidebar.ts"
 import { withBrowser, memoryBrowser } from "../../shell/src/engine/portable/test-browser.ts"
 import type { memoryEngine } from "../../shell/src/engine/portable/memory.ts"
@@ -325,6 +325,110 @@ it("keeps the floating sidebar open when closing a tab and applies a grace perio
 			// Staying outside past the grace period collapses the floating sidebar.
 			yield* play.fire(Locator.tag("aside"), "mouseleave", { x: 280, y: 140 })
 			yield* TestClock.adjust(HOVER_LEAVE_GRACE_MS)
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(false)
+		}),
+	))
+
+it("keeps the floating Minimal sidebar open when leaving the Downloads button inside the sidebar", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Hovering the Downloads button opens the Downloads peek over the floating sidebar.
+			yield* play.fire(HtmlLocator.role("button", { name: "Downloads" }), "mouseenter")
+			yield* TestClock.adjust("140 millis")
+			yield* publish
+			expect(browser.state().overlay).toMatchObject({ _tag: "Downloads", expanded: false })
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Moving off the Downloads button onto the expanded sidebar closes the peek but keeps the sidebar open.
+			yield* play.fire(Locator.attr("data-downloads-bucket", "true"), "mouseleave", { x: 120, y: 400 })
+			yield* play.fire(Locator.attr("data-downloads-region", "sidebar"), "mouseenter")
+			yield* TestClock.adjust("220 millis")
+			yield* publish
+			yield* TestClock.adjust(DOWNLOADS_EXIT_MS)
+			yield* publish
+			expect(browser.state().overlay).toBeNull()
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Leaving the floating sidebar past the grace period collapses it.
+			yield* play.fire(Locator.tag("aside"), "mouseleave", { x: 320, y: 400 })
+			yield* TestClock.adjust(HOVER_LEAVE_GRACE_MS)
+			yield* publish
+			expect(browser.state().sidebarHovered).toBe(false)
+		}),
+	))
+
+it("collapses the floating Minimal sidebar when moving from Downloads peek outside the sidebar", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+
+			// Moving from the Downloads button onto the sidebar region then outside before WaitToClose collapses both.
+			yield* play.fire(HtmlLocator.role("button", { name: "Downloads" }), "mouseenter")
+			yield* TestClock.adjust("140 millis")
+			yield* publish
+			yield* play.fire(Locator.attr("data-downloads-bucket", "true"), "mouseleave", { x: 120, y: 400 })
+			yield* play.fire(Locator.attr("data-downloads-region", "sidebar"), "mouseenter")
+			yield* play.fire(Locator.attr("data-downloads-region", "sidebar"), "mouseleave", {
+				x: 350,
+				y: 400,
+			})
+			yield* play.fire(Locator.attr("data-downloads-region", "outside"), "mouseenter")
+			yield* TestClock.adjust("220 millis")
+			yield* publish
+			yield* TestClock.adjust(DOWNLOADS_EXIT_MS)
+			yield* publish
+			expect(browser.state().overlay).toBeNull()
+			expect(browser.state().sidebarHovered).toBe(false)
+
+			// Moving directly outside the sidebar from the Downloads peek also collapses both.
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+			yield* play.fire(HtmlLocator.role("button", { name: "Downloads" }), "mouseenter")
+			yield* TestClock.adjust("140 millis")
+			yield* publish
+			yield* play.fire(Locator.attr("data-downloads-bucket", "true"), "mouseleave", { x: 350, y: 400 })
+			yield* play.fire(Locator.attr("data-downloads-region", "outside"), "mouseenter")
+			yield* TestClock.adjust("220 millis")
+			yield* publish
+			expect(browser.state().overlay).toBeNull()
+			expect(browser.state().sidebarHovered).toBe(false)
+		}),
+	))
+
+it("collapses the floating Minimal sidebar when moving outside during the Downloads exit animation", () =>
+	withBrowserPlay(({ app, play }, browser) =>
+		Effect.gen(function* () {
+			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
+			yield* publish
+
+			yield* app.fire(Locator.tag("aside"), "mouseenter")
+			yield* publish
+
+			yield* play.fire(HtmlLocator.role("button", { name: "Downloads" }), "mouseenter")
+			yield* TestClock.adjust("140 millis")
+			yield* publish
+			yield* play.fire(Locator.attr("data-downloads-bucket", "true"), "mouseleave", { x: 120, y: 400 })
+			yield* play.fire(Locator.attr("data-downloads-region", "sidebar"), "mouseenter")
+			yield* TestClock.adjust("220 millis")
+			yield* publish
+			expect(browser.state().overlay).toBeNull()
+			expect(browser.state().sidebarHovered).toBe(true)
+
+			// Moving outside before DOWNLOADS_EXIT_MS finishes still clears sidebarHovered.
+			yield* play.fire(Locator.attr("data-downloads-region", "outside"), "mouseenter")
+			yield* TestClock.adjust(DOWNLOADS_EXIT_MS)
 			yield* publish
 			expect(browser.state().sidebarHovered).toBe(false)
 		}),
