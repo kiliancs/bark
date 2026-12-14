@@ -26,6 +26,7 @@ describe("savedLayout", () => {
 			sidebarWidth: SIDEBAR_WIDTH,
 			sidebarVisible: true,
 			sidebarMode: "Visible",
+			compactSidebar: false,
 			addressBar: defaultAddressBar(process.platform),
 			windowOpacity: 1,
 			confirmQuit: true,
@@ -47,6 +48,7 @@ describe("savedLayout", () => {
 			sidebarWidth: SIDEBAR_WIDTH + 20,
 			sidebarVisible: false,
 			sidebarMode: "Hidden",
+			compactSidebar: true,
 			addressBar: "Sidebar",
 			windowOpacity: 0.7,
 			confirmQuit: false,
@@ -63,6 +65,7 @@ describe("savedLayout", () => {
 		expect(savedLayout.read(savedLayout.write(minimal))).toEqual(minimal)
 		const unified = { ...layout, addressBar: "Unified" } as const
 		expect(savedLayout.read(savedLayout.write(unified))).toEqual(unified)
+		expect(savedLayout.read('{"sidebarWidth":300,"sidebarVisible":true}').compactSidebar).toBe(false)
 	})
 
 	it("keeps existing installations on stable until they opt in", () => {

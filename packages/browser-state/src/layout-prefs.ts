@@ -19,6 +19,7 @@ export interface LayoutPrefs {
 	readonly sidebarWidth: number
 	readonly sidebarVisible: boolean
 	readonly sidebarMode: SidebarMode
+	readonly compactSidebar: boolean
 	readonly addressBar: AddressBarPlace
 	/** How solid the window's backdrop is (Settings ▸ Appearance); below 1 the desktop shows through. */
 	readonly windowOpacity: number
@@ -58,6 +59,7 @@ const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	a.sidebarWidth === b.sidebarWidth &&
 	a.sidebarVisible === b.sidebarVisible &&
 	a.sidebarMode === b.sidebarMode &&
+	a.compactSidebar === b.compactSidebar &&
 	a.addressBar === b.addressBar &&
 	a.windowOpacity === b.windowOpacity &&
 	a.confirmQuit === b.confirmQuit &&

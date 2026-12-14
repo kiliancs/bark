@@ -329,6 +329,8 @@ export const ShellCommand = Schema.TaggedUnion({
 	AnswerPendingLink: { id: PendingLinkId, decision: LinkDecision },
 	/** Sets the sidebar to `Visible`, `Minimal` (icon rail), or `Hidden`. */
 	SetSidebarMode: { mode: SidebarMode },
+	/** Enables or disables the compact sidebar style across all sidebar modes. */
+	SetCompactSidebar: { compact: Schema.Boolean },
 	/** Shows or hides the floating expanded sidebar over the page while in `Minimal` mode. */
 	SetSidebarHovered: { hovered: Schema.Boolean },
 	/** Turns native ad & tracker blocking on or off globally. */

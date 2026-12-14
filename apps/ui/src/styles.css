@@ -12584,3 +12584,49 @@ button.mod-row:focus-visible {
 		transform: translateX(0);
 	}
 }
+
+/* Compact sidebar style: hides profile header and New Tab button, and tightens tab rows to 26px. */
+.sidebar.compact .profile-header,
+.sidebar.compact .new-tab {
+	display: none;
+}
+
+.sidebar.compact .tab {
+	height: 26px;
+	border-radius: 7px;
+}
+
+.sidebar.compact .tab:not(.drop-before, .drop-after, .split-row) {
+	contain-intrinsic-size: auto 26px;
+}
+
+.sidebar.compact .tab-select {
+	border-radius: 7px;
+}
+
+.sidebar.compact .tab-close {
+	width: 20px;
+	height: 20px;
+}
+
+.sidebar.compact .tab:hover > .tab-close,
+.sidebar.compact .tab:focus-within > .tab-close {
+	width: 20px;
+}
+
+.sidebar.compact .split-part + .split-part::before {
+	top: 6px;
+	bottom: 6px;
+}
+
+.sidebar.compact .tab-rename,
+.sidebar.compact .pinned-zone.empty,
+.sidebar.compact .pinned-folder-header,
+.sidebar.compact .live-folder-header {
+	height: 26px;
+	border-radius: 7px;
+}
+
+.sidebar.compact .today-zone {
+	min-height: 26px;
+}

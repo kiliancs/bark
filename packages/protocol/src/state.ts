@@ -98,6 +98,8 @@ export const BrowserState = Schema.Struct({
 	sidebarVisible: Schema.Boolean,
 	/** Three-state sidebar mode: full width (`Visible`), compact icon rail (`Minimal`), or `Hidden`. */
 	sidebarMode: SidebarMode,
+	/** Whether the sidebar uses its compact style across all modes. */
+	compactSidebar: Schema.Boolean,
 	/** Whether the `Minimal` sidebar rail is currently hovered and expanded over the page. */
 	sidebarHovered: Schema.Boolean,
 	/** The sidebar's width in CSS pixels, between `SIDEBAR_MIN_WIDTH` and `SIDEBAR_MAX_WIDTH`. */

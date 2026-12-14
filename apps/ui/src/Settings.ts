@@ -290,6 +290,7 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
 	ClickedWindowButtonsShown: { shown: Schema.Boolean },
+	ClickedCompactSidebar: { compact: Schema.Boolean },
 	ChangedSearchEngine: { name: Schema.String },
 	UpdatedSearchTemplate: { value: Schema.String },
 	ClickedSaveSearchTemplate: {},
@@ -654,6 +655,17 @@ const General = (h: H, browser: BrowserState, model: SettingsModel) => {
 					SettingsMessage.ClickedAction({ id: "ToggleSidebar" }),
 				),
 			]),
+			Row(
+				h,
+				"Compact sidebar",
+				"Hides the profile header and New Tab button, and uses tighter tab rows.",
+				Switch(
+					h,
+					"Compact sidebar",
+					browser.compactSidebar,
+					SettingsMessage.ClickedCompactSidebar({ compact: !browser.compactSidebar }),
+				),
+			),
 			Row(h, "Sidebar width", "Drag the edge of the sidebar to resize it.", [
 				h.span.class("settings-measure").children(`${browser.sidebarWidth} px`),
 				ActionButton(h, browser, "ResetSidebarWidth", "Reset"),
@@ -2561,6 +2573,8 @@ export const SettingsNoDeps = SettingsDef.make({
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),
 		ClickedWindowButtonsShown: ($, { shown }) =>
 			$.run(send(ShellCommand.cases.SetWindowButtonsShown.make({ shown }))),
+		ClickedCompactSidebar: ($, { compact }) =>
+			$.run(send(ShellCommand.cases.SetCompactSidebar.make({ compact }))),
 		ChangedSearchEngine: ($, { name }) => {
 			const browser = $.model.browser
 			if (browser === null || !isEngineName(name)) return $.model

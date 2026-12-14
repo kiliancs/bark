@@ -58,6 +58,7 @@ describe("addressAnchor", () => {
 		addressBar: "TopBar",
 		sidebarVisible: true,
 		sidebarMode: "Visible",
+		compactSidebar: false,
 		sidebarHovered: false,
 		sidebarWidth: 260,
 		windowButtons: "System",

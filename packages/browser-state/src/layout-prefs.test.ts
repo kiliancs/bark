@@ -5,6 +5,7 @@ const prefs: LayoutPrefs = {
 	sidebarWidth: 260,
 	sidebarVisible: true,
 	sidebarMode: "Visible",
+	compactSidebar: false,
 	addressBar: "Sidebar",
 	windowOpacity: 1,
 	confirmQuit: true,
@@ -20,11 +21,14 @@ const prefs: LayoutPrefs = {
 describe("changedLayout", () => {
 	it("applies a patch that changes something", () => {
 		expect(changedLayout(prefs, { confirmQuit: false })).toEqual({ ...prefs, confirmQuit: false })
+		expect(changedLayout(prefs, { compactSidebar: true })).toEqual({ ...prefs, compactSidebar: true })
 	})
 
 	it("gives nothing for a patch that changes nothing", () => {
 		expect(changedLayout(prefs, {})).toBeUndefined()
-		expect(changedLayout(prefs, { sidebarVisible: true, appIcon: "Default" })).toBeUndefined()
+		expect(
+			changedLayout(prefs, { sidebarVisible: true, compactSidebar: false, appIcon: "Default" }),
+		).toBeUndefined()
 	})
 
 	it("compares search engines by where they search, not by identity", () => {
