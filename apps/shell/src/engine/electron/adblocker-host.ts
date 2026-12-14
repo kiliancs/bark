@@ -2,9 +2,11 @@
  * Bridges Electron's `session-created` and `web-contents-created` events to the portable Effect
  * `AdBlocker` service. Lives under `engine/electron/` so the rest of the shell stays Electron-free.
  */
+import { Channel } from "@bark/protocol/channels"
 import { Request, type RequestType } from "@ghostery/adblocker"
 import { Match } from "effect"
-import { app, type Session, type WebContents } from "electron"
+import { app, ipcMain, type Session, type WebContents } from "electron"
+import { startAdBlockerRedirectServer } from "../../adblocker-redirect-server.ts"
 import type { AdBlockerAdapter, AdBlockerHostInbox } from "../../adblocker.ts"
 
 const resourceTypeOf = (type: string): RequestType =>
@@ -24,26 +26,47 @@ const resourceTypeOf = (type: string): RequestType =>
 		Match.orElse(() => "other" as const),
 	)
 
-const requestFromElectron = (details: Electron.OnBeforeRequestListenerDetails, pageUrl: string) =>
-	Request.fromRawDetails({
+const requestFromElectron = (
+	details: Electron.OnBeforeRequestListenerDetails | Electron.OnHeadersReceivedListenerDetails,
+	pageUrl: string,
+) => {
+	const request = Request.fromRawDetails({
 		url: details.url,
 		sourceUrl: details.referrer || pageUrl || details.url,
 		type: resourceTypeOf(details.resourceType),
 	})
+	if (request.type === "other") request.guessTypeOfRequest()
+	return request
+}
+
+const pageUrlOf = (
+	details: Electron.OnBeforeRequestListenerDetails | Electron.OnHeadersReceivedListenerDetails,
+): string =>
+	details.webContents !== undefined && !details.webContents.isDestroyed()
+		? details.webContents.getURL()
+		: details.referrer || details.url
 
 export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 	const sessions = new Set<Session>()
 	const contentsSet = new Set<WebContents>()
+	const redirectServer = startAdBlockerRedirectServer()
 	let currentAdapter: AdBlockerAdapter | null = null
 	const cleanups: Array<() => void> = []
 
+	// Always answer synchronous document-start scriptlet queries from `media-preload.ts` so a frame
+	// never blocks before `bind` runs or after unbind.
+	ipcMain.on(Channel.adBlockerScriptlets, (event, frameUrl: unknown) => {
+		// BOUNDARY: the frame's `window.location.href` from the sandboxed preload.
+		const url = typeof frameUrl === "string" && frameUrl !== "" ? frameUrl : event.sender.getURL()
+		event.returnValue = currentAdapter === null ? [] : currentAdapter.scriptletsFor(url)
+	})
+
 	const wireSession = (session: Session, adapter: AdBlockerAdapter) => {
 		session.webRequest.onBeforeRequest((details, callback) => {
-			if (details.resourceType === "mainFrame") return callback({ cancel: false })
-			const pageUrl =
-				details.webContents !== undefined && !details.webContents.isDestroyed()
-					? details.webContents.getURL()
-					: details.referrer || details.url
+			if (details.resourceType === "mainFrame" || redirectServer.isOwnUrl(details.url)) {
+				return callback({ cancel: false })
+			}
+			const pageUrl = pageUrlOf(details)
 			const verdict = adapter.evaluate(
 				pageUrl,
 				requestFromElectron(details, pageUrl),
@@ -53,13 +76,36 @@ export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 				Match.tags({
 					Allow: () => callback({ cancel: false }),
 					Block: () => callback({ cancel: true }),
-					Redirect: ({ url }) => callback({ redirectURL: url }),
+					Redirect: ({ resource }) =>
+						callback({ redirectURL: redirectServer.urlFor(resource) ?? resource.dataUrl }),
 				}),
 				Match.exhaustive,
 			)
 		})
+		session.webRequest.onHeadersReceived((details, callback) => {
+			if (details.resourceType !== "mainFrame" && details.resourceType !== "subFrame") {
+				return callback({})
+			}
+			const pageUrl = pageUrlOf(details)
+			const rawCsp = adapter.cspFor(pageUrl, requestFromElectron(details, pageUrl))
+			if (rawCsp === undefined) return callback({})
+			const responseHeaders = { ...(details.responseHeaders ?? {}) }
+			const policies = rawCsp
+				.split(";")
+				.map((part) => part.trim())
+				.filter((part) => part !== "")
+			for (const [name, values] of Object.entries(responseHeaders)) {
+				if (name.toLowerCase() === "content-security-policy") {
+					policies.push(...values)
+					delete responseHeaders[name]
+				}
+			}
+			responseHeaders["content-security-policy"] = [policies.join("; ")]
+			callback({ responseHeaders })
+		})
 		cleanups.push(() => {
 			session.webRequest.onBeforeRequest(null)
+			session.webRequest.onHeadersReceived(null)
 		})
 	}
 
@@ -117,6 +163,7 @@ export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 			return () => {
 				currentAdapter = null
 				for (const cleanup of cleanups.splice(0)) cleanup()
+				void redirectServer.close()
 			}
 		},
 	}

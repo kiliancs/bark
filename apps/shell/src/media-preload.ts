@@ -12,8 +12,13 @@
  * BOUNDARY: the report crosses to the shell as the page shaped it; the shell decodes it with
  * `MediaReport` from `@bark/protocol`.
  */
-import { Channel, isAutoplayPolicyValue, type PreloadAutoplayPolicy } from "@bark/protocol/channels"
-import { contextBridge, ipcRenderer } from "electron"
+import {
+	Channel,
+	isAutoplayPolicyValue,
+	isStringArray,
+	type PreloadAutoplayPolicy,
+} from "@bark/protocol/channels"
+import { contextBridge, ipcRenderer, webFrame } from "electron"
 import { type AutoplayGuardController, installAutoplayGuard } from "./autoplay-guard.ts"
 
 /** The player's buttons, as the Media Session names their actions. */
@@ -232,6 +237,17 @@ const watchBackToTab = (): ((listener: () => void) => void) => {
 		listeners.push(listener)
 	}
 }
+
+/** Queries the shell synchronously for adblocker scriptlets matching this frame before page scripts run. */
+const injectAdBlockerScriptlets = () => {
+	// BOUNDARY: the shell's synchronous reply on `Channel.adBlockerScriptlets`, validated before use.
+	const reply: unknown = ipcRenderer.sendSync(Channel.adBlockerScriptlets, window.location.href)
+	if (!isStringArray(reply)) return
+	for (const script of reply) {
+		void webFrame.executeJavaScript(script, false).catch(() => undefined)
+	}
+}
+injectAdBlockerScriptlets()
 
 /** Queries the shell synchronously for this tab's effective autoplay policy before page scripts run. */
 const initialAutoplayPolicy = (): PreloadAutoplayPolicy => {
