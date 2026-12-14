@@ -1,7 +1,21 @@
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { normalizeRef } from "./index.ts"
-import { AgentChoiceJson, agentControlOn, socketDirProblem, socketPath, socketPid } from "./paths.ts"
+import {
+	AgentChoiceJson,
+	agentControlOn,
+	defaultProfileDir,
+	socketDirProblem,
+	socketPath,
+	socketPid,
+} from "./paths.ts"
+
+describe("defaultProfileDir", () => {
+	it("points at Kark's userData folder on each platform", () => {
+		expect(defaultProfileDir("darwin", "/Users/a")).toBe("/Users/a/Library/Application Support/Kark")
+		expect(defaultProfileDir("linux", "/home/a")).toMatch(/\/Kark$/)
+	})
+})
 
 describe("socketPath", () => {
 	it("keeps the socket in the profile when the path is short enough", () => {

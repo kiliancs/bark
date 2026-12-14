@@ -16,13 +16,13 @@ export const Discovery = Schema.Struct({
 export type Discovery = typeof Discovery.Type
 export const DiscoveryJson = Schema.fromJsonString(Discovery)
 
-/** Electron's `userData` for an app named Bark on each platform, as `app.getPath("userData")` gives it. */
+/** Electron's `userData` for an app named Kark on each platform, as `app.getPath("userData")` gives it. */
 export const defaultProfileDir = (platform: NodeJS.Platform = process.platform, home = homedir()): string =>
 	platform === "darwin"
-		? join(home, "Library", "Application Support", "Bark")
+		? join(home, "Library", "Application Support", "Kark")
 		: platform === "win32"
-			? join(process.env.APPDATA ?? join(home, "AppData", "Roaming"), "Bark")
-			: join(process.env.XDG_CONFIG_HOME ?? join(home, ".config"), "Bark")
+			? join(process.env.APPDATA ?? join(home, "AppData", "Roaming"), "Kark")
+			: join(process.env.XDG_CONFIG_HOME ?? join(home, ".config"), "Kark")
 
 export const discoveryFile = (profileDir: string) => join(profileDir, "control.json")
 

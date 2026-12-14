@@ -14,6 +14,9 @@
  *   fires `tabs.onHighlighted`.
  *   Dashlane analyses a page's fields only in a tab it was told is active, by one or the other, so it never
  *   offered to fill anything.
+ * - `chrome.tabs.TAB_ID_NONE` is `-1`, as in Chrome. Neither Electron nor `electron-chrome-extensions`
+ *   defines it, so extensions such as Okta Browser Plugin pass `tabIds: [undefined]` to
+ *   `declarativeNetRequest.updateSessionRules` and throw during initialization.
  */
 import { Channel, isTabActivity, type TabActivity } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer } from "electron"
@@ -116,8 +119,23 @@ const reportActiveTabs = (activityOf: (tabId: number) => TabActivity) => {
 	onHighlighted.hasListener = (listener: Highlighted) => forwards.has(listener)
 }
 
+/**
+ * Runs in the extension's world, like `aliasBrowser`. Electron and `electron-chrome-extensions` omit
+ * `chrome.tabs.TAB_ID_NONE`, which Chrome defines as `-1`.
+ */
+const defineTabConstants = () => {
+	if (typeof chrome === "undefined" || chrome.tabs === undefined) return
+	if (typeof chrome.tabs.TAB_ID_NONE !== "number")
+		Object.defineProperty(chrome.tabs, "TAB_ID_NONE", {
+			value: -1,
+			enumerable: true,
+			configurable: true,
+		})
+}
+
 if (process.type === "service-worker" || location.href.startsWith("chrome-extension://")) {
 	contextBridge.executeInMainWorld({ func: aliasBrowser })
+	contextBridge.executeInMainWorld({ func: defineTabConstants })
 	contextBridge.executeInMainWorld({
 		func: reportActiveTabs,
 		args: [
