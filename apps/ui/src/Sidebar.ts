@@ -983,7 +983,9 @@ const SidebarNoDeps = SidebarDef.make({
 						),
 					AgentBar(h, model),
 					browser !== null && UpdateBar(h, browser.update),
-					browser !== null && browser.nowPlaying.length > 0 && MediaStack(h, browser.nowPlaying),
+					browser !== null &&
+						browser.nowPlaying.length > 0 &&
+						MediaStack(h, browser.nowPlaying, browser.activeProfileId),
 					h.footer.class("bottom-bar").children(
 						h.div
 							.class("bottom-start")

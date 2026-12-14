@@ -1,9 +1,10 @@
-import { type MediaReport, TabId } from "@bark/protocol"
+import { type MediaReport, ProfileId, TabId } from "@bark/protocol"
 import { describe, expect, it } from "vitest"
 import { type MediaTab, MAX_PLAYERS, nowPlayingOf, playingTabs, siteOf } from "./now-playing.ts"
 
-const tab = (id: string, heardAt: number | null, audible: boolean): MediaTab => ({
+const tab = (id: string, heardAt: number | null, audible: boolean, profileId = "p1"): MediaTab => ({
 	id: TabId.make(id),
+	profileId: ProfileId.make(profileId),
 	title: `Tab ${id}`,
 	url: "https://www.example.com/watch",
 	favicon: "https://www.example.com/favicon.ico",
@@ -74,8 +75,9 @@ describe("nowPlayingOf", () => {
 	const served = (src: string) => src
 
 	it("shows the tab's title and icon when the page set no session", () => {
-		const shown = nowPlayingOf(tab("a", 1, true), served)
+		const shown = nowPlayingOf(tab("a", 1, true, "work"), served)
 		expect(shown).toMatchObject({
+			profileId: "work",
 			title: "Tab a",
 			artist: "",
 			site: "example.com",

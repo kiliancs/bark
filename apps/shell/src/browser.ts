@@ -862,6 +862,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						: [
 								{
 									id: open.id,
+									profileId: open.profile.id,
 									title: titleOf(open),
 									url: urlOf(open),
 									favicon: iconUrl(open.favicon, open.profile.session),

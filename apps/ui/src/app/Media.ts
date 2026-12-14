@@ -2,7 +2,7 @@
  * The media players at the sidebar's foot (`App.ts`), as Arc's: one card for each tab off screen that is
  * playing, stacked, with its artwork and controls.
  */
-import { type NowPlaying } from "@bark/protocol"
+import { type NowPlaying, type ProfileId } from "@bark/protocol"
 import { type Glyph, Icon } from "../Icon.ts"
 import { SidebarMessage, type SidebarH as H } from "./sidebar-def.ts"
 
@@ -119,12 +119,15 @@ const MediaPlayer = (h: H, media: NowPlaying, depth: number) => {
  * and the rest peeking out above it. Pointed at or focused, the stack fans out over the tabs so each can
  * be played, paused or gone to.
  */
-export const MediaStack = (h: H, players: ReadonlyArray<NowPlaying>) =>
-	h.div
-		.class("media-stack", players.length > 1 && "stacked")
+export const MediaStack = (h: H, players: ReadonlyArray<NowPlaying>, activeProfileId: ProfileId) => {
+	const otherProfile = players[0] !== undefined && players[0].profileId !== activeProfileId
+	return h.div
+		.class("media-stack", players.length > 1 && "stacked", otherProfile && "other-profile")
 		.style({ "--count": String(players.length) })
 		.attrs({
 			role: "group",
 			"aria-label": players.length > 1 ? `Now Playing, ${players.length} tabs` : "Now Playing",
+			"data-cross-profile": otherProfile ? "true" : undefined,
 		})
 		.children(players.map((media, depth) => MediaPlayer(h, media, depth)))
+}
