@@ -5,6 +5,7 @@
 import { Schema } from "effect"
 import { AutoplayPolicy } from "./autoplay.ts"
 import { Boost } from "./boost.ts"
+import { BlockedPopup, PopupPolicy } from "./popups.ts"
 import { ProfileId } from "./profile.ts"
 import { TabId } from "./tab-id.ts"
 
@@ -281,6 +282,10 @@ export const Site = Schema.Struct({
 	permissions: SitePermissions,
 	/** Per-origin autoplay override for this site, or `null` when inheriting the global default. */
 	autoplay: Schema.NullOr(AutoplayPolicy),
+	/** Per-origin pop-up override for this site, or `null` when inheriting the global default. */
+	popups: Schema.NullOr(PopupPolicy),
+	/** Pop-ups blocked on the active tab's current page load (cleared on navigation). */
+	blockedPopups: Schema.Array(BlockedPopup),
 	muted: Schema.Boolean,
 	/** The page's zoom in percent. */
 	zoom: Schema.Int,

@@ -49,6 +49,20 @@ export {
 	DEFAULT_AUTOPLAY_POLICY,
 } from "./autoplay.ts"
 export {
+	BlockedPopup,
+	BlockedPopupDisposition,
+	BlockedPopupId,
+	DEFAULT_POPUP_POLICY,
+	POPUP_POLICIES,
+	PopupOverride,
+	PopupPolicy,
+	popupOriginLabel,
+	popupPolicyDescription,
+	popupPolicyLabel,
+	popupPolicySummary,
+	popupUrlLabel,
+} from "./popups.ts"
+export {
 	DEFAULT_MEMORY_SAVER,
 	MEMORY_SAVER,
 	MemorySaver,

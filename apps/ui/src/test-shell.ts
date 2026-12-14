@@ -81,6 +81,8 @@ export const testBrowser: BrowserState = {
 	adBlockerDisabledHosts: [],
 	autoplayPolicy: "BlockAudio",
 	autoplayOverrides: [],
+	popupPolicy: "Block",
+	popupOverrides: [],
 }
 
 export const TestHtmlHost = Layer.succeed(

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { Effect, Fiber, Layer, Stream, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { Desktop, type MenuItem } from "@bark/engine/desktop"
-import { type CookieDetails, Engine, PageEvent, type PageHandlers } from "@bark/engine"
+import { type CookieDetails, Engine, OpenActivation, PageEvent, type PageHandlers } from "@bark/engine"
 import { savedHistory, savedTabs } from "../../saved.ts"
 import { applyBrowserUpdate, BrowserUpdate, type BrowserSnapshot, TabId, ShellCommand } from "@bark/protocol"
 import { Channel } from "@bark/protocol/channels"
@@ -740,7 +740,9 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 
 				// Background link from a Today tab also opens directly below it without taking focus.
 				browser.select(middle)
-				handlersByPage.get(middlePage.id)?.openWindow?.("https://bg.example/", "BackgroundTab")
+				handlersByPage
+					.get(middlePage.id)
+					?.openWindow?.("https://bg.example/", "BackgroundTab", OpenActivation.Active())
 				yield* Effect.yieldNow
 				expect(browser.activeTabId()).toBe(middle)
 				expect(todayUrls().slice(0, 5)).toEqual([
@@ -750,6 +752,32 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 					"https://fg.example/",
 					"https://bottom.example/",
 				])
+
+				// Duplicate open in the same gesture (e.g. X embed double-click) is silently dropped.
+				handlersByPage
+					.get(middlePage.id)
+					?.openWindow?.(
+						"https://bg.example/",
+						"BackgroundTab",
+						OpenActivation.DuplicateInGesture(),
+					)
+				yield* Effect.yieldNow
+				expect(browser.state().site?.blockedPopups).toEqual([])
+				expect(todayUrls().filter((u) => u === "https://bg.example/")).toHaveLength(1)
+
+				// Unactivated popup is blocked, recorded in Site.blockedPopups, and can be opened on demand.
+				handlersByPage
+					.get(middlePage.id)
+					?.openWindow?.("https://popup.example/", "ForegroundTab", OpenActivation.Inactive())
+				yield* Effect.yieldNow
+				const blocked = browser.state().site?.blockedPopups ?? []
+				expect(blocked).toHaveLength(1)
+				expect(blocked[0]?.url).toBe("https://popup.example/")
+				browser.run(ShellCommand.cases.OpenBlockedPopup.make({ id: blocked[0]!.id }))
+				yield* Effect.yieldNow
+				expect(todayUrls()).toContain("https://popup.example/")
+				browser.select(middle)
+				expect(browser.state().site?.blockedPopups).toEqual([])
 
 				// Right-click "Open Link in New Tab" opens directly below the Today tab in the background.
 				extraEvents.get(middlePage.id)?.emit(
@@ -779,16 +807,18 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 					"https://top.example/",
 					"https://middle.example/",
 					"https://ctx.example/",
+					"https://popup.example/",
 					"https://bg.example/",
 					"https://fg.example/",
-					"https://bottom.example/",
 				])
 
 				// Link from the first pane of a Today split lands after the whole split, not between its panes.
 				browser.select(top)
 				browser.run(ShellCommand.cases.SplitWithTab.make({ id: middle, side: "Right" }))
 				const topPage = browser.contentsOf(top)!
-				handlersByPage.get(topPage.id)?.openWindow?.("https://after-split.example/", "BackgroundTab")
+				handlersByPage
+					.get(topPage.id)
+					?.openWindow?.("https://after-split.example/", "BackgroundTab", OpenActivation.Active())
 				yield* Effect.yieldNow
 				expect(todayUrls().slice(0, 4)).toEqual([
 					"https://top.example/",
@@ -799,8 +829,11 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 
 				// Link from a tab in a Today group lands after the whole group, not between its members.
 				browser.createGroup("Reading", "Blue", [fg, bottom])
+				browser.select(fg)
 				const fgPage = browser.contentsOf(fg)!
-				handlersByPage.get(fgPage.id)?.openWindow?.("https://after-group.example/", "BackgroundTab")
+				handlersByPage
+					.get(fgPage.id)
+					?.openWindow?.("https://after-group.example/", "BackgroundTab", OpenActivation.Active())
 				yield* Effect.yieldNow
 				const afterGroup = todayUrls()
 				expect(afterGroup.indexOf("https://after-group.example/")).toBe(
@@ -813,14 +846,16 @@ it("opens link tabs directly below a Today tab (after its split or group) and at
 				yield* Effect.yieldNow
 				const pinnedPage = browser.contentsOf(pinned)!
 				const favoritePage = browser.contentsOf(favorite)!
+				browser.select(pinned)
 				handlersByPage
 					.get(pinnedPage.id)
-					?.openWindow?.("https://pin.example/article", "ForegroundTab")
+					?.openWindow?.("https://pin.example/article", "ForegroundTab", OpenActivation.Active())
 				yield* Effect.yieldNow
 				expect(todayUrls()[0]).toBe("https://pin.example/article")
+				browser.select(favorite)
 				handlersByPage
 					.get(favoritePage.id)
-					?.openWindow?.("https://from-fav.example/", "BackgroundTab")
+					?.openWindow?.("https://from-fav.example/", "BackgroundTab", OpenActivation.Active())
 				yield* Effect.yieldNow
 				expect(todayUrls()[0]).toBe("https://from-fav.example/")
 
