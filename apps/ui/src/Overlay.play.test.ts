@@ -422,3 +422,16 @@ it("overrides and resets per-site autoplay from Site Controls", () =>
 			})
 		}),
 	))
+
+it("toggles the compact sidebar setting in Settings ▸ General", () =>
+	run(
+		Effect.gen(function* () {
+			const { play, shell } = yield* mount
+			yield* shell.state({
+				...testBrowser,
+				overlay: { _tag: "Settings", section: "General" },
+			})
+			yield* play.click(HtmlLocator.role("switch", { name: "Compact sidebar" }))
+			expect(shell.sent).toEqual([{ _tag: "SetCompactSidebar", compact: true }])
+		}),
+	))

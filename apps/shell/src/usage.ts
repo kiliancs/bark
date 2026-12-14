@@ -146,6 +146,7 @@ const COUNTED = {
 	SetExternalLinkPolicy: false,
 	AnswerPendingLink: false,
 	SetSidebarMode: true,
+	SetCompactSidebar: true,
 	SetSidebarHovered: false,
 	SetAdBlockerEnabled: true,
 	SetSiteAdBlocker: true,
