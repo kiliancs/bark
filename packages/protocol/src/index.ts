@@ -130,6 +130,7 @@ export {
 export { UpdateState, UpdateStatus, updateBusy, updateShown } from "./updates.ts"
 export { MediaAction, MediaReport } from "./media.ts"
 export {
+	HistoryDirection,
 	LITTLE_ARC_TOOLBAR_HEIGHT,
 	LittleArc,
 	LittleArcId,
