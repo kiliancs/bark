@@ -140,6 +140,14 @@ describe("placeInPath", () => {
 		placedTree = placeInPath(placedTree, t("d"), [], made, newId)
 		expect(outline(placedTree)).toEqual([{ Docs: ["a", { Drafts: ["b"] }] }, { Docs: ["c"] }, "d"])
 		expect(tabsOf(placedTree)).toEqual(["a", "b", "c", "d"])
+		const docsFolder = placedTree[0]
+		expect(docsFolder?._tag).toBe("Folder")
+		if (docsFolder?._tag === "Folder") {
+			expect(docsFolder.collapsed).toBe(true)
+			const draftsFolder = docsFolder.children[1]
+			expect(draftsFolder?._tag).toBe("Folder")
+			if (draftsFolder?._tag === "Folder") expect(draftsFolder.collapsed).toBe(true)
+		}
 	})
 })
 

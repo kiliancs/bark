@@ -300,8 +300,9 @@ export const savedOfTree = <S>(
 
 /**
  * Puts the Pinned tab `id` last in the innermost of `path`'s folders, as an import from Arc does: each
- * folder of the path is made, last in its parent, the first time a tab in it comes. `made` maps the
- * path's ids (Arc's) to the folders made for them, and is added to.
+ * folder of the path is made collapsed, last in its parent, the first time a tab in it comes, so a large
+ * Arc sidebar does not push Today tabs off the bottom. `made` maps the path's ids (Arc's) to the folders
+ * made for them, and is added to.
  */
 export const placeInPath = (
 	tree: PinnedTree,
@@ -320,7 +321,7 @@ export const placeInPath = (
 		}
 		const created = newId()
 		made.set(folder.id, created)
-		next = insertNode(next, parent, Infinity, folderNode(created, folder.name))
+		next = insertNode(next, parent, Infinity, folderNode(created, folder.name, [], true))
 		parent = created
 	}
 	return insertNode(next, parent, Infinity, tabNode(id))

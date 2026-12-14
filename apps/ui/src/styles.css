@@ -1451,6 +1451,7 @@ ul {
 	mask:
 		linear-gradient(#000 0 0) content-box exclude,
 		linear-gradient(#000 0 0);
+	clip-path: inset(0 round 14px);
 	animation: favorite-sheen 6s linear infinite;
 }
 

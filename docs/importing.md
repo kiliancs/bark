@@ -17,9 +17,10 @@ over what is ticked, in this order:
 - Arc's Favorites as Favorites in the profile on screen, and each chosen space's pinned tabs as Pinned in a
   profile of its own (`spaceHomes` in `apps/shell/src/arc.ts`): a space matching an existing profile's name
   joins it, the first unmatched space goes into the profile on screen, and each remaining space creates a
-  new profile carrying its Arc name, emoji and theme. Tabs keep their folders (nested ones too) after what
-  is already pinned; URLs a profile already has are skipped, and a folder none of whose tabs came over is
-  not made. Cookies and extensions are installed into every target profile. Arc's live folders are left out.
+  new profile carrying its Arc name, emoji and theme. Tabs keep their folders (nested ones too), collapsed
+  by default as in Arc, after what is already pinned; URLs a profile already has are skipped, and a folder
+  none of whose tabs came over is not made. Cookies and extensions are installed into every target profile.
+  Arc's live folders are left out.
 
 The import keeps running if the sheet is closed; opening it again shows its progress.
 
