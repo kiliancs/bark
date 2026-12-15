@@ -32,6 +32,8 @@ export const THEME_EDITOR_EXIT_MS = 150
 export const DOWNLOADS_EXIT_MS = 160
 /** `.toast-layer.leaving`. */
 export const TOAST_EXIT_MS = 160
+/** `.link-preview-layer.leaving`. */
+export const LINK_PREVIEW_EXIT_MS = 120
 /** `.arc-layer.leaving`: the Arc import sheet's, which the Chromium import sheet borrows. */
 export const SHEET_EXIT_MS = 170
 

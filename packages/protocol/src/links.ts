@@ -52,3 +52,17 @@ export const LITTLE_ARC_TOOLBAR_HEIGHT = 40
 /** Stepping backward or forward in a page's navigation history (e.g. Backspace / Shift+Backspace). */
 export const HistoryDirection = Schema.Literals(["Back", "Forward"])
 export type HistoryDirection = typeof HistoryDirection.Type
+
+/** Which bottom corner of the tab the link preview sits in: left by default, right when the pointer is there. */
+export const LinkPreviewSide = Schema.Literals(["Left", "Right"])
+export type LinkPreviewSide = typeof LinkPreviewSide.Type
+
+/**
+ * The destination of a link the pointer is over, shown in a small overlay at the bottom of the page
+ * (`LinkPreview.ts`), as Firefox and Chrome do.
+ */
+export const LinkPreview = Schema.Struct({
+	url: Schema.String,
+	side: LinkPreviewSide,
+})
+export type LinkPreview = typeof LinkPreview.Type

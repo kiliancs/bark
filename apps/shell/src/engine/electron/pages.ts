@@ -223,12 +223,22 @@ const eventsOf = (contents: WebContents): Stream.Stream<PageEvent> =>
 			yield* listen(contents, "did-create-window", (popup: Electron.BrowserWindow) =>
 				emit(PageEvent.OpenedWindow({ popup: pageOf(popup.webContents) })),
 			)
+			let lastPointer: { readonly x: number; readonly y: number } | undefined
 			yield* listen(
 				contents,
 				"before-mouse-event",
 				(_event: Electron.Event, mouse: Electron.MouseInputEvent) => {
+					if (mouse.type === "mouseMove" || mouse.type === "mouseDown")
+						lastPointer = { x: mouse.x, y: mouse.y }
 					if (mouse.type === "mouseDown") emit(PageEvent.MouseDown())
 				},
+			)
+			yield* listen(contents, "update-target-url", (_event: Electron.Event, url: string) =>
+				emit(
+					lastPointer === undefined
+						? PageEvent.TargetUrlChanged({ url })
+						: PageEvent.TargetUrlChanged({ url, pointer: lastPointer }),
+				),
 			)
 			yield* listen(contents, "focus", () => emit(PageEvent.Focused()))
 			yield* listen(contents, "enter-html-full-screen", () => emit(PageEvent.EnteredFullScreen()))

@@ -3,6 +3,7 @@ import {
 	type TabId,
 	type Split,
 	CONTENT_INSET,
+	type LinkPreviewSide,
 	pageTopOf,
 	type AddressBarPlace,
 	UNIFIED_BAR_HEIGHT,
@@ -11,6 +12,7 @@ import { Match } from "effect"
 import type { OpenTab } from "./browser-model.ts"
 import {
 	findBounds,
+	linkPreviewBounds,
 	peekBounds,
 	sidebarHoverBounds,
 	sidePanelBounds,
@@ -29,10 +31,12 @@ interface Scene {
 	readonly sidePanel: View | undefined
 	readonly peek: View | undefined
 	readonly overlayShown: boolean
-	readonly overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover"
+	readonly overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover" | "LinkPreview"
 	readonly sidebarWidth: number
 	readonly splitDrop: boolean
 	readonly findTab: TabId | null
+	readonly linkPreviewTab: TabId | null
+	readonly linkPreviewSide: LinkPreviewSide
 	readonly cornerToast: boolean
 	readonly left: number
 	readonly addressBar: AddressBarPlace
@@ -140,6 +144,15 @@ export const makeViewReconciler = (
 							scene.addressBar === "Unified" ? UNIFIED_BAR_HEIGHT : 0,
 						),
 					),
+					Match.when("LinkPreview", () =>
+						linkPreviewBounds(
+							scene.fullScreen !== null &&
+								scene.fullScreen === (scene.linkPreviewTab ?? scene.active)
+								? frame
+								: pane(scene.linkPreviewTab ?? scene.active),
+							scene.linkPreviewSide,
+						),
+					),
 					Match.when("Window", () => (scene.splitDrop ? page : frame)),
 					Match.exhaustive,
 				),
@@ -164,6 +177,14 @@ export const makeViewReconciler = (
 			lastPanel = key
 		}
 	}
+	const paneOf = (id: TabId | null) => {
+		const scene = read()
+		const { width, height } = window.contentSize()
+		if (id !== null && id === scene.fullScreen) return { x: 0, y: 0, width, height }
+		const { page } = geometry(scene, width, height)
+		const panes = scene.split ? splitBounds(page, scene.split.sizes) : [page]
+		return panes[scene.shown.findIndex((tab) => tab.id === id)] ?? page
+	}
 	const layout = () => {
 		if (hooks.closing()) return
 		const scene = read()
@@ -174,6 +195,7 @@ export const makeViewReconciler = (
 		layout,
 		slide: () => place(read(), false),
 		geometry: (width: number, height: number) => geometry(read(), width, height),
+		paneOf,
 		showTabs: () => {
 			const { shown } = read()
 			const before = presented

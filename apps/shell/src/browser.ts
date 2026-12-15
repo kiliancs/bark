@@ -135,6 +135,7 @@ import {
 	MAX_FEEDBACK_TITLE,
 	type Toast,
 	type ToastKind,
+	type LinkPreviewSide,
 	ThemeId as ThemeIdSchema,
 } from "@bark/protocol"
 import {
@@ -241,7 +242,14 @@ import {
 	SNAPSHOT_SCHEME,
 	snapshotName,
 } from "./snapshots.ts"
-import { littleArcGrowth, littleArcPageBounds, peekBounds, sidebarEasing, windowButtonsOf } from "./layout.ts"
+import {
+	linkPreviewSide,
+	littleArcGrowth,
+	littleArcPageBounds,
+	peekBounds,
+	sidebarEasing,
+	windowButtonsOf,
+} from "./layout.ts"
 import { makeBoostPages } from "./boost-pages.ts"
 import { makeLiveFolderSync } from "./live-folder-sync.ts"
 import { markdownLink } from "./markdown.ts"
@@ -389,6 +397,8 @@ const CLEAR_BACKGROUND = "#00000000"
 /** How long a toast shows, and how long its exit (`.toast-layer.leaving`) has before its view goes. */
 const TOAST_MS = 2000
 const TOAST_EXIT_MS = 200
+/** How long the hovered link preview's exit (`.link-preview-layer.leaving`) has before its view goes. */
+const LINK_PREVIEW_EXIT_MS = 140
 /** How wide a bug report's picture of the tab is at most: enough to read, small enough to send. */
 const FEEDBACK_SCREENSHOT_WIDTH = 1600
 /**
@@ -686,7 +696,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 * (`findBounds`), so the page keeps the pointer. It stays fitted to the bar while the bar animates
 		 * away, and covers the window again once that is over.
 		 */
-		let overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover" = "Window"
+		let overlayFits: "Window" | "FindBar" | "Toast" | "SidebarHover" | "LinkPreview" = "Window"
 		let sidebarHovered = false
 		/**
 		 * The toast to show (`Toast`), from when a shortcut asks for it until it has shown long enough. It
@@ -698,6 +708,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		let toastInCorner = false
 		/** Hides the toast once it has shown long enough, then lowers its view once its exit is over. */
 		const toastTimer = yield* makeTimer
+		/** The link currently hovered in a shown tab, and where its preview sits while it shows or fades. */
+		let linkPreview: {
+			readonly tab: TabId
+			readonly url: string
+			readonly side: LinkPreviewSide
+		} | null = null
+		let lastLinkPreviewTab: TabId | null = null
+		let lastLinkPreviewSide: LinkPreviewSide = "Left"
+		/** Lowers the link preview's view once its fade-out finishes. */
+		const linkPreviewTimer = yield* makeTimer
 		/**
 		 * The find bar's search while it is open: the tab it searches, the text it last searched for (empty
 		 * before the first), and Chromium's id for that request, whose `found-in-page` answers count.
@@ -1100,6 +1120,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			popupPolicy: prefs.popupPolicy,
 			popupOverrides: sortedPopupOverrides(profile.popupOverrides),
 			toast: overlayFits === "Toast" ? toast : null,
+			linkPreview:
+				overlayFits === "LinkPreview" && linkPreview !== null
+					? { url: linkPreview.url, side: linkPreview.side }
+					: null,
 			windowButtons: windowButtonsOf({
 				drawn: drawnButtons,
 				shown: prefs.windowButtonsShown,
@@ -1701,11 +1725,14 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					overlay !== null ||
 					overlayExiting ||
 					overlayFits === "Toast" ||
-					overlayFits === "SidebarHover",
+					overlayFits === "SidebarHover" ||
+					overlayFits === "LinkPreview",
 				overlayFits,
 				sidebarWidth: prefs.sidebarWidth,
 				splitDrop: Overlay.guards.SplitDrop(overlay),
 				findTab: finding?.tab ?? null,
+				linkPreviewTab: linkPreview?.tab ?? lastLinkPreviewTab,
+				linkPreviewSide: linkPreview?.side ?? lastLinkPreviewSide,
 				cornerToast: toastInCorner,
 				left: tabLeft,
 				addressBar: prefs.addressBar,
@@ -1766,8 +1793,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const next = hovered && prefs.sidebarMode === "Minimal" && overlay === null && !overlayExiting
 			if (next === sidebarHovered) return
 			sidebarHovered = next
+			if (sidebarHovered) {
+				linkPreview = null
+				linkPreviewTimer.cancel()
+			}
 			if (overlay === null && !overlayExiting) {
-				overlayFits = sidebarHovered ? "SidebarHover" : toast !== null ? "Toast" : "Window"
+				overlayFits = passiveOverlayFits()
 				layout()
 			}
 			publish()
@@ -1777,7 +1808,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			sidebarHovered = false
 			void changeLayout({ sidebarMode: mode, sidebarVisible: mode === "Visible" })
 			if (overlayFits === "SidebarHover") {
-				overlayFits = toast !== null ? "Toast" : "Window"
+				overlayFits = passiveOverlayFits()
 				layout()
 			}
 			window.setButtonsVisible(buttonsVisible())
@@ -1897,6 +1928,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 
 		/** Takes the tab off the screen; it was last seen now. */
 		const hide = (shown: OpenTab) => {
+			clearLinkPreview(shown.id, true)
 			shown.lastShown = clock.currentTimeMillisUnsafe()
 			tabPersistence.changed(shown.profile)
 			const contents = live(shown)
@@ -2106,8 +2138,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (!isSidebarAnchoredOverlay(next)) sidebarHovered = false
 			overlay = next
 			overlayFits = find ? "FindBar" : "Window"
-			// A toast showing gives the view up to the overlay, and goes.
+			// A toast or link preview showing gives the view up to the overlay, and goes.
 			toast = null
+			linkPreview = null
+			linkPreviewTimer.cancel()
 
 			layout()
 			if (focus) overlayView.page.focus()
@@ -2122,21 +2156,32 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			arcImport.forget()
 			chromiumImport.forget()
 			// Lowered under the UI's view, it covers the window again, ready for the next overlay.
-			if (overlayFits === "FindBar" || overlayFits === "SidebarHover") overlayFits = "Window"
+			if (overlayFits === "FindBar" || overlayFits === "SidebarHover" || overlayFits === "LinkPreview")
+				overlayFits = "Window"
 			if (sidebarHovered && prefs.sidebarMode === "Minimal") overlayFits = "SidebarHover"
 			layout()
 			if (sidebarHovered && (renamingTab !== null || renamingFolder !== null)) overlayView.page.focus()
-			// A toast that waited for the overlay shows now.
-			if (toast !== null) fitToast()
+			// A toast or link preview that waited for the overlay shows now.
+			if (toast !== null || linkPreview !== null) fitPassiveOverlay()
 		}
 
+		/** Which passive overlay (if any) owns the overlay view when no modal overlay or find bar is open. */
+		const passiveOverlayFits = (): "SidebarHover" | "Toast" | "LinkPreview" | "Window" =>
+			sidebarHovered
+				? "SidebarHover"
+				: toast !== null
+					? "Toast"
+					: linkPreview !== null
+						? "LinkPreview"
+						: "Window"
+
 		/**
-		 * Fits the overlay's view around the toast while there is one and nothing else is over the page, and
-		 * lowers it again once there is not. An overlay that opens takes the view, and with it the toast.
+		 * Fits the overlay's view around the highest-priority passive overlay (sidebar hover, toast, or link
+		 * preview) when nothing else is over the page, and lowers it again once there is none.
 		 */
-		const fitToast = () => {
+		const fitPassiveOverlay = () => {
 			if (tearingDown() || overlay !== null || overlayExiting) return
-			const fits = sidebarHovered ? "SidebarHover" : toast === null ? "Window" : "Toast"
+			const fits = passiveOverlayFits()
 			if (fits === overlayFits) return publish()
 			overlayFits = fits
 
@@ -2167,8 +2212,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const placeToast = (inCorner: boolean) => {
 			const moved = toastInCorner !== inCorner
 			toastInCorner = inCorner
+			linkPreviewTimer.cancel()
 			toastTimer.restart(TOAST_MS, Effect.sync(hideToast))
-			fitToast()
+			fitPassiveOverlay()
 			// Already fitted to a toast in the other place, the view moves to this one's.
 			if (moved && overlayFits === "Toast") layout()
 		}
@@ -2178,7 +2224,46 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			toast = null
 			if (overlayFits !== "Toast") return
 			publish()
-			toastTimer.restart(TOAST_EXIT_MS, Effect.sync(fitToast))
+			toastTimer.restart(TOAST_EXIT_MS, Effect.sync(fitPassiveOverlay))
+		}
+
+		/** Shows the destination of a hovered link at the bottom of `tab`'s pane (`LinkPreview`). */
+		const setLinkPreview = (
+			tab: TabId,
+			url: string,
+			pointer?: { readonly x: number; readonly y: number },
+		) => {
+			if (tearingDown()) return
+			if (url === "") return clearLinkPreview(tab, false)
+			if (!isShown(tab)) return
+			linkPreviewTimer.cancel()
+			const side = linkPreviewSide(views.paneOf(tab), pointer)
+			if (linkPreview?.tab === tab && linkPreview.url === url && linkPreview.side === side) return
+			const moved = lastLinkPreviewTab !== tab || lastLinkPreviewSide !== side
+			linkPreview = { tab, url, side }
+			lastLinkPreviewTab = tab
+			lastLinkPreviewSide = side
+			if (overlay !== null || overlayExiting || sidebarHovered || toast !== null) return
+			if (overlayFits !== "LinkPreview") {
+				overlayFits = "LinkPreview"
+				layout()
+				return publish()
+			}
+			if (moved) layout()
+			publish()
+		}
+
+		/** Clears a tab's hovered link preview, either immediately (on tab hide/navigation) or after fading. */
+		const clearLinkPreview = (tab: TabId, immediate: boolean) => {
+			if (linkPreview?.tab !== tab) return
+			linkPreview = null
+			if (overlayFits !== "LinkPreview") return
+			if (immediate) {
+				linkPreviewTimer.cancel()
+				return fitPassiveOverlay()
+			}
+			publish()
+			linkPreviewTimer.restart(LINK_PREVIEW_EXIT_MS, Effect.sync(fitPassiveOverlay))
 		}
 
 		/**
@@ -4012,6 +4097,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					// Until the page names itself, a visit keeps the title and icon its URL had.
 					Navigated: ({ url }) =>
 						Effect.gen(function* () {
+							clearLinkPreview(open.id, true)
 							// A woken page that has committed draws soon; one that never says so shows anyway.
 							if (open.waking !== null)
 								yield* Effect.forkChild(
@@ -4069,6 +4155,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					// A crashed page asks nothing any more; reloading it starts afresh.
 					RendererGone: ({ crashed }) =>
 						Effect.sync(() => {
+							clearLinkPreview(open.id, true)
 							stopAskingAboutHang(open.id)
 							prompts.forget(open.id)
 							popupBlocker.clear(open.id)
@@ -4094,6 +4181,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					FoundInPage: (result) => Effect.sync(() => foundInPage(open.id, result)),
 					ContextMenu: ({ request }) => Effect.sync(() => contextMenu(contents, request)),
 					OpenedWindow: ({ popup }) => Effect.sync(() => windowOpeners.set(popup.id, open.id)),
+					TargetUrlChanged: ({ url, pointer }) =>
+						Effect.sync(() => setLinkPreview(open.id, url, pointer)),
 					// A press in a pane focuses it, and so does the keyboard arriving there another way (Tab, an
 					// extension's `focus()`), which only `Focused` hears. An agent's clicks in a tab it drives
 					// come this way too, and must not move the user's focus.
@@ -4113,6 +4202,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					LeftFullScreen: () => Effect.sync(() => leavePageFullScreen(open.id)),
 					Destroyed: () =>
 						Effect.sync(() => {
+							clearLinkPreview(open.id, true)
 							stopAskingAboutHang(open.id)
 							if (open.contents === contents) finishClosing(open.id)
 						}),
