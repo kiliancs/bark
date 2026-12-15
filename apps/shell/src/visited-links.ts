@@ -68,7 +68,8 @@ export const visitedLinkKey = (raw: string): string | null => {
 		parsed.username !== "" || parsed.password !== ""
 			? `${parsed.username}${parsed.password !== "" ? `:${parsed.password}` : ""}@`
 			: ""
-	return `https://${auth}${parsed.host}${pathname}${parsed.search}${parsed.hash}`
+	const hash = parsed.hash !== "" ? parsed.hash : raw.endsWith("#") ? "#" : ""
+	return `https://${auth}${parsed.host}${pathname}${parsed.search}${hash}`
 }
 
 /** Builds a lookup set of canonical keys from a profile's history URLs. */
@@ -198,7 +199,10 @@ const rewriteSingleSelector = (selector: string): string | null => {
 			selector.slice(i + 1, i + 8).toLowerCase() === "visited" &&
 			!isIdentChar(selector[i + 8])
 		) {
-			out += `[${VISITED_ATTRIBUTE}]`
+			// webFrame.insertCSS author sheets sit earlier in Blink's cascade than the document's own
+			// stylesheets; repeating the attribute selector gives mirrored `:visited` rules higher
+			// specificity than equal-specificity `:link` rules (e.g. `a:link` + `a:visited`).
+			out += `[${VISITED_ATTRIBUTE}][${VISITED_ATTRIBUTE}]`
 			changed = true
 			i += 8
 			continue
@@ -420,7 +424,7 @@ export const installVisitedLinks = (win: Window, doc: Document, host: VisitedLin
 	const scheduleStylesheets = () => {
 		if (disposed || stylesScheduled) return
 		stylesScheduled = true
-		win.requestAnimationFrame(scanStylesheets)
+		queueMicrotask(scanStylesheets)
 	}
 
 	const watchLinkSheet = (node: Node) => {
@@ -492,7 +496,7 @@ export const installVisitedLinks = (win: Window, doc: Document, host: VisitedLin
 	const scheduleLinks = () => {
 		if (disposed || linksScheduled) return
 		linksScheduled = true
-		win.requestAnimationFrame(scanLinks)
+		queueMicrotask(scanLinks)
 	}
 
 	const onHistoryChanged = () => {

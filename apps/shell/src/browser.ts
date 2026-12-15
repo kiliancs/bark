@@ -191,6 +191,7 @@ import {
 	type SleepingTab,
 	titleOf,
 	urlOf,
+	visitedLinksFile,
 } from "./browser-model.ts"
 import {
 	AUTOPLAY_OVERRIDES_FILE,
@@ -283,11 +284,13 @@ import {
 	savedLiveFolders,
 	savedPinnedExtensions,
 	savedThemes,
+	savedVisitedLinks,
+	type VisitedLinkEntry,
 } from "./saved.ts"
 import { makeSync } from "./sync/controller.ts"
 import { applySidebar } from "./sync/model.ts"
 import { Storage } from "./storage.ts"
-import { filterVisitedUrls, visitedKeySet } from "./visited-links.ts"
+import { filterVisitedUrls, visitedKeySet, visitedLinkKey } from "./visited-links.ts"
 import {
 	describe as describePinned,
 	dissolveFolder,
@@ -3553,6 +3556,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			)
 		}
 
+		/** Initial main-frame URL requested on a page before any server redirects commit. */
+		const pendingNavUrl = new WeakMap<Page, string>()
+		const MAX_VISITED_REDIRECTS = 2000
+
 		/** Tells every live page of `owner` that its visited history changed so link styles update live. */
 		const syncVisitedPages = (owner: Profile) => {
 			const notify = (contents: Page) => {
@@ -3568,6 +3575,31 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			for (const little of littleArcs.values()) {
 				if (little.owner === owner) notify(little.view.page)
 			}
+		}
+
+		const saveVisitedLinks = (owner: Profile, next: ReadonlyArray<VisitedLinkEntry>) => {
+			if (owner.private || next === owner.visitedLinks) return
+			owner.visitedLinks = next
+			write(visitedLinksFile(owner), savedVisitedLinks.write(next))
+			syncVisitedPages(owner)
+		}
+
+		/**
+		 * Records a pre-redirect requested URL when a navigation commits elsewhere (e.g. `http` -> `https`,
+		 * `www.` added, or UTM/slug redirects) so the original clicked link still renders as `:visited`.
+		 */
+		const recordVisitedRedirect = (owner: Profile, contents: Page, committedUrl: string) => {
+			const requested = pendingNavUrl.get(contents)
+			pendingNavUrl.delete(contents)
+			if (owner.private || requested === undefined) return
+			const requestedKey = visitedLinkKey(requested)
+			if (requestedKey === null || requestedKey === visitedLinkKey(committedUrl)) return
+			const at = clock.currentTimeMillisUnsafe()
+			const next: ReadonlyArray<VisitedLinkEntry> = [
+				{ url: requested, lastVisit: at },
+				...owner.visitedLinks.filter((entry) => visitedLinkKey(entry.url) !== requestedKey),
+			].slice(0, MAX_VISITED_REDIRECTS)
+			saveVisitedLinks(owner, next)
 		}
 
 		const changeHistory = (
@@ -4020,6 +4052,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 									),
 								)
 							remember(open, url, "", false)
+							recordVisitedRedirect(owner, contents, url)
 							// A new document: the last one's requests, Allow Once and blocked pop-ups go with it.
 							prompts.forget(open.id)
 							popupBlocker.clear(open.id)
@@ -4041,9 +4074,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							if (mainFrame) yield* sampleEdgeSoon(open)
 						}),
 					// A new document, Try Again's among them, starts with nothing wrong until it fails in turn.
-					StartedNavigation: ({ mainFrame, sameDocument }) =>
+					StartedNavigation: ({ mainFrame, sameDocument, url }) =>
 						Effect.sync(() => {
-							if (mainFrame && !sameDocument) setProblem(open, null)
+							if (mainFrame && !sameDocument) {
+								setProblem(open, null)
+								if (url !== undefined) pendingNavUrl.set(contents, url)
+							}
 						}),
 					FrameNavigated: ({ url, mainFrame, frame }) =>
 						Effect.gen(function* () {
@@ -4171,9 +4207,46 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						Match.tags({
 							StartedLoading: publish,
 							StoppedLoading: publish,
-							TitleChanged: publish,
-							Navigated: publish,
-							NavigatedInPage: publish,
+							TitleChanged: ({ title, explicit }) => {
+								if (explicit)
+									describePage(owner, { url: contents.url(), title, favicon: null })
+								publish()
+							},
+							StartedNavigation: ({ mainFrame, sameDocument, url: nextUrl }) => {
+								if (mainFrame && !sameDocument && nextUrl !== undefined) {
+									pendingNavUrl.set(contents, nextUrl)
+								}
+							},
+							Navigated: ({ url: nextUrl }) => {
+								changeHistory(
+									owner,
+									recordVisit(
+										owner.history,
+										{ url: nextUrl, title: "", favicon: null },
+										clock.currentTimeMillisUnsafe(),
+									),
+								)
+								recordVisitedRedirect(owner, contents, nextUrl)
+								publish()
+							},
+							NavigatedInPage: ({ url: nextUrl, mainFrame }) => {
+								if (mainFrame) {
+									const title = contents.title()
+									changeHistory(
+										owner,
+										recordVisit(
+											owner.history,
+											{
+												url: nextUrl,
+												title: title === nextUrl ? "" : title,
+												favicon: null,
+											},
+											clock.currentTimeMillisUnsafe(),
+										),
+									)
+								}
+								publish()
+							},
 							OpenedWindow: ({ popup }) => void windowOpeners.set(popup.id, opener),
 							ContextMenu: ({ request }) => {
 								if (current()) contextMenu(contents, request, owner)
@@ -4455,9 +4528,46 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						Match.tags({
 							StartedLoading: publish,
 							StoppedLoading: publish,
-							TitleChanged: publish,
-							Navigated: publish,
-							NavigatedInPage: publish,
+							TitleChanged: ({ title, explicit }) => {
+								if (explicit)
+									describePage(owner, { url: contents.url(), title, favicon: null })
+								publish()
+							},
+							StartedNavigation: ({ mainFrame, sameDocument, url: nextUrl }) => {
+								if (mainFrame && !sameDocument && nextUrl !== undefined) {
+									pendingNavUrl.set(contents, nextUrl)
+								}
+							},
+							Navigated: ({ url: nextUrl }) => {
+								changeHistory(
+									owner,
+									recordVisit(
+										owner.history,
+										{ url: nextUrl, title: "", favicon: null },
+										clock.currentTimeMillisUnsafe(),
+									),
+								)
+								recordVisitedRedirect(owner, contents, nextUrl)
+								publish()
+							},
+							NavigatedInPage: ({ url: nextUrl, mainFrame }) => {
+								if (mainFrame) {
+									const title = contents.title()
+									changeHistory(
+										owner,
+										recordVisit(
+											owner.history,
+											{
+												url: nextUrl,
+												title: title === nextUrl ? "" : title,
+												favicon: null,
+											},
+											clock.currentTimeMillisUnsafe(),
+										),
+									)
+								}
+								publish()
+							},
 							FaviconsChanged: ({ favicons }) => {
 								little.favicon = favicons[0] ?? null
 								publish()
@@ -5558,6 +5668,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const since = clearedSince(data.range, clock.currentTimeMillisUnsafe())
 			if (data.history) {
 				changeHistory(owner, forgetHistorySince(owner.history, since))
+				const remaining = owner.visitedLinks.filter((entry) => entry.lastVisit < since)
+				if (remaining.length !== owner.visitedLinks.length) saveVisitedLinks(owner, remaining)
 				if (data.range === "AllTime") {
 					owner.dispatch({ _tag: "ForgetClosed" })
 					for (const open of tabs.values()) {
@@ -5657,12 +5769,24 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							effectiveAutoplayPolicy(prefs.autoplayPolicy, owner.autoplayOverrides, url),
 						visitedLinks: (() => {
 							let cachedHistory: ReadonlyArray<HistoryEntry> | null = null
+							let cachedRedirects: ReadonlyArray<VisitedLinkEntry> | null = null
 							let cachedKeys: ReadonlySet<string> = new Set()
 							return (urls: ReadonlyArray<string>) => {
-								if (owner.private || owner.history.length === 0) return []
-								if (cachedHistory !== owner.history) {
+								if (
+									owner.private ||
+									(owner.history.length === 0 && owner.visitedLinks.length === 0)
+								)
+									return []
+								if (
+									cachedHistory !== owner.history ||
+									cachedRedirects !== owner.visitedLinks
+								) {
 									cachedHistory = owner.history
-									cachedKeys = visitedKeySet(owner.history.map((entry) => entry.url))
+									cachedRedirects = owner.visitedLinks
+									cachedKeys = visitedKeySet([
+										...owner.history.map((entry) => entry.url),
+										...owner.visitedLinks.map((entry) => entry.url),
+									])
 								}
 								return filterVisitedUrls(urls, cachedKeys)
 							}
@@ -5735,6 +5859,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				scope,
 				liveFolders: saved.liveFolders,
 				history: saved.history,
+				visitedLinks: saved.visitedLinks,
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
 				autoplayOverrides: saved.autoplayOverrides,
@@ -5829,6 +5954,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),
+				),
+				visitedLinks: savedVisitedLinks.read(
+					yield* storage.load(join(dir, savedVisitedLinks.name), savedVisitedLinks.readable),
 				),
 				mods: savedMods.read(yield* storage.load(join(dir, savedMods.name), savedMods.readable)),
 				boosts: savedBoosts.read(

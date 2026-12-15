@@ -38,6 +38,8 @@ describe("visitedLinkKey and filterVisitedUrls", () => {
 		expect(visitedLinkKey("https://example.com/post#a")).not.toBe(
 			visitedLinkKey("https://example.com/post#b"),
 		)
+		expect(visitedLinkKey("https://example.com/#")).toBe("https://example.com/#")
+		expect(visitedLinkKey("https://example.com/#")).not.toBe(visitedLinkKey("https://example.com/"))
 	})
 
 	it("ignores non-HTTP(S) and invalid URLs", () => {
@@ -67,20 +69,22 @@ describe("visitedLinkKey and filterVisitedUrls", () => {
 	})
 })
 
+const VISITED_SELECTOR = `[${VISITED_ATTRIBUTE}][${VISITED_ATTRIBUTE}]`
+
 describe("rewriteVisitedSelector", () => {
 	it("rewrites hckrnews-style multi-selector :visited rules", () => {
 		expect(rewriteVisitedSelector(".entries a.hn:visited, .entries a.link:visited")).toBe(
-			`.entries a.hn[${VISITED_ATTRIBUTE}], .entries a.link[${VISITED_ATTRIBUTE}]`,
+			`.entries a.hn${VISITED_SELECTOR}, .entries a.link${VISITED_SELECTOR}`,
 		)
 	})
 
 	it("drops non-visited selectors from mixed selector lists", () => {
-		expect(rewriteVisitedSelector("h1, a:visited, .muted")).toBe(`a[${VISITED_ATTRIBUTE}]`)
+		expect(rewriteVisitedSelector("h1, a:visited, .muted")).toBe(`a${VISITED_SELECTOR}`)
 	})
 
 	it("handles :is(), :hover, case-insensitivity, and avoids false positives in attributes or identifiers", () => {
 		expect(rewriteVisitedSelector(":is(a, area):VISITED:hover")).toBe(
-			`:is(a, area)[${VISITED_ATTRIBUTE}]:hover`,
+			`:is(a, area)${VISITED_SELECTOR}:hover`,
 		)
 		expect(rewriteVisitedSelector('a[title="foo:visited"]')).toBeNull()
 		expect(rewriteVisitedSelector("a:visited-custom")).toBeNull()
@@ -153,10 +157,10 @@ describe("extractVisitedDeclarations and extractVisitedCssFromRules", () => {
 
 		expect(extractVisitedCssFromRules(rules)).toBe(
 			[
-				`.entries a.hn[${VISITED_ATTRIBUTE}], .entries a.link[${VISITED_ATTRIBUTE}] { color: rgb(153, 153, 153); }`,
-				`@media (prefers-color-scheme: dark) { a[${VISITED_ATTRIBUTE}] { color: rgb(180, 180, 180); } }`,
-				`@layer base { a[${VISITED_ATTRIBUTE}] { color: purple; } }`,
-				`.story { & a[${VISITED_ATTRIBUTE}] { color: gray; } }`,
+				`.entries a.hn${VISITED_SELECTOR}, .entries a.link${VISITED_SELECTOR} { color: rgb(153, 153, 153); }`,
+				`@media (prefers-color-scheme: dark) { a${VISITED_SELECTOR} { color: rgb(180, 180, 180); } }`,
+				`@layer base { a${VISITED_SELECTOR} { color: purple; } }`,
+				`.story { & a${VISITED_SELECTOR} { color: gray; } }`,
 			].join("\n"),
 		)
 	})
