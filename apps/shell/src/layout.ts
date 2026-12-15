@@ -1,5 +1,6 @@
 import {
 	CONTENT_INSET,
+	type LinkPreviewSide,
 	PEEK_HEADER_HEIGHT,
 	paneSpans,
 	SIDE_PANEL_HEADER_HEIGHT,
@@ -150,6 +151,55 @@ export const zoomToastBounds = (tab: Bounds): Bounds => {
 		width,
 		height: ZOOM_TOAST_HEIGHT + TOAST_SHADOW_ROOM * 2,
 	}
+}
+
+/** The link preview's maximum size in CSS pixels, as `.link-preview` in the UI's `styles.css` draws it. */
+const LINK_PREVIEW_MAX_WIDTH = 480
+const LINK_PREVIEW_HEIGHT = 24
+/** The clear room around the link preview in its view, for its shadow: `.link-preview`'s `inset`. */
+const LINK_PREVIEW_SHADOW_ROOM = 12
+/** How far the link preview sits in from the tab's bottom and side edges. */
+const LINK_PREVIEW_INSET = 8
+/** Extra margin around the bottom-left preview box so nearby links flip to the right before overlap. */
+const LINK_PREVIEW_FLIP_MARGIN = 8
+
+/**
+ * Where the overlay's view goes while it shows a hovered link's destination: at the bottom left of the tab
+ * at `tab` (or bottom right when the pointer is near the bottom left), so the rest of the page keeps the
+ * pointer.
+ */
+export const linkPreviewBounds = (tab: Bounds, side: LinkPreviewSide): Bounds => {
+	const innerWidth = Math.max(0, Math.min(LINK_PREVIEW_MAX_WIDTH, tab.width - LINK_PREVIEW_INSET * 2))
+	const width = innerWidth + LINK_PREVIEW_SHADOW_ROOM * 2
+	const height = LINK_PREVIEW_HEIGHT + LINK_PREVIEW_SHADOW_ROOM * 2
+	const x =
+		side === "Left"
+			? tab.x + LINK_PREVIEW_INSET - LINK_PREVIEW_SHADOW_ROOM
+			: tab.x + tab.width - LINK_PREVIEW_INSET - innerWidth - LINK_PREVIEW_SHADOW_ROOM
+	return {
+		x: Math.round(x),
+		y: Math.round(
+			tab.y + tab.height - LINK_PREVIEW_INSET - LINK_PREVIEW_HEIGHT - LINK_PREVIEW_SHADOW_ROOM,
+		),
+		width: Math.round(width),
+		height,
+	}
+}
+
+/**
+ * Which bottom corner of `tab` should hold the link preview when the pointer is at `pointer` (in `tab`'s
+ * own coordinates): `"Left"` by default, or `"Right"` when the pointer would sit inside (or just above) the
+ * left-side overlay, so hovering a link at the bottom left never puts the overlay under the pointer.
+ */
+export const linkPreviewSide = (
+	tab: Bounds,
+	pointer: { readonly x: number; readonly y: number } | undefined,
+): LinkPreviewSide => {
+	if (pointer === undefined) return "Left"
+	const leftBox = linkPreviewBounds(tab, "Left")
+	const localRight = leftBox.x - tab.x + leftBox.width + LINK_PREVIEW_FLIP_MARGIN
+	const localTop = leftBox.y - tab.y - LINK_PREVIEW_FLIP_MARGIN
+	return pointer.x <= localRight && pointer.y >= localTop ? "Right" : "Left"
 }
 
 /** How far Peek's card stands in from the tab it floats over, at most, on each side. */

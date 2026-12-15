@@ -16,6 +16,7 @@ import { Feedback } from "./Feedback.ts"
 import { FindBar } from "./FindBar.ts"
 import { Intro } from "./Intro.ts"
 import { LinkGate } from "./LinkGate.ts"
+import { LinkPreview } from "./LinkPreview.ts"
 import { Menu } from "./Menu.ts"
 import { NewMenu } from "./NewMenu.ts"
 import { Palette } from "./Palette.ts"
@@ -64,5 +65,6 @@ export const Overlay = Html.component({
 				Menu(h, {}),
 				SplitDrop(h, {}),
 				Toast(h, {}),
+				LinkPreview(h, {}),
 			),
 })

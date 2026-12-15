@@ -10,7 +10,7 @@ import { ProfileId } from "./profile.ts"
 import { ArcImport } from "./arc.ts"
 import { ChromiumImport } from "./chromium.ts"
 import { Download } from "./downloads.ts"
-import { LittleArc, Peek } from "./links.ts"
+import { LinkPreview, LittleArc, Peek } from "./links.ts"
 import { ExternalLinkPolicy, PendingExternalLink, RoutingRule } from "./routing.ts"
 import { SidePanel } from "./side-panel.ts"
 import { FolderId, PinnedFolder } from "./folders.ts"
@@ -204,6 +204,11 @@ export const BrowserState = Schema.Struct({
 	 * to it (`toastBounds` in the shell), so an overlay that covers the window takes its place.
 	 */
 	toast: Schema.NullOr(Toast),
+	/**
+	 * The destination of a hovered link in a shown tab, or `null`. It is only set while the overlay's view
+	 * is fitted to it (`linkPreviewBounds` in the shell), so an overlay or toast takes its place.
+	 */
+	linkPreview: Schema.NullOr(LinkPreview),
 	/**
 	 * Who draws the window's buttons. `System`: the system, as macOS's traffic lights. `FullScreen`: in
 	 * macOS full screen the system's own only show with the menu bar, so the sidebar puts close, minimize

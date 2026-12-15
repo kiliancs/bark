@@ -167,6 +167,7 @@ const state = (active: ProfileId, personal: Tab, hidden: Tab): BrowserState => (
 	popupPolicy: "Block",
 	popupOverrides: [],
 	toast: null,
+	linkPreview: null,
 	windowButtons: "System",
 })
 

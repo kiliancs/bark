@@ -3,6 +3,8 @@ import { PEEK_HEADER_HEIGHT, SIDE_PANEL_HEADER_HEIGHT, SIDE_PANEL_WIDTH, SPLIT_G
 import {
 	cubicBezier,
 	findBounds,
+	linkPreviewBounds,
+	linkPreviewSide,
 	littleArcGrowth,
 	littleArcPageBounds,
 	peekBounds,
@@ -85,6 +87,46 @@ describe("zoomToastBounds", () => {
 		expect(bounds.x + bounds.width - 16).toBe(tab.x + tab.width - 12)
 		expect(bounds.y + 16).toBe(tab.y + 12)
 		expect(bounds).toEqual({ x: 844, y: 4, width: 152, height: 64 })
+	})
+})
+
+describe("linkPreviewBounds", () => {
+	const tab = { x: 260, y: 8, width: 732, height: 584 }
+
+	it("places the preview 8px in from the tab's bottom left, with 12px shadow room", () => {
+		const bounds = linkPreviewBounds(tab, "Left")
+		expect(bounds.x + 12).toBe(tab.x + 8)
+		expect(bounds.y + 12 + 24).toBe(tab.y + tab.height - 8)
+		expect(bounds).toEqual({ x: 256, y: 548, width: 504, height: 48 })
+	})
+
+	it("places the preview 8px in from the tab's bottom right when flipped", () => {
+		const bounds = linkPreviewBounds(tab, "Right")
+		expect(bounds.x + bounds.width - 12).toBe(tab.x + tab.width - 8)
+		expect(bounds.y + 12 + 24).toBe(tab.y + tab.height - 8)
+		expect(bounds).toEqual({ x: 492, y: 548, width: 504, height: 48 })
+	})
+
+	it("clamps the preview width inside a narrow pane", () => {
+		const narrow = { x: 260, y: 8, width: 300, height: 584 }
+		const bounds = linkPreviewBounds(narrow, "Left")
+		expect(bounds.width).toBe(300 - 16 + 24)
+		expect(bounds.x + 12).toBe(narrow.x + 8)
+	})
+})
+
+describe("linkPreviewSide", () => {
+	const tab = { x: 260, y: 8, width: 732, height: 584 }
+
+	it("defaults to Left when pointer is unknown or away from the bottom left", () => {
+		expect(linkPreviewSide(tab, undefined)).toBe("Left")
+		expect(linkPreviewSide(tab, { x: 100, y: 200 })).toBe("Left")
+		expect(linkPreviewSide(tab, { x: 650, y: 560 })).toBe("Left")
+	})
+
+	it("flips to Right when the pointer is over or near the bottom-left preview area", () => {
+		expect(linkPreviewSide(tab, { x: 120, y: 560 })).toBe("Right")
+		expect(linkPreviewSide(tab, { x: 400, y: 540 })).toBe("Right")
 	})
 })
 

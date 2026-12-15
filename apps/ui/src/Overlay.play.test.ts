@@ -435,3 +435,46 @@ it("toggles the compact sidebar setting in Settings ▸ General", () =>
 			expect(shell.sent).toEqual([{ _tag: "SetCompactSidebar", compact: true }])
 		}),
 	))
+
+it("shows a hovered link destination, fades it on clear, and drops immediately when a toast takes over", () =>
+	run(
+		Effect.gen(function* () {
+			const { play, shell } = yield* mount
+			const status = HtmlLocator.role("status")
+			yield* shell.state({
+				...testBrowser,
+				linkPreview: { url: "https://example.org/docs", side: "Left" },
+			})
+			yield* play.expect(Locator.text("https://example.org/docs")).toExist()
+			yield* play.expect(status).toHaveAttribute("class", "link-preview")
+
+			yield* shell.state({
+				...testBrowser,
+				linkPreview: { url: "https://example.org/footer", side: "Right" },
+			})
+			yield* play.expect(Locator.text("https://example.org/footer")).toExist()
+			yield* play.expect(status).toHaveAttribute("class", "link-preview right")
+
+			// Clearing linkPreview keeps it rendered while it fades out, then removes it after LINK_PREVIEW_EXIT_MS.
+			yield* shell.state({ ...testBrowser, linkPreview: null })
+			yield* TestHost.settle
+			yield* play.expect(Locator.text("https://example.org/footer")).toExist()
+			yield* TestClock.adjust(120)
+			yield* TestHost.settle
+			yield* play.expect(Locator.text("https://example.org/footer")).toBeAbsent()
+
+			// When a toast takes the overlay view, the link preview clears immediately without lingering.
+			yield* shell.state({
+				...testBrowser,
+				linkPreview: { url: "https://example.org/preempted", side: "Left" },
+			})
+			yield* play.expect(Locator.text("https://example.org/preempted")).toExist()
+			yield* shell.state({
+				...testBrowser,
+				linkPreview: null,
+				toast: { id: 1, kind: "CopiedUrl" },
+			})
+			yield* play.expect(Locator.text("https://example.org/preempted")).toBeAbsent()
+			yield* play.expect(Locator.text("Copied URL")).toExist()
+		}),
+	))

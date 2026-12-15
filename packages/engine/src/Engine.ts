@@ -152,6 +152,11 @@ export type PageEvent = Data.TaggedEnum<{
 	ContextMenu: { readonly request: ContextMenuRequest }
 	/** A link the page opened as a real window (`OpenDisposition` "NewWindow") has its page. */
 	OpenedWindow: { readonly popup: Page }
+	/** The pointer moved over a link (`url`) or left it (`""`), with its place in the page when known. */
+	TargetUrlChanged: {
+		readonly url: string
+		readonly pointer?: { readonly x: number; readonly y: number }
+	}
 	/** A mouse button went down in the page. */
 	MouseDown: {}
 	Focused: {}

@@ -87,5 +87,6 @@ export const agentView = (state: BrowserState, hidden: PrivateParts): BrowserSta
 		sidePanel: null,
 		menu: null,
 		toast: null,
+		linkPreview: null,
 	}
 }
