@@ -141,6 +141,7 @@ const eventsOf = (contents: WebContents): Stream.Stream<PageEvent> =>
 						PageEvent.StartedNavigation({
 							mainFrame: details.isMainFrame,
 							sameDocument: details.isSameDocument,
+							url: details.url,
 						}),
 					),
 			)

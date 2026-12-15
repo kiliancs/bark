@@ -30,7 +30,7 @@ import type { HostWindow, Page, PageHistory, Session, View } from "@bark/engine"
 import type { Decision } from "./permissions.ts"
 import { POPUP_OVERRIDES_FILE } from "./popups.ts"
 import type { BrowserAction, SidebarState } from "@bark/browser-state"
-import { savedLiveFolders, savedPinnedExtensions } from "./saved.ts"
+import { savedLiveFolders, savedPinnedExtensions, savedVisitedLinks, type VisitedLinkEntry } from "./saved.ts"
 
 /**
  * A profile while the browser runs: its session with its extensions, its tabs in the sidebar's order,
@@ -76,6 +76,8 @@ export interface Profile extends SidebarState {
 	liveFolders: Array<Omit<LiveFolder, "profile">>
 	/** The pages it visited, newest first, saved to `history.json`. */
 	history: ReadonlyArray<HistoryEntry>
+	/** Pre-redirect URLs it clicked through, newest first, saved to `visited-links.json`. */
+	visitedLinks: ReadonlyArray<VisitedLinkEntry>
 	/**
 	 * The tab `extensions.tabAdded` is registering. The extensions activate every tab they are given and
 	 * call back `selectTab`, which would select background tabs; `openTab` decides that instead.
@@ -102,6 +104,7 @@ export const autoplayOverridesFile = (profile: Profile) => join(profile.dir, AUT
 /** Per-origin pop-up overrides (`popups.ts`). */
 export const popupOverridesFile = (profile: Profile) => join(profile.dir, POPUP_OVERRIDES_FILE)
 export const boostsFile = (profile: Profile) => join(profile.dir, savedBoosts.name)
+export const visitedLinksFile = (profile: Profile) => join(profile.dir, savedVisitedLinks.name)
 
 /** What a profile saved of its own, read before it starts. */
 export interface SavedProfile {
@@ -112,6 +115,7 @@ export interface SavedProfile {
 	readonly autoplayOverrides: ReadonlyArray<AutoplayOverride>
 	readonly popupOverrides: ReadonlyArray<PopupOverride>
 	readonly history: ReadonlyArray<HistoryEntry>
+	readonly visitedLinks: ReadonlyArray<VisitedLinkEntry>
 	readonly mods: ReadonlyArray<SavedMod>
 	readonly boosts: ReadonlyArray<Boost>
 }
@@ -124,6 +128,7 @@ export const NOTHING_SAVED: SavedProfile = {
 	autoplayOverrides: [],
 	popupOverrides: [],
 	history: [],
+	visitedLinks: [],
 	boosts: [],
 	mods: [],
 }

@@ -313,3 +313,19 @@ export const savedHistory = {
 	readable: history.readable,
 	write: Schema.encodeSync(Schema.fromJsonString(Schema.Array(HistoryEntry))),
 }
+
+const VisitedLinkEntry = Schema.Struct({
+	url: Schema.String,
+	lastVisit: Schema.Finite,
+})
+export type VisitedLinkEntry = typeof VisitedLinkEntry.Type
+
+const visitedLinksList = listOf(Schema.decodeUnknownOption(VisitedLinkEntry))
+
+/** Pre-redirect URLs a profile clicked through, kept apart from `history.json` so the palette stays clean. */
+export const savedVisitedLinks = {
+	name: "visited-links.json",
+	read: (text: string | undefined): ReadonlyArray<VisitedLinkEntry> => visitedLinksList.read(text),
+	readable: visitedLinksList.readable,
+	write: Schema.encodeSync(Schema.fromJsonString(Schema.Array(VisitedLinkEntry))),
+}

@@ -130,7 +130,11 @@ export type PageEvent = Data.TaggedEnum<{
 	Navigated: { readonly url: string }
 	/** A frame moved within its document (a fragment, `pushState`, `replaceState`). */
 	NavigatedInPage: { readonly url: string; readonly mainFrame: boolean }
-	StartedNavigation: { readonly mainFrame: boolean; readonly sameDocument: boolean }
+	StartedNavigation: {
+		readonly mainFrame: boolean
+		readonly sameDocument: boolean
+		readonly url?: string
+	}
 	/** A frame committed a navigation; `frame` is gone already when it went at once. */
 	FrameNavigated: { readonly url: string; readonly mainFrame: boolean; readonly frame: Frame | undefined }
 	LoadFailed: {
