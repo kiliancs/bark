@@ -91,14 +91,29 @@ const parseByteRange = (header: string | undefined, total: number): ParsedRange 
 	return { _tag: "Satisfiable", start, end }
 }
 
-const commonHeaders = (mimeType: string): Record<string, string> => ({
+const corsHeaders = (req: IncomingMessage): Record<string, string> => {
+	const origin =
+		typeof req.headers.origin === "string" && req.headers.origin !== "" ? req.headers.origin : "*"
+	const base = {
+		"Access-Control-Allow-Origin": origin,
+		"Access-Control-Allow-Private-Network": "true",
+		"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+		"Access-Control-Allow-Headers": "Range",
+		"Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+		"Cross-Origin-Resource-Policy": "cross-origin",
+	}
+	if (origin === "*") return base
+	return {
+		...base,
+		"Access-Control-Allow-Credentials": "true",
+		Vary: "Origin",
+	}
+}
+
+const commonHeaders = (req: IncomingMessage, mimeType: string): Record<string, string> => ({
 	"Content-Type": mimeType,
 	"Accept-Ranges": "bytes",
-	"Access-Control-Allow-Origin": "*",
-	"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-	"Access-Control-Allow-Headers": "Range",
-	"Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
-	"Cross-Origin-Resource-Policy": "cross-origin",
+	...corsHeaders(req),
 	"Cache-Control": "public, max-age=31536000, immutable",
 })
 
@@ -112,12 +127,7 @@ export const startAdBlockerRedirectServer = (): AdBlockerRedirectServer => {
 	const handleRequest = (req: IncomingMessage, res: ServerResponse) => {
 		const method = req.method ?? "GET"
 		if (method === "OPTIONS") {
-			res.writeHead(204, {
-				"Access-Control-Allow-Origin": "*",
-				"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-				"Access-Control-Allow-Headers": "Range",
-				"Cross-Origin-Resource-Policy": "cross-origin",
-			})
+			res.writeHead(204, corsHeaders(req))
 			res.end()
 			return
 		}
@@ -141,7 +151,7 @@ export const startAdBlockerRedirectServer = (): AdBlockerRedirectServer => {
 		}
 
 		const total = entry.bytes.byteLength
-		const headers = commonHeaders(entry.mimeType)
+		const headers = commonHeaders(req, entry.mimeType)
 		const rangeHeader = typeof req.headers.range === "string" ? req.headers.range : undefined
 		const range = parseByteRange(rangeHeader, total)
 
