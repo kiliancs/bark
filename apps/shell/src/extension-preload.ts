@@ -17,6 +17,9 @@
  * - `chrome.tabs.TAB_ID_NONE` is `-1`, as in Chrome. Neither Electron nor `electron-chrome-extensions`
  *   defines it, so extensions such as Okta Browser Plugin pass `tabIds: [undefined]` to
  *   `declarativeNetRequest.updateSessionRules` and throw during initialization.
+ * - `chrome.privacy.*` settings settle their callbacks / Promises. `electron-chrome-extensions` stubs
+ *   `ChromeSetting.get`/`set`/`clear` as empty no-ops that never invoke their callback or return a Promise,
+ *   which leaves extensions like Okta Browser Plugin hanging forever on startup and in its popup.
  */
 import { Channel, isTabActivity, type TabActivity } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer } from "electron"
@@ -133,9 +136,70 @@ const defineTabConstants = () => {
 		})
 }
 
+/**
+ * Runs in the extension's world, like `aliasBrowser`. `electron-chrome-extensions` stubs each
+ * `chrome.privacy.*` setting with empty `get`/`set`/`clear` functions that never invoke their callback or
+ * return a Promise, causing callers such as Okta Browser Plugin's popover to hang on its skeleton loader.
+ */
+const resolvePrivacySettings = () => {
+	if (typeof chrome === "undefined" || chrome.privacy === undefined) return
+	const result = { value: false, levelOfControl: "not_controllable" }
+	const get = (
+		detailsOrCallback?: chrome.types.ChromeSettingGetDetails | ((details: typeof result) => void),
+		maybeCallback?: (details: typeof result) => void,
+	) => {
+		const callback = typeof detailsOrCallback === "function" ? detailsOrCallback : maybeCallback
+		if (typeof callback === "function") {
+			callback(result)
+			return
+		}
+		return Promise.resolve(result)
+	}
+	const settle = (
+		detailsOrCallback?:
+			| chrome.types.ChromeSettingSetDetails
+			| chrome.types.ChromeSettingClearDetails
+			| (() => void),
+		maybeCallback?: () => void,
+	) => {
+		const callback = typeof detailsOrCallback === "function" ? detailsOrCallback : maybeCallback
+		if (typeof callback === "function") {
+			callback()
+			return
+		}
+		return Promise.resolve()
+	}
+	const groups = [chrome.privacy.network, chrome.privacy.services, chrome.privacy.websites]
+	for (const group of groups) {
+		if (group === undefined) continue
+		for (const setting of Object.values(group)) {
+			if (setting === null || typeof setting !== "object") continue
+			if (!("get" in setting) || typeof setting.get !== "function") continue
+			Object.defineProperty(setting, "get", { value: get, writable: true, configurable: true })
+			Object.defineProperty(setting, "set", { value: settle, writable: true, configurable: true })
+			Object.defineProperty(setting, "clear", { value: settle, writable: true, configurable: true })
+			if ("onChange" in setting && setting.onChange !== null && typeof setting.onChange === "object") {
+				if (!("removeListener" in setting.onChange))
+					Object.defineProperty(setting.onChange, "removeListener", {
+						value: () => {},
+						writable: true,
+						configurable: true,
+					})
+				if (!("hasListener" in setting.onChange))
+					Object.defineProperty(setting.onChange, "hasListener", {
+						value: () => false,
+						writable: true,
+						configurable: true,
+					})
+			}
+		}
+	}
+}
+
 if (process.type === "service-worker" || location.href.startsWith("chrome-extension://")) {
 	contextBridge.executeInMainWorld({ func: aliasBrowser })
 	contextBridge.executeInMainWorld({ func: defineTabConstants })
+	contextBridge.executeInMainWorld({ func: resolvePrivacySettings })
 	contextBridge.executeInMainWorld({
 		func: reportActiveTabs,
 		args: [
