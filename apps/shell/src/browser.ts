@@ -287,6 +287,7 @@ import {
 import { makeSync } from "./sync/controller.ts"
 import { applySidebar } from "./sync/model.ts"
 import { Storage } from "./storage.ts"
+import { filterVisitedUrls, visitedKeySet } from "./visited-links.ts"
 import {
 	describe as describePinned,
 	dissolveFolder,
@@ -3552,11 +3553,33 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			)
 		}
 
-		const changeHistory = (owner: Profile, history: ReadonlyArray<HistoryEntry>) => {
+		/** Tells every live page of `owner` that its visited history changed so link styles update live. */
+		const syncVisitedPages = (owner: Profile) => {
+			const notify = (contents: Page) => {
+				if (contents.broadcast !== undefined) contents.broadcast(Channel.visitedLinksChanged, null)
+				else contents.send(Channel.visitedLinksChanged, null)
+			}
+			for (const open of tabs.values()) {
+				if (open.profile !== owner) continue
+				const contents = live(open)
+				if (contents !== undefined) notify(contents)
+			}
+			if (peek !== null && peek.owner === owner) notify(peek.view.page)
+			for (const little of littleArcs.values()) {
+				if (little.owner === owner) notify(little.view.page)
+			}
+		}
+
+		const changeHistory = (
+			owner: Profile,
+			history: ReadonlyArray<HistoryEntry>,
+			notifyVisited = true,
+		) => {
 			// The Private profile keeps no history, not even in memory.
 			if (history === owner.history || owner.private) return
 			owner.history = history
 			tabPersistence.historyChanged(owner)
+			if (notifyVisited) syncVisitedPages(owner)
 		}
 
 		/**
@@ -3604,6 +3627,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					...page,
 					favicon: page.favicon?.startsWith("data:") === true ? null : page.favicon,
 				}),
+				false,
 			)
 
 		/**
@@ -5631,6 +5655,18 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						},
 						autoplayPolicy: (url) =>
 							effectiveAutoplayPolicy(prefs.autoplayPolicy, owner.autoplayOverrides, url),
+						visitedLinks: (() => {
+							let cachedHistory: ReadonlyArray<HistoryEntry> | null = null
+							let cachedKeys: ReadonlySet<string> = new Set()
+							return (urls: ReadonlyArray<string>) => {
+								if (owner.private || owner.history.length === 0) return []
+								if (cachedHistory !== owner.history) {
+									cachedHistory = owner.history
+									cachedKeys = visitedKeySet(owner.history.map((entry) => entry.url))
+								}
+								return filterVisitedUrls(urls, cachedKeys)
+							}
+						})(),
 						chooseDisplay,
 						chooseDevice,
 						confirmPairing,
