@@ -90,17 +90,14 @@ export const listenForAdBlockerSessions = (): AdBlockerHostInbox => {
 			const rawCsp = adapter.cspFor(pageUrl, requestFromElectron(details, pageUrl))
 			if (rawCsp === undefined) return callback({})
 			const responseHeaders = { ...(details.responseHeaders ?? {}) }
-			const policies = rawCsp
-				.split(";")
-				.map((part) => part.trim())
-				.filter((part) => part !== "")
+			const existing: Array<string> = []
 			for (const [name, values] of Object.entries(responseHeaders)) {
 				if (name.toLowerCase() === "content-security-policy") {
-					policies.push(...values)
+					existing.push(...values)
 					delete responseHeaders[name]
 				}
 			}
-			responseHeaders["content-security-policy"] = [policies.join("; ")]
+			responseHeaders["content-security-policy"] = [...existing, rawCsp]
 			callback({ responseHeaders })
 		})
 		cleanups.push(() => {

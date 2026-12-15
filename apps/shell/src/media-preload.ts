@@ -244,7 +244,7 @@ const injectAdBlockerScriptlets = () => {
 	const reply: unknown = ipcRenderer.sendSync(Channel.adBlockerScriptlets, window.location.href)
 	if (!isStringArray(reply)) return
 	for (const script of reply) {
-		void webFrame.executeJavaScript(script, false).catch(() => undefined)
+		void webFrame.executeJavaScript(`(() => {\n${script}\n})();`, false).catch(() => undefined)
 	}
 }
 injectAdBlockerScriptlets()
