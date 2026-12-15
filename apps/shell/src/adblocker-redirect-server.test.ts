@@ -77,5 +77,11 @@ describe("AdBlockerRedirectServer", () => {
 
 		const badToken = await fetch(`${server.origin()}/wrong-token/noop.mp4`)
 		expect(badToken.status).toBe(404)
+
+		const cors = await fetch(url, { headers: { Origin: "https://www.youtube.com" } })
+		expect(cors.status).toBe(200)
+		expect(cors.headers.get("access-control-allow-origin")).toBe("https://www.youtube.com")
+		expect(cors.headers.get("access-control-allow-credentials")).toBe("true")
+		expect(cors.headers.get("access-control-allow-private-network")).toBe("true")
 	})
 })
