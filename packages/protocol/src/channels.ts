@@ -40,6 +40,18 @@ export const Channel = {
 	 */
 	adBlockerScriptlets: "bark:adblocker-scriptlets",
 	/**
+	 * A frame asking asynchronously which of its page's candidate link URLs are in the profile's history.
+	 * Replies with only the visited subset so unrelated history never crosses into a renderer.
+	 */
+	visitedLinks: "bark:visited-links",
+	/** The shell notifying a profile's live frames that its browsing history changed (visit or clear). */
+	visitedLinksChanged: "bark:visited-links-changed",
+	/**
+	 * A frame asking the shell to read a cross-origin stylesheet from the session's cache so `:visited`
+	 * rules can be mirrored (Electron's content layer has no `VisitedLinkReader`).
+	 */
+	visitedStylesheet: "bark:visited-stylesheet",
+	/**
 	 * A call from an agent's script to one control request (`control/code.ts`), from the hidden page's
 	 * preload; it is answered with the request's result or why it failed.
 	 */
@@ -80,6 +92,9 @@ export const isTabActivity = (value: unknown): value is TabActivity =>
 	"windowId" in value &&
 	typeof value.windowId === "number"
 
-/** Whether a preload IPC reply is an array of scriptlet source strings. */
+/** Whether a preload IPC reply is a string. */
+export const isString = (value: unknown): value is string => typeof value === "string"
+
+/** Whether a preload IPC reply is an array of strings. */
 export const isStringArray = (value: unknown): value is ReadonlyArray<string> =>
 	Array.isArray(value) && value.every((entry) => typeof entry === "string")

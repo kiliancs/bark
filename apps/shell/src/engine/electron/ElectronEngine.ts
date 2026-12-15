@@ -87,7 +87,14 @@ import {
 	WindowEvent,
 	type WindowOptions,
 } from "@bark/engine"
-import { Channel, SIDE_PANEL_METHODS, type SidePanelMethod, type TabActivity } from "@bark/protocol/channels"
+import {
+	Channel,
+	isStringArray,
+	SIDE_PANEL_METHODS,
+	type SidePanelMethod,
+	type TabActivity,
+} from "@bark/protocol/channels"
+import { hasVisitedPseudo } from "../../visited-links.ts"
 import {
 	hostOf,
 	knownPage,
@@ -493,10 +500,12 @@ const createSession = (fs: FileSystem.FileSystem) => (options: SessionOptions, h
 				native.setBluetoothPairingHandler(null)
 				tabActivities.delete(native)
 				autoplayPolicies.delete(native)
+				visitedLinkCheckers.delete(native)
 				sidePanelCalls.delete(native)
 			}),
 		)
 		autoplayPolicies.set(native, (url) => handlers.autoplayPolicy?.(url) ?? DEFAULT_AUTOPLAY_POLICY)
+		visitedLinkCheckers.set(native, (urls) => handlers.visitedLinks?.(urls) ?? [])
 		native.setUserAgent(chromeUserAgent(native.getUserAgent()))
 		const major = Number.parseInt(process.versions.chrome, 10)
 		native.webRequest.onBeforeSendHeaders(NAVIGATIONS, (details, callback) =>
@@ -1388,6 +1397,50 @@ const answerAutoplayPolicy = (
 	event.returnValue = autoplayPolicies.get(event.sender.session)?.(url) ?? DEFAULT_AUTOPLAY_POLICY
 }
 
+/** How each session answers which candidate URLs have been visited (`Channel.visitedLinks`). */
+const visitedLinkCheckers = new WeakMap<
+	ElectronSession,
+	(urls: ReadonlyArray<string>) => ReadonlyArray<string>
+>()
+
+const MAX_VISITED_STYLESHEET_BYTES = 5 * 1024 * 1024
+
+/** Answers `media-preload.ts` with only the subset of `candidateUrls` visited in the sender's profile. */
+const answerVisitedLinks = (
+	event: Electron.IpcMainInvokeEvent,
+	// BOUNDARY: the candidate link URLs collected by the sandboxed preload.
+	candidateUrls: unknown,
+): ReadonlyArray<string> => {
+	if (!isStringArray(candidateUrls) || candidateUrls.length === 0) return []
+	return visitedLinkCheckers.get(event.sender.session)?.(candidateUrls) ?? []
+}
+
+/**
+ * Fetches a cross-origin stylesheet from the sender session's HTTP cache so the preload can mirror
+ * `:visited` rules. Returns `""` if non-HTTP(S), too large, failed, or contains no `:visited` rule.
+ */
+const answerVisitedStylesheet = async (
+	event: Electron.IpcMainInvokeEvent,
+	// BOUNDARY: the stylesheet href reported by the sandboxed preload.
+	rawUrl: unknown,
+): Promise<string> => {
+	if (typeof rawUrl !== "string" || !/^https?:\/\//i.test(rawUrl)) return ""
+	try {
+		const response = await event.sender.session.fetch(rawUrl, {
+			cache: "force-cache",
+			credentials: "omit",
+		})
+		if (!response.ok) return ""
+		const length = Number(response.headers.get("content-length") ?? "0")
+		if (Number.isFinite(length) && length > MAX_VISITED_STYLESHEET_BYTES) return ""
+		const text = await response.text()
+		if (text.length > MAX_VISITED_STYLESHEET_BYTES || !hasVisitedPseudo(text)) return ""
+		return text
+	} catch {
+		return ""
+	}
+}
+
 /** What each session answers its extensions' `chrome.sidePanel` calls with (`side-panels.ts`), by the session. */
 const sidePanelCalls = new WeakMap<
 	ElectronSession,
@@ -1554,11 +1607,15 @@ const Pages = Layer.effect(
 			Effect.sync(() => {
 				ipcMain.on(Channel.tabActivity, answerPagesTabActivity)
 				ipcMain.on(Channel.autoplayPolicy, answerAutoplayPolicy)
+				ipcMain.handle(Channel.visitedLinks, answerVisitedLinks)
+				ipcMain.handle(Channel.visitedStylesheet, answerVisitedStylesheet)
 			}),
 			() =>
 				Effect.sync(() => {
 					ipcMain.off(Channel.tabActivity, answerPagesTabActivity)
 					ipcMain.off(Channel.autoplayPolicy, answerAutoplayPolicy)
+					ipcMain.removeHandler(Channel.visitedLinks)
+					ipcMain.removeHandler(Channel.visitedStylesheet)
 				}),
 		)
 		// The UI shows the extensions' buttons; their icons load over `crx://` in the UI's own session.

@@ -616,6 +616,8 @@ export interface SessionHandlers {
 	readonly checkPermission: (check: PermissionCheck) => boolean
 	/** Effective autoplay policy for a page at `url` in this session; defaults to `BlockAudio`. */
 	readonly autoplayPolicy?: (url: string) => AutoplayPolicy
+	/** Returns the subset of `urls` visited in this session's profile; defaults to none. */
+	readonly visitedLinks?: (urls: ReadonlyArray<string>) => ReadonlyArray<string>
 	/** The source to share, or none. */
 	readonly chooseDisplay: (request: DisplayRequest) => Effect.Effect<Option.Option<string>>
 	/** The device to connect, or none. */

@@ -15,16 +15,38 @@
 import {
 	Channel,
 	isAutoplayPolicyValue,
+	isString,
 	isStringArray,
 	type PreloadAutoplayPolicy,
 } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer, webFrame } from "electron"
 import { type AutoplayGuardController, installAutoplayGuard } from "./autoplay-guard.ts"
 import { installBackspaceNavigation } from "./backspace-navigation.ts"
+import { installVisitedLinks } from "./visited-links.ts"
 
 installBackspaceNavigation(window, document, (direction) =>
 	ipcRenderer.send(Channel.navigateHistory, direction),
 )
+
+installVisitedLinks(window, document, {
+	insertCSS: (css, options) => webFrame.insertCSS(css, options),
+	removeInsertedCSS: (key) => webFrame.removeInsertedCSS(key),
+	checkVisited: async (urls) => {
+		// BOUNDARY: the shell's reply on `Channel.visitedLinks`, validated before use.
+		const reply: unknown = await ipcRenderer.invoke(Channel.visitedLinks, urls)
+		return isStringArray(reply) ? reply : []
+	},
+	fetchStylesheet: async (url) => {
+		// BOUNDARY: the shell's reply on `Channel.visitedStylesheet`, validated before use.
+		const reply: unknown = await ipcRenderer.invoke(Channel.visitedStylesheet, url)
+		return isString(reply) ? reply : ""
+	},
+	onHistoryChanged: (listener) => {
+		const handler = () => listener()
+		ipcRenderer.on(Channel.visitedLinksChanged, handler)
+		return () => ipcRenderer.off(Channel.visitedLinksChanged, handler)
+	},
+})
 
 /** The player's buttons, as the Media Session names their actions. */
 type SessionAction = "play" | "pause" | "previoustrack" | "nexttrack"
