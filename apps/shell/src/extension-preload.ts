@@ -20,6 +20,9 @@
  * - `chrome.privacy.*` settings settle their callbacks / Promises. `electron-chrome-extensions` stubs
  *   `ChromeSetting.get`/`set`/`clear` as empty no-ops that never invoke their callback or return a Promise,
  *   which leaves extensions like Okta Browser Plugin hanging forever on startup and in its popup.
+ * - `chrome.webNavigation.on*` honors its `UrlFilter` argument (`{ url: [...] }`). `electron-chrome-extensions`
+ *   ignores the second argument to `addListener`, so Okta Browser Plugin's Personal IDP-init listener fires on
+ *   every navigation whose URL contains a UUID and hijacks unrelated tabs to `SigningInError.html`.
  */
 import { Channel, isTabActivity, type TabActivity } from "@bark/protocol/channels"
 import { contextBridge, ipcRenderer } from "electron"
@@ -196,10 +199,137 @@ const resolvePrivacySettings = () => {
 	}
 }
 
+/**
+ * Runs in the extension's world, like `aliasBrowser`. `electron-chrome-extensions` drops the optional
+ * `{ url: UrlFilter[] }` second argument to `chrome.webNavigation.on*.addListener`, firing filtered
+ * listeners on every navigation in the browser.
+ */
+const filterWebNavigation = () => {
+	if (typeof chrome === "undefined" || chrome.webNavigation === undefined) return
+
+	const matchesPort = (parsed: URL, ports: ReadonlyArray<number | ReadonlyArray<number>>): boolean => {
+		const port =
+			parsed.port !== ""
+				? Number(parsed.port)
+				: parsed.protocol === "https:"
+					? 443
+					: parsed.protocol === "http:"
+						? 80
+						: -1
+		return ports.some((entry) => {
+			if (typeof entry === "number") return port === entry
+			const [min, max] = entry
+			return min !== undefined && max !== undefined && port >= min && port <= max
+		})
+	}
+
+	const matchesRegex = (value: string, pattern: string): boolean => {
+		try {
+			return new RegExp(pattern).test(value)
+		} catch {
+			return false
+		}
+	}
+
+	const matchesRule = (rawUrl: string, rule: chrome.events.UrlFilter): boolean => {
+		let parsed: URL
+		try {
+			parsed = new URL(rawUrl)
+		} catch {
+			return false
+		}
+		const withoutHash = rawUrl.split("#", 1)[0] ?? rawUrl
+		const host = parsed.hostname
+		const path = parsed.pathname
+		const query = parsed.search.slice(1)
+		const scheme = parsed.protocol.slice(0, -1)
+
+		if (
+			rule.hostContains !== undefined &&
+			!host.includes(rule.hostContains) &&
+			!`.${host}`.includes(rule.hostContains)
+		)
+			return false
+		if (rule.hostEquals !== undefined && host !== rule.hostEquals) return false
+		if (rule.hostPrefix !== undefined && !host.startsWith(rule.hostPrefix)) return false
+		if (rule.hostSuffix !== undefined && !host.endsWith(rule.hostSuffix)) return false
+
+		if (rule.pathContains !== undefined && !path.includes(rule.pathContains)) return false
+		if (rule.pathEquals !== undefined && path !== rule.pathEquals) return false
+		if (rule.pathPrefix !== undefined && !path.startsWith(rule.pathPrefix)) return false
+		if (rule.pathSuffix !== undefined && !path.endsWith(rule.pathSuffix)) return false
+
+		if (rule.queryContains !== undefined && !query.includes(rule.queryContains)) return false
+		if (rule.queryEquals !== undefined && query !== rule.queryEquals) return false
+		if (rule.queryPrefix !== undefined && !query.startsWith(rule.queryPrefix)) return false
+		if (rule.querySuffix !== undefined && !query.endsWith(rule.querySuffix)) return false
+
+		if (rule.urlContains !== undefined && !withoutHash.includes(rule.urlContains)) return false
+		if (rule.urlEquals !== undefined && withoutHash !== rule.urlEquals) return false
+		if (rule.urlPrefix !== undefined && !withoutHash.startsWith(rule.urlPrefix)) return false
+		if (rule.urlSuffix !== undefined && !withoutHash.endsWith(rule.urlSuffix)) return false
+		if (rule.urlMatches !== undefined && !matchesRegex(withoutHash, rule.urlMatches)) return false
+		if (
+			rule.originAndPathMatches !== undefined &&
+			!matchesRegex(`${parsed.origin}${path}`, rule.originAndPathMatches)
+		)
+			return false
+
+		if (rule.schemes !== undefined && !rule.schemes.includes(scheme)) return false
+		if (rule.ports !== undefined && !matchesPort(parsed, rule.ports)) return false
+
+		return true
+	}
+
+	const wrapEvent = <D extends { readonly url?: string }>(event: {
+		addListener: (
+			callback: (details: D) => void,
+			filters?: chrome.webNavigation.WebNavigationEventFilter,
+		) => void
+		removeListener: (callback: (details: D) => void) => void
+		hasListener: (callback: (details: D) => void) => boolean
+	}) => {
+		const wrapped = new WeakMap<(details: D) => void, (details: D) => void>()
+		const registered = new WeakSet<(details: D) => void>()
+		const add = event.addListener.bind(event)
+		const remove = event.removeListener.bind(event)
+		event.addListener = (callback, filters) => {
+			registered.add(callback)
+			const rules = filters?.url
+			if (rules === undefined || rules.length === 0) {
+				add(callback)
+				return
+			}
+			const listener = (details: D) => {
+				const { url } = details
+				if (typeof url === "string" && rules.some((rule) => matchesRule(url, rule))) callback(details)
+			}
+			wrapped.set(callback, listener)
+			add(listener)
+		}
+		event.removeListener = (callback) => {
+			registered.delete(callback)
+			remove(wrapped.get(callback) ?? callback)
+			wrapped.delete(callback)
+		}
+		event.hasListener = (callback) => registered.has(callback)
+	}
+
+	wrapEvent(chrome.webNavigation.onBeforeNavigate)
+	wrapEvent(chrome.webNavigation.onCommitted)
+	wrapEvent(chrome.webNavigation.onCompleted)
+	wrapEvent(chrome.webNavigation.onCreatedNavigationTarget)
+	wrapEvent(chrome.webNavigation.onDOMContentLoaded)
+	wrapEvent(chrome.webNavigation.onErrorOccurred)
+	wrapEvent(chrome.webNavigation.onHistoryStateUpdated)
+	wrapEvent(chrome.webNavigation.onReferenceFragmentUpdated)
+}
+
 if (process.type === "service-worker" || location.href.startsWith("chrome-extension://")) {
 	contextBridge.executeInMainWorld({ func: aliasBrowser })
 	contextBridge.executeInMainWorld({ func: defineTabConstants })
 	contextBridge.executeInMainWorld({ func: resolvePrivacySettings })
+	contextBridge.executeInMainWorld({ func: filterWebNavigation })
 	contextBridge.executeInMainWorld({
 		func: reportActiveTabs,
 		args: [
