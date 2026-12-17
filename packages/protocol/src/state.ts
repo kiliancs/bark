@@ -18,6 +18,7 @@ import { ContentBlocking } from "./content-blocking.ts"
 import { Download } from "./downloads.ts"
 import { LinkPreview } from "./link-preview.ts"
 import { LittleArc, Peek } from "./links.ts"
+import { ExternalLinkPolicy, PendingExternalLink, RoutingRule } from "./routing.ts"
 import { SidePanel } from "./side-panel.ts"
 import { FolderId, PinnedFolder } from "./folders.ts"
 import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
@@ -382,6 +383,12 @@ export const BrowserState = Schema.Struct({
 	popupPolicy: Schema.optionalKey(PopupPolicy),
 	/** Active profile's per-origin pop-up overrides (Settings ▸ Privacy and Site Controls). */
 	popupOverrides: Schema.optionalKey(Schema.Array(PopupOverride)),
+	/** Domain and path-based profile routing rules (Settings ▸ Profiles). */
+	routingRules: Schema.optionalKey(Schema.Array(RoutingRule)),
+	/** Default handling for external OS links when no routing rule matches. */
+	externalLinkPolicy: Schema.optionalKey(ExternalLinkPolicy),
+	/** The first external link held at the gate waiting for approval or profile choice, or `null`. */
+	pendingLink: Schema.optionalKey(Schema.NullOr(PendingExternalLink)),
 })
 export type BrowserState = typeof BrowserState.Type
 

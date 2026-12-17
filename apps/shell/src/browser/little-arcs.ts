@@ -125,6 +125,8 @@ export interface LittleArcsOptions {
 		activation: UserActivation,
 		isVisible: boolean,
 	) => boolean
+	readonly routeInApp?: (url: string, owner: Profile) => Profile | null
+	readonly selectProfile?: (owner: Profile) => void
 }
 
 /** Where a Little Arc's permission prompt is laid: over the page, the whole width under the toolbar. */
@@ -195,12 +197,13 @@ export const makeLittleArcs = (options: LittleArcsOptions) => {
 	 * profile on screen, with a toolbar to go back, copy the link, or move the page into the main window.
 	 * `from` is the app the link came from, which gets the focus back once the Little Arc closes.
 	 */
-	const openLittleArc = (url: string, from?: string) => {
+	const openLittleArc = (url: string, ownerOrFrom?: Profile | string, fromApp?: string) => {
+		const owner =
+			typeof ownerOrFrom === "string" || ownerOrFrom === undefined ? publicProfile() : ownerOrFrom
+		const from = typeof ownerOrFrom === "string" ? ownerOrFrom : fromApp
 		if (tearingDown()) return
 		lastLittleArcId += 1
 		const id = LittleArcId.make(String(lastLittleArcId))
-		// A link from another app is not private: it opens in the profile shown before the Private one.
-		const owner = publicProfile()
 		const littleWindow = windowHost.createWindow({
 			role: "little",
 			shortcuts: shortcutsFor("little"),
@@ -297,8 +300,13 @@ export const makeLittleArcs = (options: LittleArcsOptions) => {
 		const contents = view.page
 		// A ⌘-clicked link opens a tab behind, in the main window, as Arc's Little Arc does.
 		const openFromLittle = (target: string, activate: boolean) => {
-			openLink(owner, target, activate)
-			if (activate) window.focus()
+			const routed = options.routeInApp?.(target, owner) ?? null
+			const targetProfile = routed ?? owner
+			openLink(targetProfile, target, activate)
+			if (activate) {
+				if (routed !== null) options.selectProfile?.(routed)
+				window.focus()
+			}
 		}
 		hearPresses(contents)
 		// A click on the page closes the "Open in" menu over it, as a click outside any menu does.
