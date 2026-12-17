@@ -111,6 +111,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			addTab,
 			openTab,
 			openLink,
+			goBackIn,
 			select,
 			selectProfile,
 			close,
@@ -474,12 +475,32 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 					Match.when("TabInFront", () => open(url, true)),
 					Match.exhaustive,
 				)
+			const navigateHistory = (target: Page, direction: "Back" | "Forward", open?: OpenTab) => {
+				if (target.isDestroyed()) return
+				Match.value(direction).pipe(
+					Match.when("Back", () => {
+						if (open !== undefined) goBackIn(open, true)
+						else if (target.canGoBack()) target.goBack()
+					}),
+					Match.when("Forward", () => {
+						if (target.canGoForward()) target.goForward()
+					}),
+					Match.exhaustive,
+				)
+			}
 			if (id === undefined) {
 				LinkReport.match(report.value, {
 					Hover: ({ url, top }) =>
 						void pagePointed.set(page, top === true ? (webAddress(url)?.href ?? "") : ""),
 					Gesture: () => undefined,
 					Undo: () => undefined,
+					NavigateHistory: ({ direction }) => {
+						const inPeek = Overlay.guards.Peek(overlays.current()) && peekCard.current()?.view.page === page
+						const inLittleArc = [...littleArcs.values()].some(
+							(little) => little.view.page === page,
+						)
+						if (inPeek || inLittleArc) navigateHistory(page, direction)
+					},
 					Click: ({ url, keys, top }) => {
 						const address = webAddress(url)?.href
 						const opener = linkOpeners.get(page)
@@ -511,6 +532,16 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				Undo: ({ kept }) => undo(page, kept),
 				Gesture: () => {
 					linkRouting.stopWatching(tabs.get(id))
+				},
+				NavigateHistory: ({ direction }) => {
+					const open = tabs.get(id)
+					const overlay = overlays.current()
+					if (
+						open !== undefined &&
+						isShown(id) &&
+						(overlay === null || Overlay.guards.PermissionPrompt(overlay))
+					)
+						navigateHistory(page, direction, open)
 				},
 				Click: ({ url, keys }) => {
 					const open = tabs.get(id)
