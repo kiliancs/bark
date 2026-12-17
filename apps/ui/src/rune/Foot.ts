@@ -160,6 +160,8 @@ export const styleFoot = ({ tag, has, inside, closest }: Part, recipe: Recipe) =
 	if (has("update-card-title") && closest("update-card-head", 2))
 		Object.assign(recipe, { size: 14, weight: 500 })
 	if (has("update-bar") && has("failed")) recipe.inset = [7, 10, 7, 10]
+	// Another profile's player hides its artwork, title and site at rest until hovered or focused.
+	if (has("media-open") && has("other-profile")) recipe.reveal = true
 	if (has("media-button") && has("primary"))
 		Object.assign(recipe, { width: 30, radius: 15, foreground: "text" })
 	if (has("media-time") && has("remaining")) recipe.justify = "end"

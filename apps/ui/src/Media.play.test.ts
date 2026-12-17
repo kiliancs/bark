@@ -9,7 +9,7 @@ import type { Browser } from "../../shell/src/browser.ts"
 import { NO_ANSWER } from "../../shell/src/engine/portable/memory.ts"
 import { PAUSE_IN_FRAME, PLAY_IN_FRAME } from "../../shell/src/media.ts"
 import { PALETTE_EXIT_MS } from "./overlay-exit.ts"
-import { publish, withBrowserPlay } from "./test-browser-play.ts"
+import { publish, publishUntil, withBrowserPlay } from "./test-browser-play.ts"
 
 /** A page's report of its media, as `media-page.ts` sends it: a song unless said otherwise. */
 const report = (title: string, rest: Partial<MediaReport> = {}): MediaReport => ({
@@ -355,5 +355,53 @@ it("mutes and unmutes the tab on screen from the palette", () =>
 			yield* pick("unmute", /^Unmute Tab/)
 			expect(memory.commands.findLast((each) => each.op === "mute")).toMatchObject({ value: false })
 			expect(browser.state().tabs.some((tab) => tab.muted)).toBe(false)
+		}),
+	))
+
+it("marks cross-profile media players at rest while keeping playback controls functional", () =>
+	withBrowserPlay(({ play, memory }, browser) =>
+		Effect.gen(function* () {
+			const song = browser.openTab("https://music.example/", false, "Today")
+			browser.openTab("https://work.example/", true, "Today")
+			yield* publish
+			const songPage = pageOf(browser, song)
+			memory.emit({ _tag: "Audio", id: songPage, audible: true })
+			memory.emit({
+				_tag: "Message",
+				id: songPage,
+				channel: Channel.media,
+				payload: report("Private Track", {
+					artist: "Secret Artist",
+					artwork: "https://cdn.example.com/art.jpg",
+				}),
+			})
+			yield* publish
+
+			const first = browser.state().activeProfileId
+			const stack = HtmlLocator.role("group", { name: "Now Playing" })
+			yield* play.expect(stack).toExist()
+			yield* play.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
+
+			// Switch to another profile: the player still plays and is controllable, marked cross-profile.
+			browser.runUserAction("NewProfile", "Ui")
+			yield* publishUntil("second profile", () => browser.state().profiles.length === 2)
+			browser.run({ _tag: "CloseOverlay" })
+			const second = browser.state().profiles.find((each) => each.id !== first)!
+			if (browser.state().activeProfileId !== second.id) {
+				browser.run({ _tag: "SelectProfile", id: second.id })
+			}
+			yield* publish
+
+			expect(browser.state().nowPlaying[0]?.profileId).toBe(first)
+			yield* play.expect(stack).toHaveAttribute("data-cross-profile", "true")
+			yield* play.expect(player("Private Track")).toHaveAttribute("data-cross-profile", "true")
+			yield* play.click(HtmlLocator.role("button", { name: "Pause" }))
+			yield* publish
+			expect(pausedInFrames(memory.scripts, songPage)).toBe(true)
+
+			// Returning to the profile that owns the media clears the cross-profile marker.
+			browser.run({ _tag: "SelectProfile", id: first })
+			yield* publish
+			yield* play.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
 		}),
 	))
