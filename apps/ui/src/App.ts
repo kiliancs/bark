@@ -1027,6 +1027,7 @@ const Sidebar = (h: H, model: AppModel) => {
 					key: "media-players",
 					props: {
 						players: browser.nowPlaying,
+						activeProfileId: browser.activeProfileId,
 						pictureInPicture:
 							supports(browser, "PictureInPicture") &&
 							browser.sidebarWidth >= SIDEBAR_NARROW_BELOW,
