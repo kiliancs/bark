@@ -54,14 +54,16 @@ const isOpen = (browser: BrowserState | null) => hasOverlay(browser, "Shortcuts"
 const shownOf = (model: ShortcutsModel) => (isOpen(model.browser) ? model.browser : model.leaving)
 
 const Row = (h: H, row: ShortcutRow, mac: boolean) =>
-	h.li
-		.class("palette-row", "shortcuts-row")
-		.children(
-			h.span.class("palette-title").children(row.title),
-			h.span
-				.class("palette-keys")
-				.children(displayKeys(row.keys, mac).map((key) => h.kbd.children(key))),
-		)
+	h.li.class("palette-row", "shortcuts-row").children(
+		h.span.class("palette-title").children(row.title),
+		h.span.class("palette-keys").children(
+			displayKeys(row.keys, mac).map((key) => h.kbd.children(key)),
+			row.altKeys && [
+				h.span.class("shortcuts-or").children("or"),
+				...displayKeys(row.altKeys, mac).map((key) => h.kbd.children(key)),
+			],
+		),
+	)
 
 const Section = (h: H, section: ShortcutSection, mac: boolean) =>
 	h.section

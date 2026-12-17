@@ -785,6 +785,22 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			if (next !== undefined) selectProfile(next)
 		}
 		/**
+		 * Switches to the profile at `index` in the sidebar's order and opens the New Tab palette (`⌃⌥1` to `⌃⌥9`).
+		 */
+		const openNewTabInProfileAt = (index: number) => {
+			const next = profiles[index]
+			if (next === undefined) return
+			const switching = next !== profile
+			window.show()
+			window.focus()
+			if (switching) {
+				selectProfile(next)
+				openOverlay(Overlay.cases.Palette.make({ mode: "NewTab" }))
+			} else {
+				openPalette("NewTab")
+			}
+		}
+		/**
 		 * The tab switcher (⌃⇥) while ⌃ is held: the tabs it goes through (`recent-tabs.ts`), the card selected,
 		 * and whether its panel shows yet. A tap switches before it does.
 		 */
@@ -826,6 +842,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				for (let n = 1; n <= 9; n++) {
 					bind("⌘" + n, "Always", () => selectTabAt(n === 9 ? -1 : n - 1))
 					bind("⌃" + n, "Always", () => selectProfileAt(n - 1))
+					bind("⌃⌥" + n, "Always", () => openNewTabInProfileAt(n - 1))
 				}
 				// A split's panes, only while one is on screen: otherwise the keys are the page's.
 				if (splitKeysBound)
@@ -8985,6 +9002,19 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					Match.when("TabInFront", () => open(url, true)),
 					Match.exhaustive,
 				)
+			const navigateHistory = (target: Page, direction: "Back" | "Forward", open?: OpenTab) => {
+				if (target.isDestroyed()) return
+				Match.value(direction).pipe(
+					Match.when("Back", () => {
+						if (open !== undefined) goBackIn(open, true)
+						else if (target.canGoBack()) target.goBack()
+					}),
+					Match.when("Forward", () => {
+						if (target.canGoForward()) target.goForward()
+					}),
+					Match.exhaustive,
+				)
+			}
 			// Peek, a Little Arc and a side panel are no tab's: a click there opens a tab, as their links do,
 			// a web page only, as from a tab.
 			if (id === undefined) {
@@ -8993,6 +9023,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						void pagePointed.set(page, top === true ? (webAddress(url)?.href ?? "") : ""),
 					// Peek, a Little Arc and a side panel are never watched for redirects.
 					Gesture: () => undefined,
+					NavigateHistory: ({ direction }) => {
+						const inPeek = Overlay.guards.Peek(overlay) && peek?.view.page === page
+						const inLittleArc = [...littleArcs.values()].some(
+							(little) => little.view.page === page,
+						)
+						if (inPeek || inLittleArc) navigateHistory(page, direction)
+					},
 					Click: ({ url, keys, top }) => {
 						const address = webAddress(url)?.href
 						const opener = linkOpeners.get(page)
@@ -9027,6 +9064,15 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				Gesture: () => {
 					const open = tabs.get(id)
 					if (open !== undefined) redirectWatches.delete(open)
+				},
+				NavigateHistory: ({ direction }) => {
+					const open = tabs.get(id)
+					if (
+						open !== undefined &&
+						isShown(id) &&
+						(overlay === null || Overlay.guards.PermissionPrompt(overlay))
+					)
+						navigateHistory(page, direction, open)
 				},
 				Click: ({ url, keys }) => {
 					const open = tabs.get(id)
@@ -9803,6 +9849,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			select,
 			selectTabAt,
 			selectProfileAt,
+			openNewTabInProfileAt,
 			/** An agent's close: its tabs stay out of the ones ⇧⌘T brings back. */
 			close: (id: TabId) => close(id, false),
 			move,

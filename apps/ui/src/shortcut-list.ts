@@ -18,6 +18,8 @@ export interface ShortcutRow {
 	readonly title: string
 	/** The keys, one chip each: `⇧⌘C` is three. Empty for an action the user left without. */
 	readonly keys: ReadonlyArray<string>
+	/** Alternate shortcut keys shown beside `keys` (e.g. `⌫` for Back). */
+	readonly altKeys?: ReadonlyArray<string>
 	/** The action the keys run, which a host that cannot run it leaves out. The numbered rows have none. */
 	readonly action?: ActionId
 }
@@ -27,8 +29,11 @@ export interface ShortcutSection {
 	readonly rows: ReadonlyArray<ShortcutRow>
 }
 
-/** What each section lists, in its order: an action, or a numbered row, which is no action. */
-type Entry = ActionId | { readonly title: string; readonly keys: ReadonlyArray<string> }
+/** What each section lists, in its order: an action (optionally with altKeys), or a numbered row. */
+type Entry =
+	| ActionId
+	| { readonly action: ActionId; readonly altKeys: ReadonlyArray<string> }
+	| { readonly title: string; readonly keys: ReadonlyArray<string> }
 
 const LAYOUT: ReadonlyArray<{ readonly title: string; readonly entries: ReadonlyArray<Entry> }> = [
 	{
@@ -67,8 +72,8 @@ const LAYOUT: ReadonlyArray<{ readonly title: string; readonly entries: Readonly
 			"Reload",
 			"ReloadWithoutCache",
 			"ClearCacheAndReload",
-			"GoBack",
-			"GoForward",
+			{ action: "GoBack", altKeys: ["⌫"] },
+			{ action: "GoForward", altKeys: ["⇧", "⌫"] },
 			"FindInPage",
 			"FindNext",
 			"FindPrevious",
@@ -91,6 +96,7 @@ const LAYOUT: ReadonlyArray<{ readonly title: string; readonly entries: Readonly
 			"NextProfile",
 			"PreviousProfile",
 			{ title: "Go to Profile 1 to 9", keys: ["⌃", "1–9"] },
+			{ title: "New Tab in Profile 1 to 9", keys: ["⌃", "⌥", "1–9"] },
 			"NewPrivateProfile",
 			"OpenUiDevTools",
 			"ShowShortcuts",
@@ -101,9 +107,14 @@ const LAYOUT: ReadonlyArray<{ readonly title: string; readonly entries: Readonly
 	},
 ]
 
-const rowOf = (id: ActionId, bindings: KeyBindings): ShortcutRow => ({
+const rowOf = (
+	id: ActionId,
+	bindings: KeyBindings,
+	altKeys?: ReadonlyArray<string>,
+): ShortcutRow => ({
 	title: actionOf(id).title.replace(/…$/, ""),
 	keys: Array.from(shortcutOf(id, bindings) ?? ""),
+	...(altKeys === undefined ? {} : { altKeys }),
 	action: id,
 })
 
@@ -118,8 +129,11 @@ const shortcutSections = (
 	LAYOUT.map((section) => ({
 		title: section.title,
 		rows: section.entries.flatMap((entry) => {
-			if (typeof entry !== "string") return [entry]
-			const row = rowOf(entry, bindings)
+			if (typeof entry !== "string" && !("action" in entry)) return [entry]
+			const row =
+				typeof entry === "string"
+					? rowOf(entry, bindings)
+					: rowOf(entry.action, bindings, entry.altKeys)
 			return all || row.keys.length > 0 ? [row] : []
 		}),
 	}))

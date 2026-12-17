@@ -28,6 +28,7 @@ const recipes = new Map<string, Attributes>(
 			foreground: "muted",
 		},
 		"shortcuts-row": { justify: "between", height: 36, size: 13, hover: "key" },
+		"shortcuts-or": { inset: [0, 2, 0, 2], size: 11, foreground: "muted" },
 		"archive-after": { layout: "row", gap: 10, inset: [9, 16, 8, 16], size: 12 },
 		"archive-after-label": { expand: true, foreground: "muted" },
 		"archive-after-choices": { layout: "row", gap: 2, padding: 3, radius: 10, background: "key" },

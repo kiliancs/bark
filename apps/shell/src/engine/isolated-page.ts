@@ -12,11 +12,17 @@
  * installed by source: keep it self-contained, as `installLinks` is.
  */
 import { LINK_EDGE_BAND } from "@bark/protocol"
+import { installBackspaceNavigation } from "./backspace-navigation.ts"
 import { installLinks } from "./link-page.ts"
 import { splitLinkScript } from "./split-link-page.ts"
 
 /** Each script of this world, as a call with `post(channel, payload)` in scope. */
-const installers = [`(${installLinks.toString()})()(post)`, splitLinkScript("post", LINK_EDGE_BAND)]
+const installers = [
+	`(${installLinks.toString()})()(post)`,
+	splitLinkScript("post", LINK_EDGE_BAND),
+	`(${installBackspaceNavigation.toString()})` +
+		`(window, document, (direction) => post("link", { _tag: "NavigateHistory", direction }))`,
+]
 
 /** The world's scripts, saying what they say through `line`, a function of `(channel, payload)`. */
 export const isolatedScript = (line: string) =>
