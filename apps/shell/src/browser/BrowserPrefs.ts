@@ -182,6 +182,7 @@ export class BrowserPrefs extends Context.Service<BrowserPrefs>()("bark/browser/
 				if (changeLayout({ appIcon: icon })) showAppIcon()
 			},
 			SetConfirmQuit: ({ confirm }) => void changeLayout({ confirmQuit: confirm }),
+			SetCompactSidebar: ({ compact }) => void changeLayout({ compactSidebar: compact }),
 		} satisfies CommandHandlers<
 			| "SetSearchEngine"
 			| "AddSiteSearch"
@@ -191,6 +192,7 @@ export class BrowserPrefs extends Context.Service<BrowserPrefs>()("bark/browser/
 			| "SetWindowButtonsShown"
 			| "SetAppIcon"
 			| "SetConfirmQuit"
+			| "SetCompactSidebar"
 		>
 
 		return {
@@ -220,8 +222,10 @@ export class BrowserPrefs extends Context.Service<BrowserPrefs>()("bark/browser/
 				const layout = prefs()
 				return {
 					sidebarVisible: layout.sidebarVisible,
+					sidebarMode: layout.sidebarMode,
+					compactSidebar: layout.compactSidebar,
 					sidebarFloats: desktop.floatsSidebar,
-					pageSquare: squarePage(fullScreen, layout.sidebarVisible),
+					pageSquare: squarePage(fullScreen, layout.sidebarVisible, layout.sidebarMode),
 					sidebarWidth: layout.sidebarWidth,
 					addressBar: layout.addressBar,
 					appearance: appearance(),

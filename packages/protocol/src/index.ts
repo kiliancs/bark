@@ -376,9 +376,13 @@ export {
 	SIDEBAR_ANIMATION_MS,
 	SIDEBAR_MAX_WIDTH,
 	SIDEBAR_MIN_WIDTH,
+	SIDEBAR_MINIMAL_WIDTH,
 	SIDEBAR_NARROW_BELOW,
 	SIDEBAR_SNAP_WIDTH,
 	SIDEBAR_WIDTH,
+	SidebarMode,
+	nextSidebarMode,
+	sidebarLeftOf,
 } from "./sidebar.ts"
 export {
 	FLOATING_EDGE,

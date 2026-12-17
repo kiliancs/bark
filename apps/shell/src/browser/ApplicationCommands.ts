@@ -111,7 +111,7 @@ export class ApplicationCommands extends Context.Service<ApplicationCommands>()(
 				InstallCommandLineTool: installCommandLineTool,
 				MakeDefaultBrowser: makeDefaultBrowser,
 				CheckForUpdates: () => {
-					if (!prefs().sidebarVisible) sidebar.toggle()
+					if (!prefs().sidebarVisible) sidebar.setMode("Visible")
 					updater.check()
 				},
 				RestartToUpdate: () => afterAskingAboutDownloads(updater.restart),
@@ -128,6 +128,7 @@ export class ApplicationCommands extends Context.Service<ApplicationCommands>()(
 			} satisfies Partial<ActionHandlers>
 			const commands = {
 				...browserPrefs.commands,
+				SetSidebarMode: ({ mode }) => sidebar.setMode(mode),
 				CloseOverlay: overlays.close,
 				FinishedOverlayExit: overlays.finishExit,
 				StartedIntro: startedIntro,

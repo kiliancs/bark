@@ -10,6 +10,7 @@ import {
 } from "./Styles.ts"
 import { sidebarFavoriteWidth } from "../favorites-grid.ts"
 import { sitePaint } from "../site-paint.ts"
+import { testBrowser } from "../test-shell.ts"
 import { shownWindowOpacity } from "../theme.ts"
 
 it("resolves Bark tokens and caches by both native parent and local style", () => {
@@ -604,4 +605,37 @@ it("caches sibling extension badges separately by data-color", () => {
 	)
 	expect(first.attrs.fill).toBe("#cc2233")
 	expect(second.attrs.fill).toBe("#118844")
+})
+
+it("sizes Minimal sidebar rail and TopBar offset, and shrinks compact tab rows", () => {
+	const minimalState = {
+		...testBrowser,
+		addressBar: "TopBar" as const,
+		sidebarVisible: false,
+		sidebarMode: "Minimal" as const,
+		windowButtons: "System" as const,
+	}
+	const compute = compileStyles(styleEnvironment(minimalState))
+	const part = (name: string, tag = "div") => ({ tag, attrs: new Map([["class", name]]) })
+
+	const topBar = compute(part("top-bar", "header"))
+	expect(topBar.attrs.left).toBe("56")
+	expect(topBar.attrs["padding-left"]).toBe("24")
+	sidebarGeometry(["top-bar"], topBar.attrs, 260)
+	expect(topBar.attrs.left).toBe("56")
+
+	const railAttrs = { ...compute(part("sidebar minimal", "aside")).attrs }
+	sidebarGeometry(["sidebar", "minimal"], railAttrs, 260)
+	expect(railAttrs.width).toBe("56")
+
+	const floatingAttrs = { ...compute(part("sidebar floating", "aside")).attrs }
+	sidebarGeometry(["sidebar", "floating"], floatingAttrs, 260)
+	expect(floatingAttrs.width).toBe("260")
+
+	expect(compute(part("sidebar-edge")).attrs.hidden).toBe("1")
+
+	const compactSidebar = compute(part("sidebar compact", "aside"))
+	const compactTab = compute(part("tab", "li"), compactSidebar)
+	expect(compactTab.attrs.height).toBe("30")
+	expect(compactTab.attrs.radius).toBe("7")
 })
