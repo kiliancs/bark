@@ -62,6 +62,7 @@ export interface LinkRoutingOptions {
 	/** Opens `url` in Chromium if its site is one Chromium has; whether it did. */
 	readonly routeToChromium: (url: string) => boolean
 	readonly searchEngine: () => Parameters<typeof resolvesToAddress>[1]
+	readonly routeInApp?: (url: string, owner: Profile) => Profile | null
 }
 
 export const makeLinkRouting = (options: LinkRoutingOptions) => {
@@ -178,6 +179,8 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 		const profile = options.profile()
 		if (profile.private || search || !resolvesToAddress(input, options.searchEngine()))
 			return void options.openTab(profile, url, true, "Today")
+		const ruleRouted = options.routeInApp?.(url, profile) ?? null
+		if (ruleRouted !== null) return openRoutedTab(ruleRouted, url)
 		const routed = routedProfile(routing.get().routes, parsedHref(url), profile.id, isRoutable)
 		const owner = routed === null ? undefined : routableProfile(routed)
 		if (owner !== undefined) return openRoutedTab(owner, url)
@@ -207,6 +210,12 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 			stopWatching(open)
 			const url = options.resolve(input)
 			if (open.profile === options.profile() && options.routeToChromium(url)) return
+			const routed = options.routeInApp?.(url, open.profile) ?? null
+			if (routed !== null) {
+				options.openTab(routed, url, true, "Today")
+				options.selectProfile(routed)
+				return
+			}
 			options.navigate(open, url)
 		},
 		OpenTab: ({ input, search }) => openInput(input, search === true),

@@ -481,5 +481,24 @@ export {
 	popupPolicySummary,
 	popupUrlLabel,
 } from "./popups.ts"
+export {
+	DEFAULT_EXTERNAL_LINK_POLICY,
+	ExternalLinkPolicy,
+	ExternalLinkSource,
+	LinkDecision,
+	matchesPattern,
+	matchRoutingRule,
+	normalizeHost,
+	normalizePathPrefix,
+	OpenTarget,
+	patternFromUrl,
+	PendingExternalLink,
+	PendingLinkId,
+	RouteAction,
+	RoutingRule,
+	RoutingRuleId,
+	RuleScope,
+	UrlPattern,
+} from "./routing.ts"
 
 

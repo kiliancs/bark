@@ -170,6 +170,8 @@ export const Overlay = Schema.TaggedUnion({
 	 * `BrowserState.enginePrompt` says for which site.
 	 */
 	EnginePrompt: {},
+	/** An external link waiting for approval or a profile choice (`BrowserState.pendingLink`). */
+	LinkGate: {},
 	/**
 	 * A tab is being dragged from the sidebar, and the page takes it into Split View (`split-drop.ts`):
 	 * `target` is where it would land if let go now, which the page shows. Unlike the others it covers

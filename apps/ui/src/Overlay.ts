@@ -18,6 +18,7 @@ import { Feedback } from "./Feedback.ts"
 import { FindBar } from "./FindBar.ts"
 import { FolderPreview } from "./FolderPreview.ts"
 import { Intro } from "./Intro.ts"
+import { LinkGate } from "./LinkGate.ts"
 import { Menu } from "./Menu.ts"
 import { NewMenu } from "./NewMenu.ts"
 import { Palette } from "./Palette.ts"
@@ -67,6 +68,7 @@ export const Overlay = barkScreen({
 				PermissionPrompt(h, {}),
 				EnginePrompt(h, {}),
 				SignIn(h, {}),
+				LinkGate(h, {}),
 				Menu(h, {}),
 				SplitDrop(h, {}),
 				!h.props.nativeToasts && Toast(h, {}),
