@@ -148,10 +148,10 @@ export const appMenuOf = (
 		})
 	const menus: ReadonlyArray<NativeMenu> = [
 		{
-			title: "Bark",
+			title: "Kark",
 			special: "app",
 			items: [
-				role("about", "About Bark"),
+				role("about", "About Kark"),
 				...item("CheckForUpdates"),
 				...item("RestartToUpdate"),
 				separator,
@@ -162,12 +162,12 @@ export const appMenuOf = (
 				separator,
 				role("services", "Services"),
 				separator,
-				role("hide", "Hide Bark", "⌘H"),
+				role("hide", "Hide Kark", "⌘H"),
 				role("hideOthers", "Hide Others", "⌥⌘H"),
 				role("unhide", "Show All"),
 				separator,
 				// Not straight to `terminate:` unasked: ⌘Q asks first, as Arc does (`Leaving` in `AppHost.swift`).
-				role("quit", "Quit Bark", "⌘Q"),
+				role("quit", "Quit Kark", "⌘Q"),
 			],
 		},
 		{

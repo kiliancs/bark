@@ -107,7 +107,7 @@ describe("The macOS menu bar", () => {
 					const state = browser.state()
 					const menus = appMenuOf(state)
 					expect(menus.map(({ title }) => title)).toEqual([
-						"Bark",
+						"Kark",
 						"File",
 						"Edit",
 						"View",

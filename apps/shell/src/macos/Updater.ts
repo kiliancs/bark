@@ -104,7 +104,7 @@ class UpdateFailed extends Data.TaggedError("UpdateFailed")<{ readonly message: 
 export const INSTALL_SCRIPT = String.raw`
 hold=0
 if [ -n "$5" ] && [ -n "$6" ]; then hold="$6"; fi
-stage="$(dirname "$3")/.Bark-update-$$"
+stage="$(dirname "$3")/.Kark-update-$$"
 left() {
   if [ "$4" = 1 ]; then open "$3"; fi
   if [ "$hold" != 0 ]; then rm -rf "$5"; fi
@@ -122,7 +122,7 @@ mkdir "$stage" || exit 1
 next="$2"
 volume="$(stat -f %d "$stage")"
 if [ -z "$volume" ] || [ "$(stat -f %d "$2")" != "$volume" ]; then
-  next="$stage/Bark.app"
+  next="$stage/Kark.app"
   ditto "$2" "$next" || { rm -rf "$stage"; exit 1; }
 fi
 helpers=0
@@ -278,7 +278,7 @@ export const MacUpdater = Layer.effect(
 				const unpacked = join(UPDATES_DIR, `Bark-${version}`)
 				yield* run("The update could not be unpacked", "/usr/bin/ditto", ["-x", "-k", zip, unpacked])
 				yield* fs.remove(zip)
-				return join(unpacked, "Bark.app")
+				return join(unpacked, "Kark.app")
 			})
 
 		/** Patches that did not work out: each is tried once, and the zip taken from then on. */
@@ -313,7 +313,7 @@ export const MacUpdater = Layer.effect(
 				)
 				if (size !== patch.size || hash.digest("hex") !== patch.sha256)
 					return yield* new UpdateFailed({ message: "The patch did not arrive whole" })
-				const next = join(UPDATES_DIR, `Bark-${version}`, "Bark.app")
+				const next = join(UPDATES_DIR, `Bark-${version}`, "Kark.app")
 				yield* fs.makeDirectory(dirname(next))
 				yield* run("The patch could not be applied", process.execPath, [
 					APPLY_PATCH,
