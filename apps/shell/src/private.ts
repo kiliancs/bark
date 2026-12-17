@@ -80,6 +80,7 @@ export const agentView = (state: BrowserState, hidden: PrivateParts): BrowserSta
 		tabs: [],
 		activeTabId: null,
 		autoplayOverrides: [],
+		popupOverrides: [],
 		mods: [],
 		extensions: [],
 		overlay: null,

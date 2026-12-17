@@ -24,6 +24,13 @@ import {
 	autoplayPolicyLabel,
 	autoplayPolicySummary,
 	DEFAULT_AUTOPLAY_POLICY,
+	DEFAULT_POPUP_POLICY,
+	POPUP_POLICIES,
+	PopupPolicy,
+	popupOriginLabel,
+	popupPolicyDescription,
+	popupPolicyLabel,
+	popupPolicySummary,
 	type BlockingSubscription,
 	ARCHIVE_AFTER,
 	MEMORY_SAVER,
@@ -210,6 +217,7 @@ const ENGINE_CHOICES: ReadonlyArray<{ readonly name: SearchEngine["_tag"]; reado
 ]
 const isEngineName = Schema.is(Schema.Literals(ENGINE_CHOICES.map(({ name }) => name)))
 const isAutoplayPolicy = Schema.is(AutoplayPolicy)
+const isPopupPolicy = Schema.is(PopupPolicy)
 
 const ExtensionPage = Schema.Literals(["Store", "Library", "Chrome"])
 const storeDefaults = {
@@ -266,6 +274,9 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
 	ChangedSiteAutoplay: { origin: Schema.String, policy: Schema.String },
 	ClickedResetSiteAutoplay: { origin: Schema.String },
+	ClickedPopupPolicy: { policy: PopupPolicy },
+	ChangedSitePopups: { origin: Schema.String, policy: Schema.String },
+	ClickedResetSitePopups: { origin: Schema.String },
 	ClickedBetaUpdates: { enabled: Schema.Boolean },
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
@@ -2142,9 +2153,54 @@ const AutoplayGroup = (h: H, browser: BrowserState) => {
 	])
 }
 
+const PopupsGroup = (h: H, browser: BrowserState) => {
+	const popupPolicy = browser.popupPolicy ?? DEFAULT_POPUP_POLICY
+	const popupOverrides = browser.popupOverrides ?? []
+	return Group(h, "Pop-ups and Redirects", [
+		Row(
+			h,
+			"Default for all websites",
+			popupPolicyDescription(popupPolicy),
+			Segmented(
+				h,
+				"Default pop-up policy",
+				POPUP_POLICIES.map((policy) => ({ value: policy, label: popupPolicyLabel(policy) })),
+				popupPolicy,
+				(policy) => SettingsMessage.ClickedPopupPolicy({ policy }),
+			),
+		),
+		...popupOverrides.map(({ origin, policy }) => {
+			const site = popupOriginLabel(origin)
+			return Row(h, site, popupPolicySummary(policy), [
+				h.select
+					.class("settings-select")
+					.attr("aria-label", `Pop-ups for ${site}`)
+					.value(policy)
+					.on("change", ({ value }) =>
+						SettingsMessage.ChangedSitePopups({ origin, policy: value }),
+					)
+					.children(
+						POPUP_POLICIES.map((choice) =>
+							h.option
+								.attr("value", choice)
+								.selected(choice === policy)
+								.children(popupPolicyLabel(choice)),
+						),
+					),
+				h.button
+					.class("settings-button", "quiet")
+					.attr("type", "button")
+					.on("click", SettingsMessage.ClickedResetSitePopups({ origin }))
+					.children("Reset"),
+			])
+		}),
+	])
+}
+
 const Privacy = (h: H, browser: BrowserState, model: SettingsModel) => [
 	BlockingGroup(h, browser),
 	AutoplayGroup(h, browser),
+	PopupsGroup(h, browser),
 	UsageGroup(h, browser),
 	BrowsingDataGroup(h, browser, model),
 ]
@@ -2706,6 +2762,16 @@ export const SettingsNoDeps = SettingsDef.make({
 				: $.model,
 		ClickedResetSiteAutoplay: ($, { origin }) =>
 			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
+		ClickedPopupPolicy: ($, { policy }) =>
+			($.model.browser?.popupPolicy ?? DEFAULT_POPUP_POLICY) === policy
+				? $.model
+				: $.run(send(ShellCommand.cases.SetPopupPolicy.make({ policy }))),
+		ChangedSitePopups: ($, { origin, policy }) =>
+			isPopupPolicy(policy)
+				? $.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy })))
+				: $.model,
+		ClickedResetSitePopups: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy: null }))),
 		ClickedConfirmQuit: ($, { confirm }) =>
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),
 		ClickedDarkenInDarkAppearance: ($, { enabled }) =>

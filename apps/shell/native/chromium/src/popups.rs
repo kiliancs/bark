@@ -181,21 +181,23 @@ pub(crate) fn before_popup(
     popup_id: i32,
     target_url: Option<&CefString>,
     disposition: WindowOpenDisposition,
+    user_gesture: bool,
     features: Option<&PopupFeatures>,
     window_info: Option<&mut WindowInfo>,
     client: Option<&mut Option<Client>>,
 ) -> i32 {
     let url = target_url.map(text).unwrap_or_default();
     let scheme = url.split(':').next().unwrap_or_default().to_lowercase();
-    let windowed = wants_window(disposition, features)
+    let windowed = user_gesture
+        && wants_window(disposition, features)
         && ["https", "http", "about"].contains(&scheme.as_str());
     let (Some(info), Some(client), true) = (window_info, client, windowed) else {
-        // A popup the page cannot have as a window is a tab in front.
+        // A popup the page cannot have as a window is a tab in front, or blocked by the shell when unactivated.
         let disposition = elsewhere(disposition).unwrap_or("ForegroundTab");
         emit(
             "Open",
             opener,
-            json!({ "url": url, "disposition": disposition }),
+            json!({ "url": url, "disposition": disposition, "userGesture": user_gesture }),
         );
         return 1;
     };
@@ -390,7 +392,7 @@ wrap_life_span_handler! {
             target_url: Option<&CefString>,
             _target_frame_name: Option<&CefString>,
             target_disposition: WindowOpenDisposition,
-            _user_gesture: ::std::os::raw::c_int,
+            user_gesture: ::std::os::raw::c_int,
             popup_features: Option<&PopupFeatures>,
             window_info: Option<&mut WindowInfo>,
             client: Option<&mut Option<Client>>,
@@ -409,6 +411,7 @@ wrap_life_span_handler! {
                 popup_id,
                 target_url,
                 target_disposition,
+                user_gesture != 0,
                 popup_features,
                 window_info,
                 client,

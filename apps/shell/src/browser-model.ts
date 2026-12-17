@@ -15,6 +15,7 @@ import {
 	type FrameMedia,
 	type MediaReport,
 	type PageProblem,
+	type PopupOverride,
 	type ProfileIcon,
 	type ProfileId,
 	type TabId,
@@ -30,6 +31,7 @@ import { AUTOPLAY_OVERRIDES_FILE } from "./autoplay.ts"
 import { savedBoosts } from "./boosts.ts"
 import type { HostWindow, Page, PageHistory, Session, View } from "@bark/engine"
 import type { Decision } from "./permissions.ts"
+import { POPUP_OVERRIDES_FILE } from "./popups.ts"
 import type { BrowserAction, SidebarState } from "@bark/browser-state"
 import { type DarkSiteSetting, savedDarkSites, savedLiveFolders, savedPinnedExtensions } from "./saved.ts"
 import type { Pin } from "./pinned-page.ts"
@@ -55,7 +57,7 @@ export interface Profile extends SidebarState {
 	pinnedCollapsed: boolean
 	/**
 	 * Where its files are: `sidebar.json`, `extensions.json`, `site-permissions.json`, `autoplay.json`,
-	 * `boosts.json`, `Extensions/`.
+	 * `popups.json`, `boosts.json`, `Extensions/`.
 	 */
 	readonly dir: string
 	/** Its cookies, storage and extensions, in the engine. */
@@ -71,6 +73,8 @@ export interface Profile extends SidebarState {
 	decisions: ReadonlyArray<Decision>
 	/** Per-origin autoplay overrides (`autoplay.ts`), kept apart from site permissions. */
 	autoplayOverrides: ReadonlyArray<AutoplayOverride>
+	/** Per-origin pop-up overrides (`popups.ts`), kept apart from site permissions. */
+	popupOverrides: ReadonlyArray<PopupOverride>
 	/** The profile's Bark extensions and their running feeds. */
 	readonly mods: ModHost
 	/** What the user changed about sites for themselves (`boosts.ts`). */
@@ -111,6 +115,8 @@ export const liveFoldersFile = (profile: Profile) => join(profile.dir, savedLive
 export const sitePermissionsFile = (profile: Profile) => join(profile.dir, "site-permissions.json")
 /** Per-origin autoplay overrides (`autoplay.ts`). */
 export const autoplayOverridesFile = (profile: Profile) => join(profile.dir, AUTOPLAY_OVERRIDES_FILE)
+/** Per-origin pop-up overrides (`popups.ts`). */
+export const popupOverridesFile = (profile: Profile) => join(profile.dir, POPUP_OVERRIDES_FILE)
 export const boostsFile = (profile: Profile) => join(profile.dir, savedBoosts.name)
 export const darkSitesFile = (profile: Profile) => join(profile.dir, savedDarkSites.name)
 
@@ -121,6 +127,7 @@ export interface SavedProfile {
 	readonly pinned: Option.Option<ReadonlySet<string>>
 	readonly decisions: ReadonlyArray<Decision>
 	readonly autoplayOverrides: ReadonlyArray<AutoplayOverride>
+	readonly popupOverrides: ReadonlyArray<PopupOverride>
 	readonly history: ReadonlyArray<HistoryEntry>
 	readonly palette: PaletteMemory
 	readonly mods: ReadonlyArray<SavedMod>
@@ -135,6 +142,7 @@ export const NOTHING_SAVED: SavedProfile = {
 	pinned: Option.some(new Set()),
 	decisions: [],
 	autoplayOverrides: [],
+	popupOverrides: [],
 	history: [],
 	palette: EMPTY_PALETTE_MEMORY,
 	boosts: [],

@@ -108,6 +108,7 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 	const browser = model.browser
 	const tab = activeTab(browser)
 	const controlling = hasOverlay(browser, "SiteControls")
+	const blockedPopups = browser?.site?.blockedPopups?.length ?? 0
 	return h.header.class("unified-bar").children(
 		h.div.class("unified-bar-start").children(AppMenus(h), ...NavButtons(h, browser)),
 		h.div
@@ -121,6 +122,7 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 					h.div
 						.class("unified-address-end")
 						.children(
+							tab !== undefined && blockedPopups > 0 && PopupBlockedBadge(h, blockedPopups),
 							tab !== undefined && CopyLinkButton(h, model.copiedLink, "unified-copy"),
 							ReloadButton(h, model, "address-button"),
 						),
@@ -305,6 +307,17 @@ const CopyLinkButton = (h: H, copied: boolean, extra: string | false = false) =>
 		.on("click", AppMessage.ClickedCopyLink())
 		.children(Icon(h, copied ? "check" : "link"), copied && Spark(h))
 
+/** Subtle indicator in the address bar when the active page had pop-ups blocked; opens Site Controls. */
+const PopupBlockedBadge = (h: H, count: number) =>
+	h.button
+		.class("address-button", "address-popup-badge")
+		.attrs({
+			"aria-label": count === 1 ? "1 pop-up blocked" : `${count} pop-ups blocked`,
+			title: count === 1 ? "1 pop-up blocked" : `${count} pop-ups blocked`,
+		})
+		.on("click", AppMessage.ClickedSiteControls())
+		.children(Icon(h, "duplicate"), h.span.class("address-popup-count").children(String(count)))
+
 /** The sliders, which open the site controls with their arrow pointing at it. */
 const SiteControlsOpener = (h: H, controlling: boolean) =>
 	h.button
@@ -318,14 +331,19 @@ const SiteControlsOpener = (h: H, controlling: boolean) =>
 		.on("click", AppMessage.ClickedSiteControls())
 		.children(Icon(h, "sliders"))
 
-/** Copy link and the site controls, at the address's right end, shown while the pointer is over it. */
+/** Copy link, blocked-popup badge when present, and the site controls, at the address's right end. */
 const AddressActions = (h: H, model: AppModel) => {
 	const controlling = hasOverlay(model.browser, "SiteControls")
+	const blockedPopups = model.browser?.site?.blockedPopups?.length ?? 0
 	return (
 		activeTab(model.browser) !== undefined &&
 		h.div
-			.class("address-actions", controlling && "open")
-			.children(CopyLinkButton(h, model.copiedLink), SiteControlsOpener(h, controlling))
+			.class("address-actions", (controlling || blockedPopups > 0) && "open")
+			.children(
+				blockedPopups > 0 && PopupBlockedBadge(h, blockedPopups),
+				CopyLinkButton(h, model.copiedLink),
+				SiteControlsOpener(h, controlling),
+			)
 	)
 }
 

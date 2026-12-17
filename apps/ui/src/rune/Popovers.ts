@@ -107,6 +107,44 @@ const recipes = new Map(
 			foreground: "muted",
 			hover: "tile",
 		},
+		"site-blocked-popups": { gap: 6, inset: [8, 8, 8, 8], radius: 12, background: "well" },
+		"site-blocked-popups-head": { ...row, justify: "between", gap: 8 },
+		"site-blocked-popups-dismiss": {
+			...centred,
+			height: 20,
+			inset: [0, 6, 0, 6],
+			radius: 6,
+			size: 11,
+			weight: 550,
+			foreground: "muted",
+			hover: "tile",
+			hoverForeground: "text",
+		},
+		"site-blocked-popups-list": { gap: 3 },
+		"site-blocked-popup-item": {
+			...row,
+			gap: 6,
+			inset: [6, 8, 6, 8],
+			radius: 8,
+			background: "tile",
+			hover: "tile-hover",
+			size: 12,
+			foreground: "text",
+		},
+		"site-blocked-popup-url": { expand: true },
+		"site-blocked-popup-count": { size: 11, foreground: "muted", numeric: "tabular" },
+		"site-blocked-popup-open": { size: 11, weight: 600, foreground: "on" },
+		"site-blocked-popups-allow": {
+			...centred,
+			inset: [6, 8, 6, 8],
+			radius: 8,
+			background: "tile",
+			hover: "on",
+			hoverForeground: "on-glyph",
+			size: 12,
+			weight: 560,
+			foreground: "text",
+		},
 		"site-zoom": { ...row, gap: 6 },
 		"site-round": {
 			...centred,
@@ -429,7 +467,13 @@ export function popoverStyle(
 	}
 	if (has("site-round")) a.anchor = "1"
 	if (has("site-autoplay") && has("disabled")) a.opacity = "0.45"
-	if (has("site-autoplay-choices")) a.columns = "3"
+	if (has("site-autoplay-choices")) a.columns = has("site-popups-choices") ? "2" : "3"
+	if (has("site-blocked-popups"))
+		Object.assign(a, { fill: "blocked@0.1", ring: "blocked@0.24", ringWidth: "1" })
+	if (has("site-heading") && parent?.has("site-blocked-popups-head"))
+		Object.assign(a, { "margin-top": "0", "margin-bottom": "0", color: "blocked" })
+	if (has("site-blocked-popups-list")) Object.assign(a, { maxHeight: "132", scroll: "1" })
+	if (has("site-blocked-popup-url")) Object.assign(a, { line: "1", shrink: "1" })
 	if (has("site-autoplay-choice")) {
 		if (has("inherited"))
 			Object.assign(a, { fill: "tile", color: "ink-text", ring: "ink-line", ringWidth: "1" })

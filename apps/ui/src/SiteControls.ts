@@ -17,6 +17,7 @@ import {
 	AUTOPLAY_POLICIES,
 	type AutoplayPolicy,
 	autoplayPolicyLabel,
+	BlockedPopupId,
 	BOOST_COLORS,
 	BOOST_FONTS,
 	BOOST_TINTS,
@@ -28,8 +29,13 @@ import {
 	BoostTint,
 	BrowserState,
 	DEFAULT_AUTOPLAY_POLICY,
+	DEFAULT_POPUP_POLICY,
 	hasOverlay,
 	type Extension,
+	POPUP_POLICIES,
+	PopupPolicy,
+	popupPolicyLabel,
+	popupUrlLabel,
 	privateOnScreen,
 	securityOf,
 	nextPermissionSetting,
@@ -79,6 +85,11 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedPermission: { permission: SitePermission },
 	ClickedAutoplay: { policy: Schema.Literals(["Allow", "BlockAudio", "BlockAll"]) },
 	ClickedResetAutoplay: {},
+	ClickedPopups: { policy: PopupPolicy },
+	ClickedResetPopups: {},
+	ClickedOpenBlockedPopup: { id: BlockedPopupId },
+	ClickedAllowBlockedPopups: {},
+	ClickedDismissBlockedPopups: {},
 	ClickedSound: {},
 	ClickedEngine: {},
 	ClickedDarkMode: {},
@@ -368,6 +379,94 @@ const AutoplayRow = (h: H, browser: BrowserState, site: Site) => {
 	)
 }
 
+const BlockedPopupsSection = (h: H, site: Site) => {
+	const blocked = site.blockedPopups ?? []
+	return (
+		blocked.length > 0 &&
+		h.section.class("site-blocked-popups").children(
+			h.div
+				.class("site-blocked-popups-head")
+				.children(
+					h.h2
+						.class("site-heading")
+						.children(
+							blocked.length === 1 ? "Pop-up Blocked" : `${blocked.length} Pop-ups Blocked`,
+						),
+					h.button
+						.class("site-blocked-popups-dismiss")
+						.attrs({ type: "button", title: "Dismiss blocked pop-ups" })
+						.on("click", SiteControlsMessage.ClickedDismissBlockedPopups())
+						.children("Clear"),
+				),
+			h.div.class("site-blocked-popups-list").children(
+				blocked.map((entry) =>
+					h.button
+						.key(entry.id)
+						.class("site-blocked-popup-item")
+						.attrs({ type: "button", title: entry.url })
+						.on("click", SiteControlsMessage.ClickedOpenBlockedPopup({ id: entry.id }))
+						.children(
+							h.span.class("site-blocked-popup-url").children(popupUrlLabel(entry.url)),
+							entry.count > 1 &&
+								h.span.class("site-blocked-popup-count").children(`×${entry.count}`),
+							h.span.class("site-blocked-popup-open").children("Open"),
+						),
+				),
+			),
+			site.origin !== null &&
+				h.button
+					.class("site-blocked-popups-allow")
+					.attrs({ type: "button" })
+					.on("click", SiteControlsMessage.ClickedAllowBlockedPopups())
+					.children("Always allow pop-ups from this site"),
+		)
+	)
+}
+
+const PopupsRow = (h: H, browser: BrowserState, site: Site) => {
+	const globalPolicy = browser.popupPolicy ?? DEFAULT_POPUP_POLICY
+	const popups = site.popups ?? null
+	const effective: PopupPolicy = popups ?? globalPolicy
+	const overridden = popups !== null
+	const state =
+		site.origin === null
+			? "Unavailable"
+			: overridden
+				? `${popupPolicyLabel(effective)} on this site`
+				: `Default · ${popupPolicyLabel(effective)}`
+	return h.div.class("site-autoplay", "site-popups", site.origin === null && "disabled").children(
+		h.div.class("site-row", overridden && (effective === "Allow" ? "on" : "blocked")).children(
+			RowContent(h, "duplicate", "Pop-ups", state),
+			overridden &&
+				h.button
+					.class("site-round")
+					.attrs({
+						"aria-label": "Use Default Pop-ups Setting",
+						title: "Use Default",
+					})
+					.on("click", SiteControlsMessage.ClickedResetPopups())
+					.children(Icon(h, "reload")),
+		),
+		h.div
+			.class("site-autoplay-choices", "site-popups-choices")
+			.attrs({ role: "radiogroup", "aria-label": "Pop-ups for this site" })
+			.children(
+				POPUP_POLICIES.map((policy) =>
+					RadioButton(h, POPUP_POLICIES, policy, effective, (chosen) =>
+						SiteControlsMessage.ClickedPopups({ policy: chosen }),
+					)
+						.class(
+							"site-autoplay-choice",
+							policy === effective && (overridden ? "chosen" : "inherited"),
+							overridden && policy === effective && policy === "Block" && "blocked",
+						)
+						.disabled(site.origin === null)
+						.children(popupPolicyLabel(policy)),
+				),
+			),
+	)
+}
+
 /**
  * What the engine cannot hold a site to (its permissions, its sound, drawing it dark) has no row to promise it:
  * Dark Mode is for a site's pages in an engine that can draw them dark (`Site.darkMode`), Chromium's. Opening
@@ -384,6 +483,7 @@ const Settings = (h: H, site: Site, browser: BrowserState) =>
 					(permission !== "Notifications" || supports(browser, "WebNotifications"))),
 		).map((permission) => PermissionRow(h, permission, site)),
 		AutoplayRow(h, browser, site),
+		PopupsRow(h, browser, site),
 		supports(browser, "Sound") &&
 			h.button
 				.class("site-row", !site.muted && "on")
@@ -778,6 +878,21 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 				return $.model
 			return $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin: site.origin, policy: null })))
 		},
+		ClickedPopups: ($, { policy }) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null) return $.model
+			if ((site.popups ?? null) === policy) return $.model
+			return $.run(send(ShellCommand.cases.SetSitePopups.make({ origin: site.origin, policy })))
+		},
+		ClickedResetPopups: ($) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null || (site.popups ?? null) === null)
+				return $.model
+			return $.run(send(ShellCommand.cases.SetSitePopups.make({ origin: site.origin, policy: null })))
+		},
+		ClickedOpenBlockedPopup: ($, { id }) => $.run(send(ShellCommand.cases.OpenBlockedPopup.make({ id }))),
+		ClickedAllowBlockedPopups: ($) => $.run(send(ShellCommand.cases.AllowBlockedPopups.make({}))),
+		ClickedDismissBlockedPopups: ($) => $.run(send(ShellCommand.cases.DismissBlockedPopups.make({}))),
 		ClickedSound: ($) => $.run(send(ShellCommand.cases.ToggleSiteMuted.make({}))),
 		ClickedEngine: ($) => {
 			const trial = $.model.browser?.engineTrial
@@ -893,6 +1008,7 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 									h.div
 										.class("site-scroll")
 										.children(
+											BlockedPopupsSection(h, browser.site),
 											BoostSection(h, browser.site),
 											supports(browser, "Extensions") && Extensions(h, browser),
 											Settings(h, browser.site, browser),

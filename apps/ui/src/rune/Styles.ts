@@ -184,6 +184,16 @@ const recipes = new Map<string, ShellStyle>(
 		spacer: { expand: true },
 		"icon-button": { ...tool, hoverForeground: "text" },
 		"address-button": { ...tool, radius: 8, hoverForeground: "text" },
+		"address-popup-badge": {
+			...tool,
+			radius: 8,
+			gap: 3,
+			inset: [0, 6, 0, 6],
+			hoverForeground: "text",
+			size: 11,
+			weight: 620,
+		},
+		"address-popup-count": { numeric: "tabular" },
 		"extension-action": {
 			layout: "row",
 			width: 28,
@@ -549,6 +559,7 @@ export const compileStyles = ({
 		const bar = has("top-bar") || has("empty-page") || parent.bar
 		const recipe: { -readonly [K in keyof ShellStyle]: ShellStyle[K] } = {}
 		for (const name of classes) Object.assign(recipe, recipes.get(name))
+		if (has("address-popup-badge")) delete recipe.width
 		if (has("address"))
 			Object.assign(
 				recipe,
@@ -693,6 +704,8 @@ export const compileStyles = ({
 			attrs.fill = (bar ? "bar-" : "ink-") + "warning-wash"
 			attrs.color = (bar ? "bar-" : "ink-") + "warning"
 		}
+		if (has("address-popup-badge") && !(has("active") && has("address-button")))
+			attrs.color = (bar ? "bar-" : "ink-") + "warning"
 		// `.sidebar .address-site`: the host keeps some room however many extensions are pinned.
 		if (has("address-site") && !top) attrs.minWidth = "64"
 		// `.address-site` is one line of text that ends in an ellipsis, whatever spans it holds.
