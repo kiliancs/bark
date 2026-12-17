@@ -141,7 +141,7 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 		const { routes, tabEngines, clock, launchedAt, runFork, tearingDown, cell, publish } = runtime
 		const { allowUnified, layoutPrefs, prefs, saveLayout, changeLayout, buttonsVisible, resolve } =
 			browserPrefs
-		const { window, ui, overlayView, snapshots, toasts, overlays, openedSettingsPage } = chrome
+		const { window, ui, overlayView, snapshots, toasts, overlays, openPalette, openedSettingsPage } = chrome
 		const { profiles, current, saveProfiles, showProfile } = profileRegistry
 
 		const tabs = new Map<TabId, OpenTab>()
@@ -954,6 +954,17 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 			if (next !== undefined) selectProfile(next)
 		}
 
+		const openNewTabInProfileAt = (index: number) => {
+			const next = profiles[index]
+			if (next === undefined) return
+			if (next !== current()) {
+				selectProfile(next)
+				overlays.open(Overlay.cases.Palette.make({ mode: "NewTab" }))
+			} else {
+				openPalette("NewTab")
+			}
+		}
+
 		const showOtherProfile = (next: Profile) => {
 			hooks.clearLinkHover({ kind: "all" })
 			overlays.closeIfShowing("Peek", "FolderPreview")
@@ -1129,6 +1140,7 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 			closeAll,
 			selectTabAt,
 			selectProfileAt,
+			openNewTabInProfileAt,
 			selectProfile,
 			stepProfile,
 			goToPinnedPage,

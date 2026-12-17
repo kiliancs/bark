@@ -601,8 +601,18 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const profileRegistry = yield* ProfileRegistry
 		const { profiles, current, publicProfile, themeStore } = profileRegistry
 		const { newThemeId } = yield* BrowserPrefs
-		const { groups, tabPersistence, tabs, openTab, select, selectTabAt, selectProfileAt, close, move } =
-			yield* TabStore
+		const {
+			groups,
+			tabPersistence,
+			tabs,
+			openTab,
+			select,
+			selectTabAt,
+			selectProfileAt,
+			openNewTabInProfileAt,
+			close,
+			move,
+		} = yield* TabStore
 		const { extensionPopups } = yield* SecondaryWindows
 		const { sitePermissions, zoomSite, setSiteMuted, clearSiteData } = yield* SiteControls
 		const { boostPages, activateExtension, setExtensionPinned } = yield* ExtensionsAndMods
@@ -645,6 +655,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			select,
 			selectTabAt,
 			selectProfileAt,
+			openNewTabInProfileAt,
 			close: (id: TabId) => close(id, false),
 			move,
 			setSitePermission: sitePermissions.set,

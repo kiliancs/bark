@@ -39,6 +39,7 @@ export const LinkReport = Schema.TaggedUnion({
 	Gesture: {},
 	/** A trusted ⌘Z. An editor, composition or cancelled keydown keeps the press on the page. */
 	Undo: { kept: Schema.Boolean },
+	NavigateHistory: { direction: Schema.Literals(["Back", "Forward"]) },
 })
 export type LinkReport = typeof LinkReport.Type
 
