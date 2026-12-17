@@ -6156,7 +6156,14 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							dismissExtensionPopup()
 							focusPane(open.id)
 						}),
-					Focused: () => Effect.sync(() => focusPane(open.id)),
+					Focused: () =>
+						Effect.sync(() => {
+							// The palette covers the window, so no press reached the page: a tab just opened
+							// took the keyboard as its page came up (⌘T, Enter, then ⌘T again before it
+							// loaded). The palette's field keeps it.
+							if (Overlay.guards.Palette(overlay)) return overlayView.page.focus()
+							focusPane(open.id)
+						}),
 					RequestBlocked: () =>
 						Effect.sync(() => {
 							blockedCounts.set(open.id, (blockedCounts.get(open.id) ?? 0) + 1)
