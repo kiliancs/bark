@@ -17,7 +17,7 @@ import { BoostChange, BoostId } from "./boost.ts"
 import { DownloadId } from "./downloads.ts"
 import { LittleArcId, LittleArcNavigation } from "./links.ts"
 import { FolderId } from "./folders.ts"
-import { AddressBarPlace } from "./sidebar.ts"
+import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
 import { MOD_STATE_LIMIT } from "./mod-state.ts"
 import { ModManifest, ModSurface } from "./mod.ts"
 import { LiveFolderId } from "./live-folders.ts"
@@ -457,6 +457,10 @@ export const ShellCommand = Schema.TaggedUnion({
 	ToggleSiteBlocking: {},
 	/** Moves navigation and the address to `place` (`Unified` is ignored on macOS). */
 	SetAddressBar: { place: AddressBarPlace },
+	/** Sets the sidebar to `Visible`, `Minimal` (icon rail), or `Hidden`. */
+	SetSidebarMode: { mode: SidebarMode },
+	/** Enables or disables the compact sidebar style across all sidebar modes. */
+	SetCompactSidebar: { compact: Schema.Boolean },
 	/** Makes the window's backdrop this solid; the shell clamps it (`clampWindowOpacity`). */
 	SetWindowOpacity: { opacity: Schema.Finite },
 	/** Whether ⌘Q asks before Bark quits. */

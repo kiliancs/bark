@@ -36,6 +36,7 @@ import {
 	SearchEngine,
 	searchEngineLabel,
 	ShellCommand,
+	SidebarMode,
 	suggestsSearches,
 	supports,
 	takesWords,
@@ -64,6 +65,8 @@ const GeneralMessage = UiSchema.TaggedEnum({
 	FoundSetting: { title: Schema.String },
 	ClickedAction: { id: ActionId },
 	ClickedAddressBar: { place: AddressBarPlace },
+	ClickedSidebarMode: { mode: SidebarMode },
+	ClickedCompactSidebar: { compact: Schema.Boolean },
 	ClickedArchiveAfter: { after: ArchiveAfter },
 	ClickedLittleArcArchiveAfter: { after: LittleArcArchiveAfter },
 	ClickedMemorySaver: { mode: MemorySaver },
@@ -570,6 +573,37 @@ const General = (h: H, browser: BrowserState, model: GeneralModel): Array<Child>
 			),
 			TsRow(
 				h,
+				"Sidebar mode",
+				Match.value(
+					browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden"),
+				).pipe(
+					Match.when("Visible", () => "Full sidebar docked beside the page."),
+					Match.when("Minimal", () => "Compact icon rail that expands on hover."),
+					Match.when("Hidden", () => "Hidden until the pointer rests at the window edge."),
+					Match.exhaustive,
+				),
+				TsSegmented(
+					h,
+					"Sidebar mode",
+					[
+						{ value: "Visible" as const, label: "Visible" },
+						{ value: "Minimal" as const, label: "Minimal" },
+						{ value: "Hidden" as const, label: "Hidden" },
+					],
+					browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden"),
+					(mode) => GeneralMessage.ClickedSidebarMode({ mode }),
+				),
+			),
+			TsRow(
+				h,
+				"Compact sidebar",
+				"Hides the profile header and New Tab button, and uses tighter tab rows.",
+				TsSwitch(h, "Compact sidebar", browser.compactSidebar === true, (compact) =>
+					GeneralMessage.ClickedCompactSidebar({ compact }),
+				),
+			),
+			TsRow(
+				h,
 				"Share Favorites across profiles",
 				"Shared Favorites open in the current profile. Private profiles stay separate.",
 				TsSwitch(h, "Share Favorites across profiles", browser.shareFavorites, (enabled) =>
@@ -697,6 +731,12 @@ export const GeneralSettings = GeneralDef.make({
 			$.props.addressBar === place
 				? $.model
 				: $.run(send(ShellCommand.cases.SetAddressBar.make({ place }))),
+		ClickedSidebarMode: ($, { mode }) =>
+			$.props.sidebarMode === mode
+				? $.model
+				: $.run(send(ShellCommand.cases.SetSidebarMode.make({ mode }))),
+		ClickedCompactSidebar: ($, { compact }) =>
+			$.run(send(ShellCommand.cases.SetCompactSidebar.make({ compact }))),
 		ClickedArchiveAfter: ($, { after }) =>
 			$.run(send(ShellCommand.cases.SetArchiveAfter.make({ after }))),
 		ClickedLittleArcArchiveAfter: ($, { after }) =>

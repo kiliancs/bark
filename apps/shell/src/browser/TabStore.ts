@@ -472,7 +472,7 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 			window,
 			desktop,
 			sidebarWidth: () => prefs().sidebarWidth,
-			docked: () => prefs().sidebarVisible,
+			docked: () => prefs().sidebarMode === "Visible",
 			pageFullScreen: () => chrome.fullScreenTab() !== null,
 			closing: tearingDown,
 			publish,
@@ -512,7 +512,7 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 					left: sidebar.left(),
 					addressBar: prefs().addressBar,
 					caption: desktop.drawsCaption && !window.isFullScreen(),
-					square: squarePage(window.isFullScreen(), prefs().sidebarVisible),
+					square: squarePage(window.isFullScreen(), prefs().sidebarVisible, prefs().sidebarMode),
 				}
 			},
 			{

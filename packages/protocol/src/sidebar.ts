@@ -1,6 +1,8 @@
 /** The sidebar's measures, which the shell lays the active tab out by and the UI draws the sidebar by. */
 import { Match, Schema } from "effect"
 
+/** Width of the compact icon-only rail when `sidebarMode` is `Minimal`. */
+export const SIDEBAR_MINIMAL_WIDTH = 56
 /** The sidebar's width in CSS pixels until the user resizes it: the active tab sits to its right. */
 export const SIDEBAR_WIDTH = 260
 /** Arc's range for a drag of the sidebar's edge (Arc 1.17x, read from its binary). */
@@ -14,6 +16,18 @@ export const SIDEBAR_SNAP_WIDTH = 228
 /** Under this width the header's buttons are ← → ••• in 28 boxes, with no sidebar toggle, as Arc's. */
 export const SIDEBAR_NARROW_BELOW = 212
 
+export const SidebarMode = Schema.Literals(["Visible", "Minimal", "Hidden"])
+export type SidebarMode = typeof SidebarMode.Type
+
+/** Cycles `Visible` → `Minimal` → `Hidden` → `Visible`. */
+export const nextSidebarMode = (mode: SidebarMode): SidebarMode =>
+	Match.value(mode).pipe(
+		Match.when("Visible", () => "Minimal" as const),
+		Match.when("Minimal", () => "Hidden" as const),
+		Match.when("Hidden", () => "Visible" as const),
+		Match.exhaustive,
+	)
+
 export const clampSidebarWidth = (width: number) =>
 	Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)))
 
@@ -21,6 +35,15 @@ export const clampSidebarWidth = (width: number) =>
 export const SIDEBAR_ANIMATION_MS = 260
 /** The gap around the active tab, so the window's background frames it. */
 export const CONTENT_INSET = 8
+
+/** The page's resting left edge for a given sidebar mode and full width. */
+export const sidebarLeftOf = (mode: SidebarMode, width: number): number =>
+	Match.value(mode).pipe(
+		Match.when("Visible", () => width),
+		Match.when("Minimal", () => SIDEBAR_MINIMAL_WIDTH),
+		Match.when("Hidden", () => CONTENT_INSET),
+		Match.exhaustive,
+	)
 /**
  * The top bar's height: navigation and the address, as Dia's, on top of the page and in its colour, so
  * the two read as one card. It starts at the page's inset from the window's top, and the page under it.

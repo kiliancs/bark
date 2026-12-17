@@ -5,6 +5,7 @@
 import {
 	type BrowserState,
 	CONTENT_INSET,
+	SIDEBAR_MINIMAL_WIDTH,
 	type ThemeColor,
 	TOP_BAR_HEIGHT,
 	UNIFIED_BAR_HEIGHT,
@@ -20,6 +21,8 @@ const BAR_PADDING = 4
  * buttons (full screen, and off macOS) or none are shown there are none.
  */
 const BAR_PADDING_UNDER_LIGHTS = 68
+/** With the Minimal rail, the top bar starts at 56 and clears the remaining traffic light width. */
+const BAR_PADDING_MINIMAL_LIGHTS = 24
 /**
  * Off macOS with the sidebar hidden, the window's own buttons lead the bar: three 28px, 2px apart, and the
  * bar's 2px gap after them (`CaptionButtons` in `App.ts`).
@@ -58,10 +61,14 @@ export const isLight = (color: ThemeColor) => {
  * from, and the card sits detached at the page's top left.
  */
 export const addressAnchor = (
-	browser: Pick<BrowserState, "addressBar" | "sidebarVisible" | "sidebarWidth" | "windowButtons">,
+	browser: Pick<
+		BrowserState,
+		"addressBar" | "sidebarMode" | "sidebarVisible" | "sidebarWidth" | "windowButtons"
+	>,
 	windowWidth = 1200,
-): { readonly x: number; readonly bottom: number; readonly detached: boolean } =>
-	Match.value(browser.addressBar).pipe(
+): { readonly x: number; readonly bottom: number; readonly detached: boolean } => {
+	const minimal = browser.sidebarMode === "Minimal"
+	return Match.value(browser.addressBar).pipe(
 		Match.when("Sidebar", () =>
 			browser.sidebarVisible
 				? { ...SIDEBAR_ADDRESS_ANCHOR, detached: false }
@@ -75,15 +82,25 @@ export const addressAnchor = (
 		Match.when("TopBar", () => {
 			const left = browser.sidebarVisible
 				? browser.sidebarWidth + BAR_PADDING
-				: CONTENT_INSET +
-					Match.value(browser.windowButtons).pipe(
-						Match.when("System", () => BAR_PADDING_UNDER_LIGHTS),
-						Match.when("FullScreen", () => BAR_PADDING),
-						Match.when("Windows", () => BAR_PADDING + CAPTION_BUTTONS_WIDTH),
-						// Windows' own are at the bar's other end.
-						Match.whenOr("Hidden", "Caption", () => BAR_PADDING),
-						Match.exhaustive,
-					)
+				: minimal
+					? SIDEBAR_MINIMAL_WIDTH +
+						Match.value(browser.windowButtons).pipe(
+							Match.when("System", () => BAR_PADDING_MINIMAL_LIGHTS),
+							Match.when("FullScreen", () => BAR_PADDING),
+							Match.when("Windows", () => BAR_PADDING + CAPTION_BUTTONS_WIDTH),
+							// Windows' own are at the bar's other end.
+							Match.whenOr("Hidden", "Caption", () => BAR_PADDING),
+							Match.exhaustive,
+						)
+					: CONTENT_INSET +
+						Match.value(browser.windowButtons).pipe(
+							Match.when("System", () => BAR_PADDING_UNDER_LIGHTS),
+							Match.when("FullScreen", () => BAR_PADDING),
+							Match.when("Windows", () => BAR_PADDING + CAPTION_BUTTONS_WIDTH),
+							// Windows' own are at the bar's other end.
+							Match.whenOr("Hidden", "Caption", () => BAR_PADDING),
+							Match.exhaustive,
+						)
 			return {
 				x: left + BUTTONS_WIDTH + 32,
 				bottom: CONTENT_INSET + (TOP_BAR_HEIGHT + ADDRESS_HEIGHT) / 2,
@@ -92,3 +109,4 @@ export const addressAnchor = (
 		}),
 		Match.exhaustive,
 	)
+}

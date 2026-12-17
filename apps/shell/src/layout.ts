@@ -11,6 +11,7 @@ import {
 	paneSpans,
 	SIDE_PANEL_HEADER_HEIGHT,
 	SIDE_PANEL_WIDTH,
+	type SidebarMode,
 	SPLIT_GAP,
 	type SplitOrientation,
 	type WindowButtons,
@@ -68,7 +69,8 @@ export const PAGE_RADIUS = 10
  * In full screen with the sidebar hidden, the page fills the screen, square, as Arc's does: no inset
  * around it, and no rounded corners. Under a top bar it still starts below the bar.
  */
-export const squarePage = (fullScreen: boolean, sidebarVisible: boolean) => fullScreen && !sidebarVisible
+export const squarePage = (fullScreen: boolean, sidebarVisible: boolean, sidebarMode?: SidebarMode) =>
+	fullScreen && (sidebarMode !== undefined ? sidebarMode === "Hidden" : !sidebarVisible)
 
 /** Where the page's left edge rests with the sidebar hidden: at the screen's edge in full screen. */
 export const hiddenLeft = (fullScreen: boolean) => (fullScreen ? 0 : CONTENT_INSET)
