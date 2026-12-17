@@ -9,6 +9,7 @@ import { Option, Schema } from "effect"
 import { homedir } from "node:os"
 import { join, posix } from "node:path"
 import { isolatedScript } from "../isolated-page.ts"
+import { installAutoplayGuard } from "../autoplay-guard.ts"
 import { installMedia } from "../media-page.ts"
 import { installActivity } from "../activity-page.ts"
 import { installSound } from "./sound-page.ts"
@@ -164,7 +165,7 @@ const watchedKeySystems = [
  * is in the middle of, which the shell asks before it sleeps (`activity-page.ts`). It runs once a
  * document: `bark-chromium` runs it again in a document that came before it was installed.
  */
-const mediaScript = `(() => { const ran = Symbol.for("bark.mediaScript"); const send = window.__barkMedia; if (window[ran] || typeof send !== "function") return; window[ran] = true; const post = (channel, payload) => send(JSON.stringify({ channel, payload })); (${installSound.toString()})()(post); (${installWidevine.toString()})(${JSON.stringify(watchedKeySystems)})(post); (${installMedia.toString()})()(post); (${installActivity.toString()})()() })()`
+const mediaScript = `(() => { const ran = Symbol.for("bark.mediaScript"); const send = window.__barkMedia; if (window[ran] || typeof send !== "function") return; window[ran] = true; const post = (channel, payload) => send(JSON.stringify({ channel, payload })); (${installAutoplayGuard.toString()})("BlockAudio"); (${installSound.toString()})()(post); (${installWidevine.toString()})(${JSON.stringify(watchedKeySystems)})(post); (${installMedia.toString()})()(post); (${installActivity.toString()})()() })()`
 
 /**
  * Bark's isolated world's scripts (`isolated-page.ts`), told through the binding Chromium gives that world
