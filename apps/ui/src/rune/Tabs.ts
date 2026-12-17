@@ -304,6 +304,19 @@ export const styleTab = ({ tag, has, inside, closest }: Part, recipe: Recipe) =>
 		recipe.shadow = "card"
 		delete recipe.hover
 	}
+	const compact = closest("sidebar", 16)?.includes("compact") === true
+	if (
+		compact &&
+		(has("tab") || has("tab-rename") || has("pinned-folder-header") || has("live-folder-header"))
+	) {
+		recipe.height = 30
+		recipe.radius = 7
+	}
+	if (compact && has("tab-select")) recipe.radius = 7
+	if (compact && has("tab-close")) {
+		recipe.width = 20
+		recipe.height = 20
+	}
 	if (has("favicon")) {
 		const tile = inside("favorite-select")
 		recipe.width = recipe.height = 16
@@ -318,8 +331,8 @@ export const styleTab = ({ tag, has, inside, closest }: Part, recipe: Recipe) =>
 		}
 	}
 	if (has("empty") && (has("favorites-zone") || has("pinned-zone"))) {
-		recipe.height = has("favorites-zone") ? 44 : 38
-		recipe.radius = has("favorites-zone") ? 12 : 9
+		recipe.height = has("favorites-zone") ? 44 : compact ? 26 : 38
+		recipe.radius = has("favorites-zone") ? 12 : compact ? 7 : 9
 		recipe.align = recipe.justify = "center"
 	} else if (has("favorites-zone")) {
 		// It scrolls in a window too short for it, and a scroller cuts what is drawn past its edge:
@@ -373,6 +386,33 @@ export const styleTab = ({ tag, has, inside, closest }: Part, recipe: Recipe) =>
 	}
 	if (has("tab-title") && closest("live-folder-item", 2)?.includes("draft")) recipe.foreground = "muted"
 	if (has("pinned-folder-header") && has("drop-into")) delete recipe.hover
+	if (has("minimal-rail")) {
+		Object.assign(recipe, { layout: "column", expand: true, align: "center", gap: 6, inset: [8, 0, 4, 0] })
+	}
+	if (has("minimal-traffic-gap")) recipe.height = 32
+	if (has("minimal-rail-tabs")) {
+		Object.assign(recipe, { layout: "column", expand: true, gap: 4, align: "center" })
+	}
+	if (has("minimal-tab")) {
+		Object.assign(recipe, {
+			layout: "row",
+			width: 36,
+			height: 36,
+			radius: 9,
+			justify: "center",
+			align: "center",
+			foreground: "muted",
+			hover: "hover",
+			hoverForeground: "text",
+		})
+		if (has("active")) {
+			recipe.background = "card"
+			recipe.shadow = "card"
+			recipe.foreground = "text"
+			delete recipe.hover
+		}
+	}
+	if (has("minimal-divider")) Object.assign(recipe, { width: 24, height: 1 })
 }
 
 /** What a recipe cannot say: the attributes the native host reads for the part. */
@@ -389,6 +429,8 @@ export const dressTab = (part: Part, attrs: Attributes) => {
 	// While a tab is held over a collapsed name, the chevron shows.
 	if (has("profile-chevron") && closest("profile-header", 1)?.includes("drop-pin")) delete attrs.reveal
 	if (has("tab-group-name") || has("live-folder-name")) attrs.shrink = "1"
+	if (has("minimal-rail-tabs")) Object.assign(attrs, { scroll: "1", grow: "1" })
+	if (has("minimal-divider")) attrs.fill = ink("line")
 
 	// The open row of the profile on screen, and the list that shows it: when another row becomes
 	// the open one the list scrolls just far enough to show it (`reveal.rs`). One row is: not the

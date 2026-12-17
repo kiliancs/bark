@@ -11,6 +11,8 @@ import {
 	nextAddressBar,
 	normalizeAddressBar,
 	SIDEBAR_ANIMATION_MS,
+	sidebarLeftOf,
+	type SidebarMode,
 } from "@bark/protocol"
 import type { Effect, Fiber } from "effect"
 import { hiddenLeft, sidebarEasing } from "../layout.ts"
@@ -70,8 +72,14 @@ export const makeSidebar = ({
 	sampleShown,
 	tearingDown,
 }: SidebarOptions) => {
-	/** The active tab's left edge: the sidebar's width or the inset, and in between while animating. */
-	let tabLeft = prefs.get().sidebarVisible ? prefs.get().sidebarWidth : hiddenLeft(isFullScreen())
+	const restTabLeft = () => {
+		const { sidebarMode, sidebarWidth } = prefs.get()
+		return sidebarMode === "Hidden"
+			? hiddenLeft(isFullScreen())
+			: sidebarLeftOf(sidebarMode, sidebarWidth)
+	}
+	/** The active tab's left edge: the sidebar's width, Minimal rail, or the inset. */
+	let tabLeft = restTabLeft()
 	/** The slide under way, as a fiber: interrupting it stops it where it is. */
 	let sliding: Fiber.Fiber<void> | undefined
 	/** Ends the slide under way at once, where it was going. */
@@ -112,15 +120,16 @@ export const makeSidebar = ({
 		sliding = runFork(hostFrames(animate, SIDEBAR_ANIMATION_MS, move))
 	}
 
-	const toggle = () => {
+	const setMode = (mode: SidebarMode) => {
 		closeFolderPreview()
 		// ⌘S over the floating sidebar keeps it, beside the page, as Arc does.
 		dockFloating()
-		void changeLayout({ sidebarVisible: !prefs.get().sidebarVisible })
+		if (!changeLayout({ sidebarMode: mode, sidebarVisible: mode === "Visible" })) return
 		placeButtons()
-		const { sidebarVisible, sidebarWidth } = prefs.get()
-		slideTo(sidebarVisible ? sidebarWidth : hiddenLeft(isFullScreen()))
+		slideTo(restTabLeft())
 	}
+
+	const toggle = () => setMode(prefs.get().sidebarMode === "Visible" ? "Hidden" : "Visible")
 
 	const setWidth = (width: number) =>
 		prefs.update((was) => ({ ...was, sidebarWidth: clampSidebarWidth(width) }))
@@ -139,6 +148,7 @@ export const makeSidebar = ({
 		stop,
 		/** The sidebar's own slide away, still under way, ends first: it shares the display's clock. */
 		finish: () => finish?.(),
+		setMode,
 		toggle,
 		/**
 		 * Into or out of full screen with the sidebar hidden, the page goes square or back within the inset
@@ -146,7 +156,7 @@ export const makeSidebar = ({
 		 */
 		squareChanged: () => {
 			if (tearingDown()) return
-			if (!prefs.get().sidebarVisible) {
+			if (prefs.get().sidebarMode === "Hidden") {
 				stop()
 				tabLeft = hiddenLeft(isFullScreen())
 			}
@@ -162,13 +172,13 @@ export const makeSidebar = ({
 			stop()
 		},
 		resize: (width: number) => {
-			if (!prefs.get().sidebarVisible && hiddenByDrag) {
+			if (prefs.get().sidebarMode !== "Visible" && hiddenByDrag) {
 				hiddenByDrag = false
 				setWidth(width)
-				toggle()
+				setMode("Visible")
 				return
 			}
-			if (!prefs.get().sidebarVisible) return
+			if (prefs.get().sidebarMode !== "Visible") return
 			// The edge goes where the pointer is, not where a show it brought back would take it.
 			stop()
 			// Saved once the drag ends (`endResize`).
@@ -178,16 +188,16 @@ export const makeSidebar = ({
 		},
 		/** A drag under 82 hides the sidebar, keeping the width it had when the drag began, as Arc's does. */
 		hideByDrag: (width: number) => {
-			if (!prefs.get().sidebarVisible) return
+			if (prefs.get().sidebarMode !== "Visible") return
 			hiddenByDrag = true
 			setWidth(width)
-			toggle()
+			setMode("Hidden")
 		},
 		endResize: () => {
 			// The first time a drag hides the sidebar, a tip says how to get it back; an overlay holds the
 			// toast back, and the tip with it till a drag it can show for.
-			const { sidebarVisible, sidebarTipShown } = prefs.get()
-			if (hiddenByDrag && !sidebarVisible && !sidebarTipShown && !overlayOpen()) {
+			const { sidebarMode, sidebarTipShown } = prefs.get()
+			if (hiddenByDrag && sidebarMode === "Hidden" && !sidebarTipShown && !overlayOpen()) {
 				showTip()
 				prefs.update((was) => ({ ...was, sidebarTipShown: true }))
 			}

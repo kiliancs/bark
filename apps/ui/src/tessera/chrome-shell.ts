@@ -73,10 +73,45 @@ export const SidebarShell = UI.extension({
 		floating: Schema.Boolean,
 		narrow: Schema.Boolean,
 		hidden: Schema.Boolean,
+		minimal: Schema.optionalKey(Schema.Boolean),
+		compact: Schema.optionalKey(Schema.Boolean),
 	}),
 	events: {
 		enterFloating: Empty,
 		leaveFloating: PointPayload,
+		enterStrip: Empty,
+		leaveStrip: PointPayload,
+	},
+	platforms: ["web"],
+})
+
+const MinimalRailTab = Schema.Struct({
+	id: Schema.String,
+	title: Schema.String,
+	favicon: Schema.NullOr(Schema.String),
+	active: Schema.Boolean,
+})
+
+const MinimalRailProfile = Schema.Struct({
+	id: Schema.String,
+	name: Schema.String,
+	icon: ProfileIcon,
+	private: Schema.Boolean,
+	active: Schema.Boolean,
+})
+
+/** Narrow docked icon rail when `sidebarMode` is `Minimal`. */
+export const MinimalRailView = UI.extension({
+	name: "bark.minimalRail",
+	props: Schema.Struct({
+		trafficGap: Schema.Boolean,
+		tabs: Schema.Array(MinimalRailTab),
+		profiles: Schema.Array(MinimalRailProfile),
+	}),
+	events: {
+		selectTab: Schema.Struct({ id: Schema.String }),
+		newTab: Empty,
+		selectProfile: Schema.Struct({ id: Schema.String }),
 	},
 	platforms: ["web"],
 })
@@ -335,6 +370,7 @@ const decodeKey = Schema.decodeUnknownOption(
 const decodeWindow = Schema.decodeUnknownOption(BrowserWindow.props)
 const decodeEdgeZone = Schema.decodeUnknownOption(EdgeTriggerZone.props)
 const decodeSidebar = Schema.decodeUnknownOption(SidebarShell.props)
+const decodeMinimalRail = Schema.decodeUnknownOption(MinimalRailView.props)
 const decodeTitlebar = Schema.decodeUnknownOption(SidebarTitlebar.props)
 const decodeCarousel = Schema.decodeUnknownOption(ProfileCarousel.props)
 const decodePane = Schema.decodeUnknownOption(ProfilePaneView.props)
@@ -509,7 +545,7 @@ export const chromeShellExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 		{
 			create: (kit, fire) => {
 				const node = kit.el("aside", { class: NativeClass.sidebar })
-				let floating = false
+				let pointerMode: "none" | "floating" | "minimal" = "none"
 				return {
 					node,
 					set: (args) => {
@@ -519,20 +555,106 @@ export const chromeShellExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 						const classes: string[] = [NativeClass.sidebar]
 						if (v.dragging) classes.push(NativeClass.dragging)
 						if (v.floating) classes.push("floating")
+						if (v.minimal) classes.push("minimal")
+						if (v.compact) classes.push("compact")
 						if (v.narrow) classes.push("narrow-sidebar")
 						kit.attr(node, "class", classes.join(" "))
-						kit.prop(node, "inert", v.hidden && !v.floating)
-						if (v.floating !== floating) {
-							floating = v.floating
+						kit.prop(node, "inert", v.hidden && !v.floating && !v.minimal)
+						const nextMode = v.floating ? "floating" : v.minimal ? "minimal" : "none"
+						if (nextMode !== pointerMode) {
+							pointerMode = nextMode
 							kit.on(
 								node,
-								v.floating
+								nextMode === "floating"
 									? {
 											pointerenter: (_p, on) => fire("enterFloating", {}, on),
 											pointerleave: (p, on) => fire("leaveFloating", pointOf(p), on),
 										}
-									: {},
+									: nextMode === "minimal"
+										? {
+												pointerenter: (_p, on) => fire("enterStrip", {}, on),
+												mouseenter: (_p, on) => fire("enterStrip", {}, on),
+												pointerleave: (p, on) => fire("leaveStrip", pointOf(p), on),
+												mouseleave: (p, on) => fire("leaveStrip", pointOf(p), on),
+											}
+										: {},
 							)
+						}
+					},
+				}
+			},
+		},
+	],
+	[
+		MinimalRailView.name,
+		{
+			create: (kit, fire) => {
+				const node = kit.el("div", { class: "minimal-rail" })
+				const children: Array<typeof node> = []
+				return {
+					node,
+					set: (args) => {
+						const decoded = decodeMinimalRail(args)
+						if (decoded._tag === "None") return
+						const { trafficGap, tabs, profiles } = decoded.value
+						for (const old of children) kit.remove(old)
+						children.length = 0
+						if (trafficGap) {
+							const gap = kit.el("div", { class: "minimal-traffic-gap", "aria-hidden": "true" })
+							kit.append(node, gap)
+							children.push(gap)
+						}
+						const tabList = kit.el("div", { class: "minimal-rail-tabs" })
+						for (const tab of tabs) {
+							const btn = kit.el("button", {
+								type: "button",
+								class: tab.active ? "minimal-tab active" : "minimal-tab",
+								"aria-label": tab.title,
+								title: tab.title,
+							})
+							kit.append(
+								btn,
+								tab.favicon !== null
+									? kit.el("img", {
+											class: "favicon",
+											src: tab.favicon,
+											alt: "",
+											draggable: "false",
+										})
+									: kit.el("span", { class: "icon icon-globe", "aria-hidden": "true" }),
+							)
+							kit.on(btn, { click: (_p, on) => fire("selectTab", { id: tab.id }, on) })
+							kit.append(tabList, btn)
+						}
+						kit.append(node, tabList)
+						children.push(tabList)
+
+						const divider = kit.el("div", { class: "minimal-divider", "aria-hidden": "true" })
+						kit.append(node, divider)
+						children.push(divider)
+
+						const newBtn = kit.el("button", {
+							type: "button",
+							class: "minimal-tab",
+							"aria-label": "New Tab",
+							title: "New Tab",
+						})
+						kit.append(newBtn, kit.el("span", { class: "icon icon-plus", "aria-hidden": "true" }))
+						kit.on(newBtn, { click: (_p, on) => fire("newTab", {}, on) })
+						kit.append(node, newBtn)
+						children.push(newBtn)
+
+						for (const profile of profiles) {
+							const btn = kit.el("button", {
+								type: "button",
+								class: profile.active ? "minimal-tab active" : "minimal-tab",
+								"aria-label": profile.name,
+								title: profile.name,
+							})
+							kit.append(btn, buildProfileMark(kit, profile.icon, profile.private))
+							kit.on(btn, { click: (_p, on) => fire("selectProfile", { id: profile.id }, on) })
+							kit.append(node, btn)
+							children.push(btn)
 						}
 					},
 				}

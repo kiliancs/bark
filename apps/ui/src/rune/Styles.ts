@@ -8,7 +8,9 @@ import {
 	FLOATING_RADIUS,
 	floatingKeep,
 	hexOfHsl,
+	SIDEBAR_MINIMAL_WIDTH,
 	SIDEBAR_WIDTH,
+	type SidebarMode,
 	CONTENT_INSET,
 	TOP_BAR_HEIGHT,
 } from "@bark/protocol"
@@ -396,13 +398,19 @@ interface Computed {
 }
 // Resize patches only touch the width-dependent boxes. Descent through tab rows would make
 // every pointer move proportional to the number of open tabs.
+const sidebarModeOf = (browser: BrowserState | null): SidebarMode =>
+	browser?.sidebarMode ?? (browser?.sidebarVisible === false ? "Hidden" : "Visible")
+
 export const sidebarGeometry = (
 	classes: readonly string[],
 	attrs: Attributes,
 	width = SIDEBAR_WIDTH,
 	children = 0,
 ) => {
-	if (classes.includes("sidebar")) attrs.width = String(width)
+	if (classes.includes("sidebar"))
+		attrs.width = String(
+			classes.includes("minimal") && !classes.includes("floating") ? SIDEBAR_MINIMAL_WIDTH : width,
+		)
 	else if (classes.includes("top-bar")) attrs.left ??= String(width)
 	else if (classes.includes("sidebar-edge")) attrs.left = String(width - 6)
 	else if (classes.includes("edge-slack")) attrs.width = String(floatingKeep(width))
@@ -422,12 +430,16 @@ export const sidebarGeometry = (
 	return true
 }
 export const styleEnvironment = (browser: BrowserState | null) => {
-	const hidden = browser?.sidebarVisible === false
+	const mode = sidebarModeOf(browser)
+	const hidden = mode === "Hidden"
+	const minimal = mode === "Minimal"
 	return {
 		hidden,
+		minimal,
 		square: browser?.pageSquare === true,
 		top: browser?.addressBar === "TopBar",
 		lights: hidden && browser?.windowButtons === "System",
+		minimalLights: minimal && browser?.windowButtons === "System",
 		light: shownTheme(browser).backdrop.scheme === "Light",
 	}
 }
@@ -540,7 +552,9 @@ type Recipe = { -readonly [K in keyof ShellStyle]: ShellStyle[K] }
 interface StyleEnvironment {
 	readonly top: boolean
 	readonly hidden: boolean
+	readonly minimal: boolean
 	readonly lights: boolean
+	readonly minimalLights: boolean
 	readonly square: boolean
 	/** The page's inset from the window's edges: none when it is square (`pageSquare`). */
 	readonly inset: number
@@ -620,7 +634,7 @@ const RECIPES: ReadonlyArray<Rule<StylePart, Recipe>> = [
 	recipe(".copied, .active.address-button", { foreground: "accent" }),
 	recipe("button.open, button.opening", { background: "hover" }),
 	recipe(".top-bar", ({ env }, r) => {
-		r.inset = [0, 4, 10, env.lights ? 68 : 4]
+		r.inset = [0, 4, 10, env.minimalLights ? 24 : env.lights ? 68 : 4]
 	}),
 	everyRecipe(styleTab),
 	// `.live-folder-key` in a mod's header: the refresh button.
@@ -729,6 +743,7 @@ const FINISHES: ReadonlyArray<Rule<StylePart, Attributes>> = [
 	dress(".top-bar", ({ env }, a) => {
 		a.fill = "surface"
 		if (env.hidden) a.left = String(env.inset)
+		else if (env.minimal) a.left = String(SIDEBAR_MINIMAL_WIDTH)
 		a.top = String(CONTENT_INSET)
 		a.right = String(env.inset)
 	}),
@@ -809,21 +824,34 @@ const FINISHES: ReadonlyArray<Rule<StylePart, Attributes>> = [
 	everyDress(dressPage),
 	dress(".address-shine, .profile-pane:not(.active), [inert]", { hidden: "1" }),
 	dress(".sidebar:not(.floating), .sidebar-edge", { hidden: "1" }, ({ env }) => env.hidden),
+	dress(".sidebar-edge", { hidden: "1" }, ({ env }) => env.minimal),
 ]
 
 export const compileStyles = ({
 	hidden,
+	minimal = false,
 	top,
 	lights,
+	minimalLights = false,
 	square = false,
 	// The scheme a window has before it knows its theme.
 	light = true,
-}: Omit<ReturnType<typeof styleEnvironment>, "light" | "square"> & {
+}: Omit<ReturnType<typeof styleEnvironment>, "light" | "square" | "minimal" | "minimalLights"> & {
+	readonly minimal?: boolean
+	readonly minimalLights?: boolean
 	readonly light?: boolean
 	readonly square?: boolean
 }) => {
 	const root: Computed = { attrs: {}, classes: [], bar: false, inherited: [] }
-	const env: StyleEnvironment = { top, hidden, lights, square, inset: square ? 0 : CONTENT_INSET }
+	const env: StyleEnvironment = {
+		top,
+		hidden,
+		minimal,
+		lights,
+		minimalLights,
+		square,
+		inset: square ? 0 : CONTENT_INSET,
+	}
 	const cache = new WeakMap<Computed, Map<string, Computed>>()
 	return (el: Element, parent: Computed = root, isLight = light): Computed => {
 		const names = el.attrs.get("class") ?? ""
