@@ -65,6 +65,7 @@ describe("permissionsFor", () => {
 			Location: "Ask",
 			Notifications: "Ask",
 			Apps: "Ask",
+			LocalNetwork: "Ask",
 		})
 	})
 
@@ -107,6 +108,9 @@ describe("askedFor", () => {
 		["geolocation", [], site("Location")],
 		["geolocation-approximate", [], site("Location")],
 		["notifications", [], site("Notifications")],
+		["local-network-access", [], site("LocalNetwork")],
+		["local-network", [], site("LocalNetwork")],
+		["loopback-network", [], site("LocalNetwork")],
 		["media", ["video"], site("Camera")],
 		["media", ["audio"], site("Microphone")],
 		["media", ["audio", "video"], site("Camera", "Microphone")],

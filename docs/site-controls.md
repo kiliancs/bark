@@ -5,8 +5,8 @@
 The sliders button in the address bar opens a popover over the page, in the same overlay view as the
 palette: share, copy link, screenshot (to the clipboard and Downloads) and developer tools; the extensions,
 each with a pin that decides whether its button also shows in the address bar (`extensions.json` in the
-profile); and the site's camera, microphone, location, notifications and Apps, opening links in other
-apps on the computer (Ask, Allowed or Blocked per origin, in `site-permissions.json`), sound, Dark Mode,
+profile); and the site's camera, microphone, location, notifications, Apps (opening links in other
+apps on the computer), and Local Network access (Ask, Allowed or Blocked per origin, in `site-permissions.json`), sound, Dark Mode,
 the engine and zoom. The engine's row, where Chromium and WebKit share the window, is on while the tab's
 page is WebKit's, and a press moves the site and the tab to the other engine; a site kept in WebKit after its
 Widevine failed is taken back to Chromium here, and stays there ([Protected media in

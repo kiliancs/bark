@@ -34,7 +34,7 @@ export const browserCommands = {
 			run((client, tab) => client("site_permission", { ...tab, permission, setting })),
 	).pipe(
 		Command.withDescription(
-			"Set the site's Camera, Microphone, Location, Notifications or Apps (opening links in other apps)",
+			"Set the site's Camera, Microphone, Location, Notifications, Apps or LocalNetwork permission",
 		),
 	),
 

@@ -225,6 +225,7 @@ private let usageDescriptions: [String: [String]] = [
   "Camera": ["NSCameraUsageDescription"],
   "Microphone": ["NSMicrophoneUsageDescription"],
   "Location": ["NSLocationWhenInUseUsageDescription", "NSLocationUsageDescription"],
+  "LocalNetwork": ["NSLocalNetworkUsageDescription"],
 ]
 
 public func described(_ permission: String) -> Bool {

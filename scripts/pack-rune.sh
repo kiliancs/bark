@@ -270,6 +270,7 @@ plist "Add :NSCameraUsageDescription string A website you visit in Kark wants to
 plist "Add :NSMicrophoneUsageDescription string A website you visit in Kark wants to use your microphone."
 plist "Add :NSLocationWhenInUseUsageDescription string A website you visit in Kark wants to know your location."
 plist "Add :NSLocationUsageDescription string A website you visit in Kark wants to know your location."
+plist "Add :NSLocalNetworkUsageDescription string Kark connects to apps and devices on your local network when you allow a site."
 # Pages load from anywhere, as in any browser.
 plist "Add :NSAppTransportSecurity dict"
 plist "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true"

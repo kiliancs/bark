@@ -42,7 +42,14 @@ it("cycles the external-app permission for one origin without changing another",
 const boost = emptyBoost(BoostId.make("reading"), "example.org")
 const site = {
 	origin: "https://example.org",
-	permissions: { Camera: "Ask", Microphone: "Ask", Location: "Ask", Notifications: "Ask", Apps: "Ask" },
+	permissions: {
+		Camera: "Ask",
+		Microphone: "Ask",
+		Location: "Ask",
+		Notifications: "Ask",
+		Apps: "Ask",
+		LocalNetwork: "Ask",
+	},
 	muted: false,
 	darkMode: false,
 	darkModeSetting: "Auto",
