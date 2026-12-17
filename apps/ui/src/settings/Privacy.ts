@@ -16,6 +16,13 @@ import {
 	clearRangeLabel,
 	DEFAULT_AUTOPLAY_POLICY,
 	DEFAULT_BROWSING_DATA,
+	DEFAULT_POPUP_POLICY,
+	POPUP_POLICIES,
+	PopupPolicy,
+	popupOriginLabel,
+	popupPolicyDescription,
+	popupPolicyLabel,
+	popupPolicySummary,
 	ShellCommand,
 } from "@bark/protocol"
 import { Component, UiSchema } from "@effect/ui"
@@ -42,6 +49,8 @@ const PrivacyMessage = UiSchema.TaggedEnum({
 	ClickedUpdateBlockingLists: {},
 	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
 	ClickedResetAutoplay: { origin: Schema.String },
+	ClickedPopupPolicy: { policy: PopupPolicy },
+	ClickedResetPopups: { origin: Schema.String },
 	ClickedPrivacyPolicy: {},
 	ClickedClearRange: { range: ClearRange },
 	ClickedClearKind: { kind: ClearKind },
@@ -364,6 +373,36 @@ const AutoplayGroup = (h: H, browser: BrowserState) => {
 	])
 }
 
+const PopupsGroup = (h: H, browser: BrowserState) => {
+	const policy = browser.popupPolicy ?? DEFAULT_POPUP_POLICY
+	const overrides = browser.popupOverrides ?? []
+	return TsGroup(h, "Pop-ups and Redirects", [
+		TsRow(
+			h,
+			"Default for all websites",
+			popupPolicyDescription(policy),
+			TsSegmented(
+				h,
+				"Default pop-up policy",
+				POPUP_POLICIES.map((each) => ({ value: each, label: popupPolicyLabel(each) })),
+				policy,
+				(next) => PrivacyMessage.ClickedPopupPolicy({ policy: next }),
+			),
+		),
+		...overrides.map((override) =>
+			TsRow(
+				h,
+				popupOriginLabel(override.origin),
+				popupPolicySummary(override.policy),
+				h.button
+					.variant("secondary")
+					.label("Reset")
+					.on("press", PrivacyMessage.ClickedResetPopups({ origin: override.origin })),
+			),
+		),
+	])
+}
+
 export const PrivacySettings = PrivacyDef.make({
 	init: () => ({ storageShown: 0, clearing: DEFAULT_BROWSING_DATA, clearStep: "Choosing" as const }),
 	update: {
@@ -389,6 +428,10 @@ export const PrivacySettings = PrivacyDef.make({
 			$.run(send(ShellCommand.cases.SetAutoplayPolicy.make({ policy }))),
 		ClickedResetAutoplay: ($, { origin }) =>
 			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
+		ClickedPopupPolicy: ($, { policy }) =>
+			$.run(send(ShellCommand.cases.SetPopupPolicy.make({ policy }))),
+		ClickedResetPopups: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy: null }))),
 		ClickedClearRange: ($, { range }) =>
 			evolve($, { clearing: { ...$.model.clearing, range }, clearStep: "Choosing" }),
 		ClickedClearKind: ($, { kind }) =>
@@ -417,6 +460,7 @@ export const PrivacySettings = PrivacyDef.make({
 		TsPage(h).children(
 			BlockingGroup(h, h.props),
 			AutoplayGroup(h, h.props),
+			PopupsGroup(h, h.props),
 			UsageGroup(h, h.props),
 			BrowsingDataGroup(h, h.props, model),
 			StorageGroup(h, h.props, model.storageShown),

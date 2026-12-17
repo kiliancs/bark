@@ -16,6 +16,7 @@ import {
 	type PageMenu,
 	type PressKeys,
 	type StorageTransfer,
+	type UserActivation,
 	type View,
 } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
@@ -96,6 +97,16 @@ interface PageLifecycleHooks {
 	readonly seekMedia?: (id: TabId, position: number) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
 	readonly syncAutoplayFrame?: (owner: Profile, contents: Page, frame: Frame) => Effect.Effect<void>
+	readonly evaluatePopup?: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+		tabId?: TabId,
+		target?: string,
+		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+	) => boolean
+	readonly clearBlockedPopups?: (tabId: TabId) => void
 }
 
 interface MutablePageHooks {
@@ -130,6 +141,16 @@ interface MutablePageHooks {
 	seekMedia: (id: TabId, position: number) => void
 	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
 	syncAutoplayFrame: (owner: Profile, contents: Page, frame: Frame) => Effect.Effect<void>
+	evaluatePopup: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+		tabId?: TabId,
+		target?: string,
+		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+	) => boolean
+	clearBlockedPopups: (tabId: TabId) => void
 }
 
 export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browser/PageLifecycle", {
@@ -217,6 +238,8 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			seekMedia: () => {},
 			syncAutoplayOnNavigated: () => {},
 			syncAutoplayFrame: () => Effect.void,
+			evaluatePopup: () => false,
+			clearBlockedPopups: () => {},
 		}
 
 		const REQUIRED_HOOKS: ReadonlyArray<keyof PageLifecycleHooks> = [
@@ -278,6 +301,8 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			if (next.seekMedia) hooks.seekMedia = next.seekMedia
 			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
 			if (next.syncAutoplayFrame) hooks.syncAutoplayFrame = next.syncAutoplayFrame
+			if (next.evaluatePopup) hooks.evaluatePopup = next.evaluatePopup
+			if (next.clearBlockedPopups) hooks.clearBlockedPopups = next.clearBlockedPopups
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
@@ -583,6 +608,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			tabOfContents.delete(contents.id)
 			hangQuestions.stop(open.id)
 			hooks.forgetSitePermissions(open.id)
+			hooks.clearBlockedPopups(open.id)
 			open.problem = null
 			hooks.forgetSignIns(open.id)
 			leavePageFullScreen(open.id)
@@ -772,8 +798,20 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			hooks.darken(owner, contents)
 
 			contents.handle({
-				openWindow: (target, disposition) => {
+				openWindow: (target, disposition, activation) => {
 					if (!opensFromPage(target)) return "Deny"
+					if (
+						hooks.evaluatePopup(
+							owner,
+							contents.url(),
+							activation,
+							isShown(open.id),
+							open.id,
+							target,
+							disposition,
+						)
+					)
+						return "Deny"
 					if (disposition === "NewWindow") return "Allow"
 					if (disposition === "ForegroundTab" && peeks(open, contents, target)) {
 						hooks.openPeek(owner, target, open.id)
@@ -856,6 +894,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 							splitView.newDocument(open.id)
 							publish()
 							hooks.forgetSitePermissions(open.id)
+							hooks.clearBlockedPopups(open.id)
 							hooks.syncPrompt()
 							if (hooks.findTab() === open.id) overlays.close()
 							open.media = null
@@ -899,6 +938,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 						Effect.sync(() => {
 							hangQuestions.stop(open.id)
 							hooks.forgetSitePermissions(open.id)
+							hooks.clearBlockedPopups(open.id)
 							hooks.forgetSignIns(open.id)
 							hooks.syncPrompt()
 							if (isClosing(open.id)) return closing.pageGone(open)

@@ -4,6 +4,7 @@ import { Channel } from "@bark/protocol/channels"
 import {
 	CaptureFailed,
 	type Frame,
+	OpenActivation,
 	openWindowAnswer,
 	type Page,
 	type PageClose,
@@ -14,6 +15,7 @@ import {
 	PageSilent,
 	type PageMessage,
 	ScriptFailed,
+	userActivation,
 	type View,
 	ViewFailed,
 } from "@bark/engine"
@@ -127,6 +129,7 @@ export const makeView = (
 	/** The process the page renders in, as its host last said (`Commit`). */
 	let pid: number | undefined
 	let handlers: PageHandlers = {}
+	const activation = userActivation()
 	let history: PageHistory = { entries: [], index: -1 }
 	/** `history` as its owner reads it, and the `history` that was made from. */
 	let told: { readonly of: PageHistory; readonly as: PageHistory } | undefined
@@ -455,6 +458,7 @@ export const makeView = (
 			Start: () => {
 				loading = true
 				asked = false
+				activation.resetNavigation()
 				bus.emit(PageEvent.StartedNavigation({ mainFrame: true, sameDocument: false }))
 				bus.emit(PageEvent.StartedLoading())
 			},
@@ -465,6 +469,7 @@ export const makeView = (
 				going = undefined
 				if (event.pid !== undefined) pid = event.pid
 				title = ""
+				activation.resetNavigation()
 				history =
 					target === undefined
 						? stepped(history, url, event.entry ?? "Push", event.by ?? 0)
@@ -558,9 +563,17 @@ export const makeView = (
 			// The page stays where it is. Its owner opens a tab for the link, or lets it be a window, which
 			// the host then opens: the host opened nothing for a link it asked about.
 			Open: (event) => {
+				if (profile === null) return
+				const token = activation.consume(event.url)
+				const resolved =
+					event.userGesture === false
+						? OpenActivation.Inactive()
+						: token._tag === "DuplicateInGesture" || token._tag === "Unloading"
+							? token
+							: OpenActivation.Active()
 				if (
-					profile !== null &&
-					openWindowAnswer(handlers, event.url, event.disposition ?? "ForegroundTab") === "Allow"
+					openWindowAnswer(handlers, event.url, event.disposition ?? "ForegroundTab", resolved) ===
+					"Allow"
 				)
 					send({ op: "popup", id, url: event.url })
 			},
@@ -597,6 +610,7 @@ export const makeView = (
 			Close: () => close(),
 			// "Leave site?": the page's owner says, a page with none stays, as the engine's own answer is.
 			Leave: ({ serial }) => {
+				activation.markUnloading()
 				const ask = handlers.beforeUnload
 				const answer = (value: boolean) => send({ op: "leave", id, serial, value })
 				if (ask === undefined) return answer(false)
@@ -608,7 +622,10 @@ export const makeView = (
 			Key: () => {},
 			// The host's word that a person pressed on the page, never the page's own.
 			Pressed: ({ shift, alt, meta, ctrl }) => {
-				if (profile !== null) bus.emit(PageEvent.MouseDown({ keys: { shift, alt, meta, ctrl } }))
+				if (profile !== null) {
+					activation.recordMouseDown()
+					bus.emit(PageEvent.MouseDown({ keys: { shift, alt, meta, ctrl } }))
+				}
 			},
 			Size: () => {},
 			/**
@@ -653,7 +670,10 @@ export const makeView = (
 			DownloadDone: () => {},
 			// The page has the key already: WebKit cannot hold it back for the handler, as Chromium can.
 			KeyDown: ({ key }) => {
-				if (profile !== null) handlers.keyDown?.(key)
+				if (profile !== null) {
+					activation.recordKeyDown(key)
+					handlers.keyDown?.(key)
+				}
 			},
 			// A dialog that waits for an agent is the driver's to tell of (`devtools.ts`).
 			Dialog: (event) => driver?.receive(event),

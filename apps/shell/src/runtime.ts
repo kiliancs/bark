@@ -4,6 +4,7 @@ import { Chromium } from "./chromium-import.ts"
 import { ElectronSignIns } from "./electron-sign-ins.ts"
 import { ArchiveStore } from "./archive.ts"
 import { IncomingLinks, type LinkInbox } from "./links.ts"
+import { PopupBlocker } from "./popups.ts"
 import { Updater } from "./updater.ts"
 import { Browser, StartUrl } from "./browser.ts"
 import { BlockingLists, ContentBlocking } from "./blocking/content-blocking.ts"
@@ -33,7 +34,7 @@ const browserRuntime = ({
 	blockingLists = BlockingLists.layer,
 } = {}) =>
 	Browser.layer.pipe(
-		Layer.provide(ArchiveStore.layer),
+		Layer.provide(Layer.mergeAll(ArchiveStore.layer, PopupBlocker.layer)),
 		Layer.provideMerge(
 			Layer.mergeAll(
 				arc,

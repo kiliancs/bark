@@ -138,6 +138,13 @@ const SiteAutoplayData = Schema.Struct({
 	),
 })
 
+const BlockedPopupItemData = Schema.Struct({
+	id: Schema.String,
+	label: Schema.String,
+	url: Schema.String,
+	count: Schema.Int,
+})
+
 export const SiteControlsOverlay = UI.extension({
 	name: "bark.siteControlsOverlay",
 	props: Schema.Struct({
@@ -145,12 +152,14 @@ export const SiteControlsOverlay = UI.extension({
 		leaving: Schema.Boolean,
 		hasPopover: Schema.Boolean,
 		actions: Schema.Array(SiteActionData),
+		blockedPopups: Schema.optionalKey(Schema.Array(BlockedPopupItemData)),
 		boost: SiteBoostData,
 		showExtensions: Schema.Boolean,
 		extensions: Schema.Array(SiteExtensionData),
 		canAddExtension: Schema.Boolean,
 		settings: Schema.Array(SiteSettingRowData),
 		autoplay: Schema.optionalKey(Schema.NullOr(SiteAutoplayData)),
+		popups: Schema.optionalKey(Schema.NullOr(SiteAutoplayData)),
 		zoom: Schema.Int,
 		canZoomOut: Schema.Boolean,
 		canZoomIn: Schema.Boolean,
@@ -162,11 +171,15 @@ export const SiteControlsOverlay = UI.extension({
 	events: {
 		dismiss: Schema.Struct({}),
 		action: Schema.Struct({ id: Schema.String, x: Schema.Finite, y: Schema.Finite }),
+		openBlockedPopup: Schema.Struct({ id: Schema.String }),
+		allowBlockedPopups: Schema.Struct({}),
+		dismissBlockedPopups: Schema.Struct({}),
 		clickExtension: Schema.Struct({ id: Schema.String }),
 		pinExtension: Schema.Struct({ id: Schema.String }),
 		addExtension: Schema.Struct({}),
 		setting: Schema.Struct({ id: Schema.String }),
 		setAutoplay: Schema.Struct({ policy: Schema.NullOr(Schema.String) }),
+		setPopups: Schema.Struct({ policy: Schema.NullOr(Schema.String) }),
 		zoomOut: Schema.Struct({}),
 		zoomIn: Schema.Struct({}),
 		more: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }),
@@ -796,6 +809,71 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 						kit.append(popover, actionsRow)
 
 						const scroll = kit.el("div", { class: "site-scroll" })
+						if (v.blockedPopups !== undefined && v.blockedPopups.length > 0) {
+							const sec = kit.el("section", { class: "site-blocked-popups" })
+							const head = kit.el("div", { class: "site-blocked-popups-head" })
+							const h2 = kit.el("h2", { class: "site-heading" })
+							kit.append(
+								h2,
+								kit.text(
+									v.blockedPopups.length === 1
+										? "Pop-up Blocked"
+										: `${v.blockedPopups.length} Pop-ups Blocked`,
+								),
+							)
+							const clearBtn = kit.el("button", {
+								type: "button",
+								class: "site-blocked-popups-dismiss",
+							})
+							kit.append(clearBtn, kit.text("Clear"))
+							kit.on(clearBtn, {
+								click: (_p, on) => fire("dismissBlockedPopups", {}, on),
+							})
+							kit.append(head, h2)
+							kit.append(head, clearBtn)
+							kit.append(sec, head)
+
+							const list = kit.el("div", { class: "site-blocked-popups-list" })
+							for (const entry of v.blockedPopups) {
+								const btn = kit.el("button", {
+									type: "button",
+									class: "site-blocked-popup-item",
+									"aria-label":
+										entry.count > 1
+											? `${entry.label} ×${entry.count} Open`
+											: `${entry.label} Open`,
+									title: entry.url,
+								})
+								const urlSpan = kit.el("span", { class: "site-blocked-popup-url" })
+								kit.append(urlSpan, kit.text(entry.label))
+								kit.append(btn, urlSpan)
+								if (entry.count > 1) {
+									const countSpan = kit.el("span", { class: "site-blocked-popup-count" })
+									kit.append(countSpan, kit.text(`×${entry.count}`))
+									kit.append(btn, countSpan)
+								}
+								const openSpan = kit.el("span", { class: "site-blocked-popup-open" })
+								kit.append(openSpan, kit.text("Open"))
+								kit.append(btn, openSpan)
+								const id = entry.id
+								kit.on(btn, {
+									click: (_p, on) => fire("openBlockedPopup", { id }, on),
+								})
+								kit.append(list, btn)
+							}
+							kit.append(sec, list)
+
+							const allowBtn = kit.el("button", {
+								type: "button",
+								class: "site-blocked-popups-allow",
+							})
+							kit.append(allowBtn, kit.text("Always allow pop-ups from this site"))
+							kit.on(allowBtn, {
+								click: (_p, on) => fire("allowBlockedPopups", {}, on),
+							})
+							kit.append(sec, allowBtn)
+							kit.append(scroll, sec)
+						}
 						if (v.boost._tag !== "None") {
 							const sec = kit.el("section")
 							const appendZap = (zapped: number) => {
@@ -1064,6 +1142,67 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 								kit.on(btn, {
 									click: (_p, on) =>
 										ap.disabled ? false : fire("setAutoplay", { policy: val }, on),
+								})
+								kit.append(choices, btn)
+							}
+							kit.append(wrap, choices)
+							kit.append(settingsSec, wrap)
+						}
+						if (v.popups !== undefined && v.popups !== null) {
+							const pp = v.popups
+							const wrap = kit.el("div", {
+								class: pp.disabled ? "site-autoplay disabled" : "site-autoplay",
+							})
+							const row = kit.el("div", {
+								class:
+									pp.override !== null
+										? pp.override === "Block"
+											? "site-row blocked"
+											: "site-row on"
+										: "site-row",
+							})
+							for (const part of rowContent("duplicate", "Pop-ups", pp.stateText))
+								kit.append(row, part)
+							if (pp.override !== null && !pp.disabled) {
+								const reset = kit.el("button", {
+									type: "button",
+									class: "site-round",
+									"aria-label": "Use Default Pop-ups Setting",
+									title: "Use Default",
+								})
+								kit.append(
+									reset,
+									kit.el("span", { class: "icon icon-reload", "aria-hidden": "true" }),
+								)
+								kit.on(reset, {
+									click: (_p, on) => fire("setPopups", { policy: null }, on),
+								})
+								kit.append(row, reset)
+							}
+							kit.append(wrap, row)
+
+							const choices = kit.el("div", {
+								class: "site-autoplay-choices site-popups-choices",
+								role: "radiogroup",
+								"aria-label": "Pop-ups",
+							})
+							for (const choice of pp.choices) {
+								const cls = ["site-autoplay-choice"]
+								if (choice.inherited) cls.push("inherited")
+								if (choice.chosen) cls.push("chosen")
+								if (choice.blocked) cls.push("blocked")
+								const btn = kit.el("button", {
+									type: "button",
+									role: "radio",
+									class: cls.join(" "),
+									"aria-checked": ariaFlag(choice.checked),
+									disabled: pp.disabled ? "" : undefined,
+								})
+								kit.append(btn, kit.text(choice.label))
+								const val = choice.value
+								kit.on(btn, {
+									click: (_p, on) =>
+										pp.disabled ? false : fire("setPopups", { policy: val }, on),
 								})
 								kit.append(choices, btn)
 							}

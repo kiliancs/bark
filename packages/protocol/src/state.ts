@@ -7,6 +7,7 @@ import { SiteSearch } from "./site-search.ts"
 import { LinkRouting } from "./link-routes.ts"
 import { Archive } from "./archive.ts"
 import { AutoplayOverride, AutoplayPolicy } from "./autoplay.ts"
+import { PopupOverride, PopupPolicy } from "./popups.ts"
 import { MemorySaver } from "./memory-saver.ts"
 import { KeyBindings } from "./key-bindings.ts"
 import { ActionId } from "./action-id.ts"
@@ -365,6 +366,10 @@ export const BrowserState = Schema.Struct({
 	autoplayPolicy: Schema.optionalKey(AutoplayPolicy),
 	/** Active profile's per-origin autoplay overrides (Settings ▸ Privacy and Site Controls). */
 	autoplayOverrides: Schema.optionalKey(Schema.Array(AutoplayOverride)),
+	/** Default pop-up blocking policy for websites (Settings ▸ Privacy). */
+	popupPolicy: Schema.optionalKey(PopupPolicy),
+	/** Active profile's per-origin pop-up overrides (Settings ▸ Privacy and Site Controls). */
+	popupOverrides: Schema.optionalKey(Schema.Array(PopupOverride)),
 })
 export type BrowserState = typeof BrowserState.Type
 
