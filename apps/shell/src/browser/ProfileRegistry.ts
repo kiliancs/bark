@@ -42,6 +42,11 @@ import {
 	type SavedProfile,
 } from "../browser-model.ts"
 import { makeModHost, savedMods, type SavedMod } from "../mods.ts"
+import {
+	AUTOPLAY_OVERRIDES_FILE,
+	autoplayOverridesReadable,
+	decodeAutoplayOverrides,
+} from "../autoplay.ts"
 import { decodeDecisions, decisionsReadable } from "../permissions.ts"
 import { makeFaviconMemory } from "../favicon-memory.ts"
 import { savedProfilesOf } from "../private.ts"
@@ -525,6 +530,7 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				icons: yield* makeFaviconMemory(),
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
+				autoplayOverrides: saved.autoplayOverrides,
 				mods: yield* makeModHost({
 					initial: saved.mods,
 					publish,
@@ -603,6 +609,9 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				),
 				decisions: decodeDecisions(
 					yield* storage.load(join(dir, "site-permissions.json"), decisionsReadable),
+				),
+				autoplayOverrides: decodeAutoplayOverrides(
+					yield* storage.load(join(dir, AUTOPLAY_OVERRIDES_FILE), autoplayOverridesReadable),
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),

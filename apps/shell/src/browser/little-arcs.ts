@@ -117,6 +117,7 @@ export interface LittleArcsOptions {
 	readonly promptDismissed: (id: LittleArcId) => boolean
 	/** A frame left the Little Arc's page: what it asked is refused. */
 	readonly framesLeft: (id: LittleArcId) => void
+	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
 }
 
 /** Where a Little Arc's permission prompt is laid: over the page, the whole width under the toolbar. */
@@ -356,11 +357,12 @@ export const makeLittleArcs = (options: LittleArcsOptions) => {
 								StartedLoading: () => Effect.sync(publish),
 								StoppedLoading: () => Effect.sync(publish),
 								TitleChanged: () => Effect.sync(publish),
-								Navigated: () =>
+								Navigated: ({ url }) =>
 									Effect.sync(() => {
 										little.lastUsed = clock.currentTimeMillisUnsafe()
 										// What the last page asked is not this one's to answer.
 										promptsLeft(id)
+										options.syncAutoplayOnNavigated?.(owner, contents, url)
 										publish()
 									}),
 								NavigatedInPage: () => Effect.sync(publish),

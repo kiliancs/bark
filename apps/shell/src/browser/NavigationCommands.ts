@@ -95,7 +95,8 @@ export class NavigationCommands extends Context.Service<NavigationCommands>()(
 			const { trialPage, openInOtherEngine, toggleSiteEngine, closeAsking, wake } = yield* PageLifecycle
 			const { floatingVideos, peekCard, linkRouting } = yield* SecondaryWindows
 			const sleepAndArchive = yield* TabMaintenance
-			const { sitePermissions, zoomSite, setSiteMuted, clearSiteData } = yield* SiteControls
+			const { sitePermissions, resetSiteAutoplay, zoomSite, setSiteMuted, clearSiteData } =
+				yield* SiteControls
 			const desktop = yield* Desktop
 
 			/**
@@ -149,6 +150,7 @@ export class NavigationCommands extends Context.Service<NavigationCommands>()(
 				swapPanes: (a, b) => splitView.swap(a, b),
 				clearSiteData,
 				savePermissions: (next) => sitePermissions.save(next),
+				resetSiteAutoplay,
 				zoomSite,
 				setMuted: setSiteMuted,
 				stopWatchingRedirects: (contents) => linkRouting.stopWatchingPage(contents),

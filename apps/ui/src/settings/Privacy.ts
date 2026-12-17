@@ -4,12 +4,17 @@
  * to the next; a Clear asked to confirm is put back as the sheet opens or takes Escape (`signals.ts`).
  */
 import {
+	AUTOPLAY_POLICIES,
+	AutoplayPolicy,
+	autoplayPolicyDescription,
+	autoplayPolicyLabel,
 	type BlockingSubscription,
 	BrowserState,
 	BrowsingData,
 	CLEAR_RANGES,
 	ClearRange,
 	clearRangeLabel,
+	DEFAULT_AUTOPLAY_POLICY,
 	DEFAULT_BROWSING_DATA,
 	ShellCommand,
 } from "@bark/protocol"
@@ -36,6 +41,8 @@ const PrivacyMessage = UiSchema.TaggedEnum({
 	ClickedContentBlocking: { enabled: Schema.Boolean },
 	ClickedBlockingList: { id: Schema.String, enabled: Schema.Boolean },
 	ClickedUpdateBlockingLists: {},
+	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
+	ClickedResetAutoplay: { origin: Schema.String },
 	ClickedPrivacyPolicy: {},
 	ClickedClearRange: { range: ClearRange },
 	ClickedClearKind: { kind: ClearKind },
@@ -322,6 +329,43 @@ const StorageGroup = (h: H, { websiteStorage: store }: BrowserState, shown: numb
 	])
 }
 
+const AutoplayGroup = (h: H, browser: BrowserState) => {
+	const policy = browser.autoplayPolicy ?? DEFAULT_AUTOPLAY_POLICY
+	const overrides = browser.autoplayOverrides ?? []
+	const hostOf = (origin: string) => {
+		try {
+			return new URL(origin).hostname.replace(/^www\./, "")
+		} catch {
+			return origin
+		}
+	}
+	return TsGroup(h, "Media Autoplay", [
+		TsRow(
+			h,
+			"Default autoplay policy",
+			autoplayPolicyDescription(policy),
+			TsSegmented(
+				h,
+				"Default autoplay policy",
+				AUTOPLAY_POLICIES.map((each) => ({ value: each, label: autoplayPolicyLabel(each) })),
+				policy,
+				(next) => PrivacyMessage.ClickedAutoplayPolicy({ policy: next }),
+			),
+		),
+		...overrides.map((override) =>
+			TsRow(
+				h,
+				hostOf(override.origin),
+				autoplayPolicyLabel(override.policy),
+				h.button
+					.variant("secondary")
+					.label("Reset")
+					.on("press", PrivacyMessage.ClickedResetAutoplay({ origin: override.origin })),
+			),
+		),
+	])
+}
+
 export const PrivacySettings = PrivacyDef.make({
 	init: () => ({ storageShown: 0, clearing: DEFAULT_BROWSING_DATA, clearStep: "Choosing" as const }),
 	update: {
@@ -344,6 +388,10 @@ export const PrivacySettings = PrivacyDef.make({
 		ClickedBlockingList: ($, { id, enabled }) =>
 			$.run(send(ShellCommand.cases.SetBlockingList.make({ id, enabled }))),
 		ClickedUpdateBlockingLists: ($) => $.run(send(ShellCommand.cases.UpdateBlockingLists.make({}))),
+		ClickedAutoplayPolicy: ($, { policy }) =>
+			$.run(send(ShellCommand.cases.SetAutoplayPolicy.make({ policy }))),
+		ClickedResetAutoplay: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
 		ClickedClearRange: ($, { range }) =>
 			evolve($, { clearing: { ...$.model.clearing, range }, clearStep: "Choosing" }),
 		ClickedClearKind: ($, { kind }) =>
@@ -374,6 +422,7 @@ export const PrivacySettings = PrivacyDef.make({
 	view: (h, model) =>
 		TsPage(h).children(
 			BlockingGroup(h, h.props),
+			AutoplayGroup(h, h.props),
 			UsageGroup(h, h.props),
 			BrowsingDataGroup(h, h.props, model),
 			StorageGroup(h, h.props, model.storageShown),

@@ -13,6 +13,9 @@
  * which only then takes the overlay's view off the page (`FinishedOverlayExit`).
  */
 import {
+	AUTOPLAY_POLICIES,
+	AutoplayPolicy,
+	autoplayPolicyLabel,
 	runnableExtensions,
 	actionAvailable,
 	BOOST_FONTS,
@@ -21,6 +24,7 @@ import {
 	BoostFont,
 	BoostId,
 	BrowserState,
+	DEFAULT_AUTOPLAY_POLICY,
 	hasOverlay,
 	privateOnScreen,
 	securityOf,
@@ -75,6 +79,7 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedEngine: {},
 	ClickedDarkMode: {},
 	ClickedSiteBlocking: {},
+	ClickedSiteAutoplay: { policy: Schema.NullOr(AutoplayPolicy) },
 	ClickedZoomOut: {},
 	ClickedZoomIn: {},
 	ClickedMore: { x: Schema.Finite, y: Schema.Finite },
@@ -433,6 +438,26 @@ const viewProps = (model: SiteControlsModel) => {
 	}
 	const chip = securityChip(tab)
 	const open = openCode(model, site)
+	const globalAutoplay = browser.autoplayPolicy ?? DEFAULT_AUTOPLAY_POLICY
+	const siteAutoplay = site.autoplay ?? null
+	const effectiveAutoplay = siteAutoplay ?? globalAutoplay
+	const autoplay = {
+		disabled: site.origin === null,
+		override: siteAutoplay,
+		effective: effectiveAutoplay,
+		stateText:
+			siteAutoplay === null
+				? `Default · ${autoplayPolicyLabel(globalAutoplay)}`
+				: `${autoplayPolicyLabel(siteAutoplay)} on this site`,
+		choices: AUTOPLAY_POLICIES.map((policy) => ({
+			value: policy,
+			label: autoplayPolicyLabel(policy),
+			checked: effectiveAutoplay === policy,
+			inherited: siteAutoplay === null && globalAutoplay === policy,
+			chosen: siteAutoplay === policy,
+			blocked: siteAutoplay === policy && policy === "BlockAll",
+		})),
+	}
 	return {
 		open: true,
 		leaving,
@@ -448,6 +473,7 @@ const viewProps = (model: SiteControlsModel) => {
 		})),
 		canAddExtension: !privateOnScreen(browser),
 		settings,
+		autoplay,
 		zoom: site.zoom,
 		canZoomOut: site.zoom > ZOOM_MIN,
 		canZoomIn: site.zoom < ZOOM_MAX,
@@ -558,6 +584,12 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 		},
 		ClickedDarkMode: ($) => $.run(send(ShellCommand.cases.ToggleSiteDarkMode.make({}))),
 		ClickedSiteBlocking: ($) => $.run(send(ShellCommand.cases.ToggleSiteBlocking.make({}))),
+		ClickedSiteAutoplay: ($, { policy }) => {
+			const origin = $.model.browser?.site?.origin ?? null
+			return origin === null
+				? $.model
+				: $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy })))
+		},
 		ClickedZoomOut: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "Out" }))),
 		ClickedZoomIn: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "In" }))),
 		ClickedMore: ($, { x, y }) =>
@@ -655,6 +687,13 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 				return isPermission(name)
 					? SiteControlsMessage.ClickedPermission({ permission: name })
 					: SiteControlsMessage.ClickedSound()
+			})
+			.on("setAutoplay", ({ policy }) => {
+				const parsed =
+					policy === null
+						? null
+						: AUTOPLAY_POLICIES.find((each) => each === policy) ?? null
+				return SiteControlsMessage.ClickedSiteAutoplay({ policy: parsed })
 			})
 			.on("zoomOut", () => SiteControlsMessage.ClickedZoomOut())
 			.on("zoomIn", () => SiteControlsMessage.ClickedZoomIn())
