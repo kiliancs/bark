@@ -46,17 +46,19 @@
 set -euo pipefail
 
 DRY_RUN=
+ADHOC=
 while (( $# )); do
 	case $1 in
 		--dry-run) DRY_RUN=--dry-run ;;
-		*) echo "usage: scripts/pack-rune.sh [--dry-run]" >&2; exit 1 ;;
+		--adhoc) ADHOC=1 ;;
+		*) echo "usage: scripts/pack-rune.sh [--dry-run] [--adhoc]" >&2; exit 1 ;;
 	esac
 	shift
 done
-[[ $(uname -m) == arm64 ]] || { echo "Bark packs on an Apple Silicon Mac" >&2; exit 1; }
+[[ $(uname -m) == arm64 ]] || { echo "Kark packs on an Apple Silicon Mac" >&2; exit 1; }
 # Apple Silicon, in file names and Bun's targets.
 ARCH=arm64
-RELEASES_REPO=${BARK_RELEASES_REPO:-Makisuo/bark-releases}
+RELEASES_REPO=${BARK_RELEASES_REPO:-kiliancs/bark}
 NOTES_FILE=${BARK_RELEASE_NOTES_FILE:-}
 # The oldest macOS Bark runs on; apps/shell/scripts/rune.ts builds for it.
 MINIMUM_MACOS=13.0
@@ -68,8 +70,12 @@ cd $ROOT
 step() { print -P "%F{yellow}==>%f $1" }
 
 VERSION=$(bun -e "console.log((await Bun.file('apps/shell/package.json').json()).version)")
-IDENTITY=${BARK_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)}
-[[ -n $IDENTITY ]] || { echo "no Developer ID Application identity in the keychain" >&2; exit 1; }
+if [[ -n $ADHOC ]]; then
+	IDENTITY=-
+else
+	IDENTITY=${BARK_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)}
+	[[ -n $IDENTITY ]] || { echo "no Developer ID Application identity in the keychain" >&2; exit 1; }
+fi
 [[ -z $NOTES_FILE || -f $NOTES_FILE ]] || { echo "no notes file at $NOTES_FILE" >&2; exit 1; }
 TRIPLE=aarch64-apple-darwin
 MACHO_ARCH=arm64
@@ -91,12 +97,17 @@ notarize() {
 	fi
 }
 
-# Signs one file or bundle with the hardened runtime and a timestamp. Every file signed asks Apple's
-# timestamp server, and from CI one of them now and then gets no answer ("A timestamp was expected but was
-# not found"), so it tries a few times before giving up.
+# Signs one file or bundle with the hardened runtime and a timestamp (or ad-hoc when --adhoc). Every file
+# signed asks Apple's timestamp server, and from CI one of them now and then gets no answer ("A timestamp
+# was expected but was not found"), so it tries a few times before giving up.
 sign() {
 	local entitlements=$1; shift
-	local args=(--force --options runtime --timestamp -s "$IDENTITY")
+	local args=(--force)
+	if [[ -n $ADHOC ]]; then
+		args+=(-s -)
+	else
+		args+=(--options runtime --timestamp -s "$IDENTITY")
+	fi
 	[[ -n $entitlements ]] && args+=(--entitlements $entitlements)
 	for attempt in 1 2 3 4; do
 		codesign $args "$@" && return 0
@@ -108,7 +119,7 @@ sign() {
 
 WORK=$(mktemp -d)
 trap 'rm -rf $WORK' EXIT
-DMG=$ROOT/release/Bark-$VERSION-$ARCH.dmg
+DMG=$ROOT/release/Kark-$VERSION-$ARCH.dmg
 mkdir -p $ROOT/release
 
 # --- Build ---------------------------------------------------------------------------------------
@@ -136,7 +147,7 @@ SECURITY_KEY=apps/shell/dist/keys/$TRIPLE/release/bark-security-key
 # The launcher.
 swiftc -O -target $MACHO_ARCH-apple-macos$MINIMUM_MACOS apps/shell/native/launcher.swift -o $WORK/launcher
 # The command line tool: a Bun binary, signed with the JIT its runtime needs. (In a folder of its own: the
-# launcher, Bark, would be the same file on a case-insensitive disk.)
+# launcher, Kark, would be the same file on a case-insensitive disk.)
 mkdir -p $WORK/cli
 bun build apps/cli/src/main.ts --compile --target=bun-darwin-$ARCH --outfile $WORK/cli/bark >/dev/null
 # The shell, which the build compiled ahead of time for this Mac (apps/shell/scripts/rune.ts).
@@ -155,12 +166,12 @@ xcrun actool assets/brand/Bark.icon --compile $WORK/icon --app-icon Bark --platf
 (( $(ls $DIST/dock-icons/*.png | wc -l) == $(ls -d assets/brand/app-icons/*.icon | wc -l) + 2 )) ||
 	{ echo "the shell's build did not render every app icon (it needs Xcode 26)" >&2; exit 1; }
 
-# --- Stage Bark.app ------------------------------------------------------------------------------
-step "Staging Bark.app"
-APP=$WORK/out/Bark.app
+# --- Stage Kark.app ------------------------------------------------------------------------------
+step "Staging Kark.app"
+APP=$WORK/out/Kark.app
 C=$APP/Contents
 mkdir -p $C/MacOS $C/Frameworks $C/Resources/app
-cp $WORK/launcher $C/MacOS/Bark
+cp $WORK/launcher $C/MacOS/Kark
 cp $RUNE $C/MacOS/bark-rune
 # bark-rune names its Swift half by the path Cargo built it at: point it into the app instead.
 NATIVE_LIB=$(otool -L $C/MacOS/bark-rune | awk '/libBarkNative\.dylib/ { print $1 }')
@@ -202,7 +213,7 @@ cp $DIST/{bark-shell,widget.js,shot-stage.js,widget,haptics,intro.mp3,intro-spec
 cp $SECURITY_KEY $C/Resources/app/bark-security-key
 cp -R $DIST/dock-icons $C/Resources/dock-icons
 cp $WORK/cli/bark $C/Resources/bark
-! cmp -s $C/MacOS/Bark $C/Resources/bark || { echo "the launcher is the command line tool" >&2; exit 1; }
+! cmp -s $C/MacOS/Kark $C/Resources/bark || { echo "the launcher is the command line tool" >&2; exit 1; }
 cp $WORK/icon/Bark.icns $WORK/icon/Assets.car $C/Resources/
 cp apps/shell/src/blocking/NOTICE.md $C/Resources/NOTICE-blocking.md
 # Nothing in the app may name a file on the Mac that built it. (The helpers are one file, checked once:
@@ -218,11 +229,11 @@ done
 
 plist() { /usr/libexec/PlistBuddy -c "$1" $C/Info.plist >/dev/null }
 plist "Add :CFBundleDevelopmentRegion string en"
-plist "Add :CFBundleExecutable string Bark"
+plist "Add :CFBundleExecutable string Kark"
 plist "Add :CFBundleIdentifier string dev.bark.browser"
 plist "Add :CFBundleInfoDictionaryVersion string 6.0"
-plist "Add :CFBundleName string Bark"
-plist "Add :CFBundleDisplayName string Bark"
+plist "Add :CFBundleName string Kark"
+plist "Add :CFBundleDisplayName string Kark"
 plist "Add :CFBundlePackageType string APPL"
 plist "Add :CFBundleShortVersionString string $VERSION"
 plist "Add :CFBundleVersion string $VERSION"
@@ -235,7 +246,7 @@ plist "Add :LSApplicationCategoryType string public.app-category.productivity"
 [[ -z ${BARK_GOOGLE_API_KEY:-} ]] || plist "Add :BarkGoogleAPIKey string $BARK_GOOGLE_API_KEY"
 plist "Add :NSHighResolutionCapable bool true"
 plist "Add :NSSupportsAutomaticGraphicsSwitching bool true"
-plist "Add :NSHumanReadableCopyright string Bark is MIT licensed."
+plist "Add :NSHumanReadableCopyright string Kark is MIT licensed."
 # A browser: the system may open web links in it, and web pages on disk.
 plist "Add :CFBundleURLTypes array"
 plist "Add :CFBundleURLTypes:0 dict"
@@ -255,10 +266,10 @@ plist "Add :CFBundleDocumentTypes:0:LSItemContentTypes array"
 plist "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.html"
 plist "Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.xhtml"
 # What macOS says when a page asks for each (`usageDescriptions` in PageEngine.swift).
-plist "Add :NSCameraUsageDescription string A website you visit in Bark wants to use your camera."
-plist "Add :NSMicrophoneUsageDescription string A website you visit in Bark wants to use your microphone."
-plist "Add :NSLocationWhenInUseUsageDescription string A website you visit in Bark wants to know your location."
-plist "Add :NSLocationUsageDescription string A website you visit in Bark wants to know your location."
+plist "Add :NSCameraUsageDescription string A website you visit in Kark wants to use your camera."
+plist "Add :NSMicrophoneUsageDescription string A website you visit in Kark wants to use your microphone."
+plist "Add :NSLocationWhenInUseUsageDescription string A website you visit in Kark wants to know your location."
+plist "Add :NSLocationUsageDescription string A website you visit in Kark wants to know your location."
 # Pages load from anywhere, as in any browser.
 plist "Add :NSAppTransportSecurity dict"
 plist "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true"
@@ -302,7 +313,7 @@ fi
 # --- Sign, inside out ----------------------------------------------------------------------------
 # Touch ID passkeys would need a keychain group, and with it the provisioning profile
 # (apps/shell/macos/Bark.provisionprofile) embedded; the Rune app keeps no passkeys, so it needs neither.
-step "Signing Bark.app"
+step "Signing Kark.app"
 ENTITLEMENTS=apps/shell/macos/Bark.entitlements
 sign "" $C/Frameworks/libBarkNative.dylib
 # Chromium: the framework's libraries, the framework, then each helper with what its processes need. V8
@@ -330,11 +341,13 @@ sign $ENTITLEMENTS --identifier dev.bark.browser $C/MacOS/bark-rune
 sign $ENTITLEMENTS $APP
 codesign --verify --deep --strict $APP
 for code in $CEF $C/Frameworks/*.app; do codesign --verify --deep --strict $code; done
-for code in $APP $C/MacOS/* $C/Frameworks/*.dylib $CEF $CEF/Libraries/*.dylib $C/Frameworks/*.app \
-	$C/Frameworks/*.app/Contents/MacOS/* $C/Resources/app/{bark-shell,widget,haptics,bark-security-key} $C/Resources/bark; do
-	# Notarizing needs the hardened runtime on every executable.
-	[[ $(codesign -dv $code 2>&1) == *'flags='*'(runtime)'* ]] || { echo "${code:t} is not signed with the hardened runtime" >&2; exit 1; }
-done
+if [[ -z $ADHOC ]]; then
+	for code in $APP $C/MacOS/* $C/Frameworks/*.dylib $CEF $CEF/Libraries/*.dylib $C/Frameworks/*.app \
+		$C/Frameworks/*.app/Contents/MacOS/* $C/Resources/app/{bark-shell,widget,haptics,bark-security-key} $C/Resources/bark; do
+		# Notarizing needs the hardened runtime on every executable.
+		[[ $(codesign -dv $code 2>&1) == *'flags='*'(runtime)'* ]] || { echo "${code:t} is not signed with the hardened runtime" >&2; exit 1; }
+	done
+fi
 [[ $(codesign -dv $C/MacOS/bark-rune 2>&1) == *$'\nIdentifier=dev.bark.browser\n'* ]] ||
 	{ echo "bark-rune is not signed as dev.bark.browser, so 1Password will not trust it" >&2; exit 1; }
 # Nothing in the app points outside it, which notarizing refuses.
@@ -363,12 +376,12 @@ done
 # An update downloads the zip of the app (apps/shell/src/macos/Updater.ts), not the DMG, and the zip holds a
 # notarized app with its ticket stapled: notarize a zip of the app, staple the app, zip it again. The
 # installer below is then made from the stapled app. A dry run zips the signed app unnotarized.
-UPDATE_ZIP=$ROOT/release/Bark-$VERSION-$ARCH.zip
+UPDATE_ZIP=$ROOT/release/Kark-$VERSION-$ARCH.zip
 UPDATE_FEED=$ROOT/release/RELEASES.json
-if [[ $DRY_RUN != --dry-run ]]; then
+if [[ -z $ADHOC && $DRY_RUN != --dry-run ]]; then
 	step "Notarizing the app for updates (this takes a few minutes)"
-	ditto -c -k --sequesterRsrc --keepParent $APP $WORK/Bark-notarize.zip
-	notarize $WORK/Bark-notarize.zip
+	ditto -c -k --sequesterRsrc --keepParent $APP $WORK/Kark-notarize.zip
+	notarize $WORK/Kark-notarize.zip
 	xcrun stapler staple -q $APP
 	xcrun stapler validate -q $APP
 	spctl -a -t exec -v $APP
@@ -377,23 +390,28 @@ step "Zipping the app and writing the update feed"
 rm -f $UPDATE_ZIP
 ditto -c -k --sequesterRsrc --keepParent $APP $UPDATE_ZIP
 bun apps/shell/scripts/update-feed.ts write $VERSION $RELEASES_REPO $UPDATE_FEED "$NOTES_FILE"
-# The app as packed, beside what ships, to try: `open release/Bark-<version>-<arch>.app`.
-rm -rf $ROOT/release/Bark-$VERSION-$ARCH.app
-ditto $APP $ROOT/release/Bark-$VERSION-$ARCH.app
+# The app as packed, beside what ships, to try: `open release/Kark-<version>-<arch>.app`.
+rm -rf $ROOT/release/Kark-$VERSION-$ARCH.app
+ditto $APP $ROOT/release/Kark-$VERSION-$ARCH.app
 
-# --- Installer, notarized ------------------------------------------------------------------------
-step "Making the installer"
-apps/shell/scripts/dmg/make-dmg.sh $APP $DMG >/dev/null
-codesign -s "$IDENTITY" --timestamp $DMG
-if [[ $DRY_RUN == --dry-run ]]; then
-	step "Dry run: $DMG and ${UPDATE_ZIP:t} are signed, not notarized"
-	exit 0
+# --- Installer ------------------------------------------------------------------------------------
+if [[ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
+	step "Making the installer"
+	apps/shell/scripts/dmg/make-dmg.sh $APP $DMG >/dev/null
+	if [[ -z $ADHOC ]]; then
+		codesign -s "$IDENTITY" --timestamp $DMG
+	fi
+	if [[ -n $ADHOC || $DRY_RUN == --dry-run ]]; then
+		step "Packed $DMG and ${UPDATE_ZIP:t} (not notarized)"
+		exit 0
+	fi
+	step "Notarizing the installer (this takes a few minutes)"
+	notarize $DMG
+	# `asc notarization staple` staples fine but then fails its own check because stapling changed the file.
+	xcrun stapler staple -q $DMG
+	xcrun stapler validate -q $DMG
+	spctl -a -t open --context context:primary-signature -v $DMG
+	step "Packed $DMG, $UPDATE_ZIP and $UPDATE_FEED"
+else
+	step "Google Chrome not installed: skipping DMG background render. Packed $UPDATE_ZIP and $UPDATE_FEED"
 fi
-
-step "Notarizing the installer (this takes a few minutes)"
-notarize $DMG
-# `asc notarization staple` staples fine but then fails its own check because stapling changed the file.
-xcrun stapler staple -q $DMG
-xcrun stapler validate -q $DMG
-spctl -a -t open --context context:primary-signature -v $DMG
-step "Packed $DMG, $UPDATE_ZIP and $UPDATE_FEED"

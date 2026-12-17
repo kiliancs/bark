@@ -20,7 +20,7 @@ VERSION=${1:?$USAGE}
 [[ $VERSION =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { echo "version must look like 1.2.3" >&2; exit 1; }
 shift
 TAG=v$VERSION
-RELEASES_REPO=${BARK_RELEASES_REPO:-Makisuo/bark-releases}
+RELEASES_REPO=${BARK_RELEASES_REPO:-kiliancs/bark}
 NOTES_FILE=${BARK_RELEASE_NOTES_FILE:-}
 ROOT=${0:A:h:h}
 cd $ROOT

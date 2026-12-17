@@ -162,7 +162,7 @@ describe("feedUrlOf", () => {
 	it("reads the feed under the name it always had", () => {
 		// The Barks already installed read this one.
 		expect(feedUrlOf({})).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/latest/download/RELEASES.json",
+			"https://github.com/kiliancs/bark/releases/latest/download/RELEASES.json",
 		)
 	})
 
@@ -180,11 +180,9 @@ describe("feedUrlOf", () => {
 
 describe("releasesFeed", () => {
 	it("names the release to update to, with its zip, as Squirrel.Mac reads it", () => {
-		const url = zipUrlOf("Makisuo/bark-releases", "0.1.3")
+		const url = zipUrlOf("kiliancs/bark", "0.1.3")
 		const feed = releasesFeed("0.1.3", url, new Date("2026-12-03T10:00:00Z"), "Faster tabs")
-		expect(url).toBe(
-			"https://github.com/Makisuo/bark-releases/releases/download/v0.1.3/Bark-0.1.3-arm64.zip",
-		)
+		expect(url).toBe("https://github.com/kiliancs/bark/releases/download/v0.1.3/Kark-0.1.3-arm64.zip")
 		// Squirrel finds the entry whose version is `currentRelease` and reads `updateTo` from it.
 		const current = feed.releases.find((release) => release.version === feed.currentRelease)
 		expect(current?.updateTo).toEqual({
@@ -202,7 +200,7 @@ describe("releasesFeed", () => {
 })
 
 describe("offeredUpdate", () => {
-	const url = zipUrlOf("Makisuo/bark-releases", "0.1.3")
+	const url = zipUrlOf("kiliancs/bark", "0.1.3")
 	const feed = releasesFeed("0.1.3", url, new Date("2026-12-03T10:00:00Z"), "")
 
 	it("offers the feed's release when it is newer than the running Bark", () => {

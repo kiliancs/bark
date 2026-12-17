@@ -69,10 +69,10 @@ for child in $children; do
   while kill -0 "$child" 2>/dev/null && [ "$waited" -lt ${CHILDREN_WAIT} ]; do sleep 0.1; waited=$((waited + 1)); done
 done
 if pgrep -f "$3/Contents/" >/dev/null; then exit 1; fi
-stage="$(dirname "$3")/.Bark-update-$$"
+stage="$(dirname "$3")/.Kark-update-$$"
 mkdir "$stage" || exit 1
-if ! ditto "$2" "$stage/Bark.app" || ! mv "$3" "$stage/old.app"; then rm -rf "$stage"; exit 1; fi
-mv "$stage/Bark.app" "$3" || mv "$stage/old.app" "$3" || exit 1
+if ! ditto "$2" "$stage/Kark.app" || ! mv "$3" "$stage/old.app"; then rm -rf "$stage"; exit 1; fi
+mv "$stage/Kark.app" "$3" || mv "$stage/old.app" "$3" || exit 1
 rm -rf "$stage" "$(dirname "$2")"
 if [ "$4" = 1 ]; then open "$3"; fi
 `
@@ -169,7 +169,7 @@ export const MacUpdater = Layer.effect(
 				const unpacked = join(UPDATES_DIR, `Bark-${version}`)
 				yield* run("The update could not be unpacked", "/usr/bin/ditto", ["-x", "-k", zip, unpacked])
 				yield* fs.remove(zip)
-				const next = join(unpacked, "Bark.app")
+				const next = join(unpacked, "Kark.app")
 				yield* run("The update is not signed by Bark's developer", "/usr/bin/codesign", [
 					"--verify",
 					"--deep",
