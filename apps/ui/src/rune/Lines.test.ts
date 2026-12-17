@@ -19,6 +19,11 @@ describe("the native process's lines", () => {
 		expect(read("extension-button reader")).toEqual({ _tag: "ExtensionButton", id: "reader" })
 		expect(read("extension-button")).toBe("unreadable")
 		expect(read("select-at tab -1")).toEqual({ _tag: "SelectAt", target: "tab", index: -1 })
+		expect(read("select-at newTabInProfile 2")).toEqual({
+			_tag: "SelectAt",
+			target: "newTabInProfile",
+			index: 2,
+		})
 		expect(read("link split 4 https://example.com/a b")).toEqual({
 			_tag: "Link",
 			place: "split",

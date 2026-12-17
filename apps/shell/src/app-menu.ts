@@ -53,10 +53,10 @@ export type NativeMenuItem =
 			readonly shortcut: string | null
 			readonly enabled: boolean
 	  }
-	/** Goes to the tab or the profile at `index` in the sidebar (-1 is the last), as ⌘1 to ⌘9 and ⌃1 to ⌃9 do. */
+	/** Goes to the tab or profile at `index`, or opens the New Tab palette in that profile. */
 	| {
 			readonly kind: "select"
-			readonly target: "tab" | "profile"
+			readonly target: "tab" | "profile" | "newTabInProfile"
 			readonly index: number
 			readonly title: string
 			readonly shortcut: string
@@ -146,6 +146,16 @@ export const appMenuOf = (
 			const icon = iconOf(id, version)
 			return { kind: "extension", id, title: name, ...(icon !== undefined && { icon }) }
 		})
+	const newTabInProfile = state.profiles.slice(0, PROFILE_SHORTCUTS).map(
+		(each, index): NativeMenuItem => ({
+			kind: "select",
+			target: "newTabInProfile",
+			index,
+			title: each.name,
+			shortcut: `⌃⌥${index + 1}`,
+			checked: false,
+		}),
+	)
 	const menus: ReadonlyArray<NativeMenu> = [
 		{
 			title: "Kark",
@@ -258,6 +268,7 @@ export const appMenuOf = (
 				...item("NextProfile"),
 				...item("PreviousProfile"),
 				...submenu("Go to Profile", profiles),
+				...submenu("New Tab in Profile", newTabInProfile),
 				separator,
 				...item("NewProfile"),
 				...item("NewPrivateProfile"),

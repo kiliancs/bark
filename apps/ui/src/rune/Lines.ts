@@ -20,8 +20,8 @@ export const RuneLine = Schema.TaggedUnion({
 	OverlayBlur: {},
 	/** A frame of the sidebar's slide, `time` along it, for the slide numbered `generation`. */
 	SidebarFrame: { generation: Count, time: Count },
-	/** ⌘ and a number: the profile or the tab at `index`. */
-	SelectAt: { target: Schema.Literals(["profile", "tab"]), index: Count },
+	/** ⌘/⌃ and a number: the tab, profile or New Tab in profile at `index`. */
+	SelectAt: { target: Schema.Literals(["profile", "tab", "newTabInProfile"]), index: Count },
 	MenuAction: { id: ActionId },
 	/** An extension chosen in the menu bar's Extensions menu, which clicks its toolbar button. */
 	ExtensionButton: { id: Schema.NonEmptyString },

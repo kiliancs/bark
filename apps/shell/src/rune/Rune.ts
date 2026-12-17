@@ -139,7 +139,10 @@ const launch = (restarted: boolean, start: URL | undefined) =>
 				SidebarFrame: ({ generation, time }) => {
 					if (generation === slideId) sidebarTick?.(time)
 				},
-				SelectAt: ({ target, index }) => running?.selectAt(target === "profile", index),
+				SelectAt: ({ target, index }) =>
+					target === "newTabInProfile"
+						? running?.newTabInProfileAt(index)
+						: running?.selectAt(target === "profile", index),
 				MenuAction: ({ id }) => running?.menuAction(id),
 				ExtensionButton: ({ id }) => running?.openExtension(id),
 				Link: ({ place, page, address }) => running?.openLink(place, page, address),
@@ -504,6 +507,7 @@ const launch = (restarted: boolean, start: URL | undefined) =>
 							if (profile) browser.selectProfileAt(index)
 							else browser.selectTabAt(index)
 						},
+						newTabInProfileAt: (index) => browser.openNewTabInProfileAt(index),
 						openLink: openMenuLink(browser, incoming.deliver),
 						menuAction: (id) => browser.runUserAction(id, "Menu"),
 						openExtension: browser.openExtension,
@@ -602,6 +606,7 @@ interface Running {
 	/** ⌘Q and the menu's Quit, which the browser may ask about first. */
 	readonly askToQuit: () => void
 	readonly selectAt: (profile: boolean, index: number) => void
+	readonly newTabInProfileAt: (index: number) => void
 	readonly menuAction: (id: ActionId) => void
 	/** An extension chosen in the Extensions menu. */
 	readonly openExtension: (id: string) => void
