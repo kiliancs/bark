@@ -138,7 +138,10 @@ const launch = (restarted: boolean, start: URL | undefined) =>
 				SidebarFrame: ({ generation, time }) => {
 					if (generation === slideId) sidebarTick?.(time)
 				},
-				SelectAt: ({ target, index }) => running?.selectAt(target === "profile", index),
+				SelectAt: ({ target, index }) =>
+					target === "newTabInProfile"
+						? running?.newTabInProfileAt(index)
+						: running?.selectAt(target === "profile", index),
 				MenuAction: ({ id }) => running?.menuAction(id),
 				Link: ({ place, page, address }) => running?.openLink(place, page, address),
 				Motion: ({ reduce }) => {
@@ -494,6 +497,7 @@ const launch = (restarted: boolean, start: URL | undefined) =>
 							if (profile) browser.selectProfileAt(index)
 							else browser.selectTabAt(index)
 						},
+						newTabInProfileAt: (index) => browser.openNewTabInProfileAt(index),
 						openLink: openMenuLink(browser, incoming.deliver),
 						menuAction: (id) => browser.runUserAction(id, "Menu"),
 						routeSplitDrag,
@@ -587,6 +591,7 @@ interface Running {
 	/** ⌘Q and the menu's Quit, which the browser may ask about first. */
 	readonly askToQuit: () => void
 	readonly selectAt: (profile: boolean, index: number) => void
+	readonly newTabInProfileAt: (index: number) => void
 	readonly menuAction: (id: ActionId) => void
 	/** A link chosen in a page's menu for a split or a Little Arc (`LinkMenu` in `PageEngine.swift`). */
 	readonly openLink: ReturnType<typeof openMenuLink>

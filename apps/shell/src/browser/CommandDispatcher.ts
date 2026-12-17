@@ -35,7 +35,7 @@ const bindActions = Effect.fn("Browser.bindActions")(function* (
 	const { window, overlays, toasts } = chrome
 	const { current } = yield* ProfileRegistry
 	const tabStore = yield* TabStore
-	const { active, switcher, selectTabAt, selectProfileAt, splitView } = tabStore
+	const { active, switcher, selectTabAt, selectProfileAt, openNewTabInProfileAt, splitView } = tabStore
 	const secondaryWindows = yield* SecondaryWindows
 	const { littleArcs, modWindows, littleArcWindows, peekCard, linkRouting } = secondaryWindows
 	const stateProjection = yield* StateProjection
@@ -98,6 +98,7 @@ const bindActions = Effect.fn("Browser.bindActions")(function* (
 		modWindows: () => [...modWindows.values()].map((panel) => panel.window),
 		selectTabAt,
 		selectProfileAt,
+		openNewTabInProfileAt,
 		focusPaneAt: (index) => splitView.focusPaneAt(index),
 		splitShown: () => splitView.shown() !== undefined,
 		openInLittleArc: () => {

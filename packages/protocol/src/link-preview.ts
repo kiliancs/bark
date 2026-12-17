@@ -37,6 +37,7 @@ export const LinkReport = Schema.TaggedUnion({
 	Hover: { url: Schema.String, keys: LinkKeys, top: Schema.optional(Schema.Boolean) },
 	Click: { url: Schema.String, keys: LinkKeys, top: Schema.optional(Schema.Boolean) },
 	Gesture: {},
+	NavigateHistory: { direction: Schema.Literals(["Back", "Forward"]) },
 })
 export type LinkReport = typeof LinkReport.Type
 
