@@ -84,6 +84,7 @@ export const agentView = (state: BrowserState, hidden: PrivateParts): BrowserSta
 		mods: [],
 		extensions: [],
 		overlay: null,
+		pendingLink: null,
 		site: null,
 		prompt: null,
 		signIn: null,

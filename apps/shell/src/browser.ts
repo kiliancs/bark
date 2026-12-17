@@ -478,7 +478,8 @@ const acceptRequests = Effect.fn("Browser.acceptRequests")(function* (flush: () 
 	const { introduces } = yield* BrowserPrefs
 	const imports = yield* BrowserImports
 	const incomingLinks = yield* IncomingLinks
-	const { linkRouting } = yield* SecondaryWindows
+	const { runFork } = yield* BrowserRuntime
+	const { handleExternalLink } = yield* SecondaryWindows
 	desktop.guardQuit(guardDownloads)
 	desktop.guardQuit(guardPages)
 	window.guardClose(guardDownloads)
@@ -493,7 +494,7 @@ const acceptRequests = Effect.fn("Browser.acceptRequests")(function* (flush: () 
 		Effect.timeoutOption(WINDOW_SHOWN_WAIT),
 		Effect.andThen(
 			Effect.acquireRelease(
-				Effect.sync(() => incomingLinks.take(linkRouting.openIncomingLink)),
+				Effect.sync(() => incomingLinks.take((url) => void runFork(handleExternalLink(url)))),
 				(stop) => Effect.sync(stop),
 			),
 		),

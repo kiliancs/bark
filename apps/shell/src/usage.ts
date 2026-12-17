@@ -204,6 +204,11 @@ const COUNTED = {
 	OpenBlockedPopup: true,
 	AllowBlockedPopups: true,
 	DismissBlockedPopups: true,
+	UpsertRoutingRule: true,
+	DeleteRoutingRule: true,
+	ReorderRoutingRules: true,
+	SetExternalLinkPolicy: true,
+	AnswerPendingLink: true,
 } satisfies Record<ShellCommand["_tag"], boolean>
 
 /** The fixed words a command carries that say what was chosen; nothing the user typed or a page's. */
