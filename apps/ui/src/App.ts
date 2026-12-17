@@ -32,7 +32,9 @@ import {
 	floatingEdgeOut,
 	type FloatingEdgeInput,
 	type Profile,
+	ProfileId,
 	SIDEBAR_WIDTH,
+	type SidebarMode,
 	stepFloatingEdge,
 	Rect,
 	ShellCommand,
@@ -112,6 +114,7 @@ import {
 	EdgeTriggerZone,
 	FeedbackTrigger,
 	FooterStartGroup,
+	MinimalRailView,
 	NewMenuTrigger,
 	NewTabRow,
 	PageStage,
@@ -823,7 +826,8 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, offset: number) =>
 						.key("rename")
 						.children(TabNameField(h, each, pane.tabName)),
 				),
-			profile.private ? header : header.ref(profileHeaderButton(profile.id)),
+			!model.browser?.compactSidebar &&
+				(profile.private ? header : header.ref(profileHeaderButton(profile.id))),
 			h
 				.extension(TabScrollList, {})
 				.key("tabs")
@@ -859,10 +863,11 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, offset: number) =>
 							.extension(ZoneDivider, { clearable })
 							.key("divider")
 							.on("clear", () => AppMessage.ClickedClearToday()),
-					h
-						.extension(NewTabRow, { opening: palette === "NewTab" })
-						.key("new-tab")
-						.on("press", () => AppMessage.ClickedNewTab()),
+					!model.browser?.compactSidebar &&
+						h
+							.extension(NewTabRow, { opening: palette === "NewTab" })
+							.key("new-tab")
+							.on("press", () => AppMessage.ClickedNewTab()),
 					h
 						.extension(TabDropArea, { zone: "today", empty: false })
 						.key("today")
@@ -932,27 +937,69 @@ const Bucket = (h: H, browser: BrowserState | null) => {
 const FeedbackButton = (h: H, open: boolean) =>
 	h.extension(FeedbackTrigger, { open }).on("press", () => AppMessage.ClickedFeedback())
 
-/** Whether the pointer at the window's edge can bring the hidden sidebar out now (`EdgeZones`). */
+const sidebarModeOf = (browser: BrowserState | null): SidebarMode =>
+	browser?.sidebarMode ?? (browser?.sidebarVisible === false ? "Hidden" : "Visible")
+
+const MINIMAL_ZONES: ReadonlyArray<TabZone> = ["Favorite", "Pinned", "Today"]
+
+/** Whether the pointer at the window's edge or minimal rail can bring the floating sidebar out (`EdgeZones`). */
 const edgeListens = (browser: BrowserState | null): browser is BrowserState =>
-	browser !== null && !browser.sidebarVisible && browser.sidebarFloats && !browser.pageFullScreen
+	browser !== null && sidebarModeOf(browser) !== "Visible" && browser.sidebarFloats && !browser.pageFullScreen
 
 /** Where the pointer brings the hidden sidebar out, and keeps it out (`floating-sidebar.ts`). */
 const EdgeZones = (h: H, model: AppModel) => {
 	const browser = model.browser
 	if (!edgeListens(browser)) return null
+	const mode = sidebarModeOf(browser)
+	const out = browser.sidebarFloating || floatingEdgeOut(model.edge)
 	return [
-		(browser.sidebarFloating || floatingEdgeOut(model.edge)) &&
+		out &&
 			h
 				.extension(EdgeTriggerZone, { zone: "slack" })
 				.key("edge-slack")
 				.on("enter", () => AppMessage.EnteredFloatingSidebar())
 				.on("leave", ({ x, y }) => AppMessage.LeftFloatingSidebar({ x, y })),
-		h
-			.extension(EdgeTriggerZone, { zone: "strip" })
-			.key("edge-strip")
-			.on("enter", () => AppMessage.EnteredSidebarStrip())
-			.on("leave", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y })),
+		(mode === "Hidden" || out) &&
+			h
+				.extension(EdgeTriggerZone, { zone: "strip" })
+				.key("edge-strip")
+				.on("enter", () => AppMessage.EnteredSidebarStrip())
+				.on("leave", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y })),
 	]
+}
+
+const MinimalRail = (h: H, browser: BrowserState | null, activeProfile: Profile | undefined) => {
+	const profiles = browser?.profiles ?? []
+	const tabs = browser?.tabs ?? []
+	const profileTabs = activeProfile
+		? MINIMAL_ZONES.flatMap((zone) =>
+				tabs.filter((tab) => tab.profile === activeProfile.id && tab.zone === zone),
+			)
+		: []
+	const activeId = activeProfile?.activeTabId ?? null
+	return h
+		.extension(MinimalRailView, {
+			trafficGap: browser?.addressBar === "TopBar" && browser?.windowButtons === "System",
+			tabs: profileTabs.map((tab) => ({
+				id: tab.id,
+				title: titleOf(tab),
+				favicon: tab.favicon,
+				active: tab.id === activeId,
+			})),
+			profiles: profiles.map((each) => ({
+				id: each.id,
+				name: each.name,
+				icon: each.icon,
+				private: each.private,
+				active: each.id === activeProfile?.id,
+			})),
+		})
+		.key("minimal-rail")
+		.on("selectTab", ({ id }) =>
+			AppMessage.ClickedTab({ id: TabId.make(id), additive: false, range: false }),
+		)
+		.on("newTab", () => AppMessage.ClickedNewTab())
+		.on("selectProfile", ({ id }) => AppMessage.ClickedProfile({ id: ProfileId.make(id) }))
 }
 
 const Sidebar = (h: H, model: AppModel) => {
@@ -972,6 +1019,9 @@ const Sidebar = (h: H, model: AppModel) => {
 		browser?.addressBar !== "Unified" &&
 		!(browser?.addressBar === "TopBar" && browser.windowButtons === "Caption")
 	const floating = browser?.sidebarFloating === true
+	const mode = sidebarModeOf(browser)
+	const minimal = mode === "Minimal" && !floating
+	const compact = browser?.compactSidebar === true
 	const edgeDrops = dragsTab
 		? (["Previous", "Next"] as const).flatMap((edge) =>
 				pagesTo(browser, edge)
@@ -989,82 +1039,97 @@ const Sidebar = (h: H, model: AppModel) => {
 		.extension(SidebarShell, {
 			dragging,
 			floating,
+			minimal,
+			compact,
 			narrow: browser !== null && browser.sidebarWidth < SIDEBAR_NARROW_BELOW,
-			hidden: browser?.sidebarVisible === false,
+			hidden: mode === "Hidden",
 		})
 		.key("sidebar")
 		.on("enterFloating", () => AppMessage.EnteredFloatingSidebar())
 		.on("leaveFloating", ({ x, y }) => AppMessage.LeftFloatingSidebar({ x, y }))
+		.on("enterStrip", () => AppMessage.EnteredSidebarStrip())
+		.on("leaveStrip", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y }))
 		.children(
-			topRow &&
-				h
-					.extension(SidebarTitlebar, {
-						narrow,
-						windowButtons: browser?.windowButtons ?? "System",
-						hasNav: addressInSidebar,
-					})
-					.key("titlebar")
-					.on("windowButton", ({ button }) => AppMessage.ClickedWindowButton({ button }))
-					.children(
-						addressInSidebar &&
-							(narrow
-								? NarrowNavButtons(h, browser)
-								: [...NavButtons(h, browser), ReloadButton(h, model, "icon")]),
-					),
-			addressInSidebar && SidebarAddress(h, model),
-			h
-				.extension(ProfileCarousel, { dragging, edgeDrops })
-				.key("profile-viewport")
-				.on("dragOverEdge", ({ edge }) => AppMessage.DraggedToSidebarEdge({ edge }))
-				.on("dropEdge", ({ data }) =>
-					droppedOn(
-						data,
-						DropSlot.cases.Zone.make({ zone: "Today", index: Number.MAX_SAFE_INTEGER }),
-					),
-				)
-				.children(profiles.map((each, index) => ProfilePane(h, model, each, index - activeIndex))),
-			AgentBar(h, model),
-			browser !== null && (UpdateBar(h, browser.update) ?? UpdatedCardView(h, browser.updatedCard)),
-			browser !== null &&
-				browser.nowPlaying.length > 0 &&
-				MediaPlayers(h, {
-					key: "media-players",
-					props: {
-						players: browser.nowPlaying,
-						activeProfileId: browser.activeProfileId,
-						pictureInPicture:
-							supports(browser, "PictureInPicture") &&
-							browser.sidebarWidth >= SIDEBAR_NARROW_BELOW,
-					},
-				}),
-			h
-				.extension(SidebarFooter, {})
-				.key("bottom-bar")
-				.children(
-					h
-						.extension(FooterStartGroup, {})
-						.children(Bucket(h, browser), FeedbackButton(h, hasOverlay(browser, "Feedback"))),
-					h
-						.extension(ProfileSpacesNav, {})
-						.children(
-							profiles.map((each, index) =>
-								ProfileButton(
-									h,
-									each,
-									index === activeIndex,
-									hasOverlay(browser, "ThemeEditor"),
-									model.dropProfile === each.id,
-									dragsTab &&
-										each.id !== model.dragFrom &&
-										!each.private &&
-										profiles.find((from) => from.id === model.dragFrom)?.private !== true,
+			...(minimal
+				? [MinimalRail(h, browser, profiles[activeIndex])]
+				: [
+						topRow &&
+							h
+								.extension(SidebarTitlebar, {
+									narrow,
+									windowButtons: browser?.windowButtons ?? "System",
+									hasNav: addressInSidebar,
+								})
+								.key("titlebar")
+								.on("windowButton", ({ button }) => AppMessage.ClickedWindowButton({ button }))
+								.children(
+									addressInSidebar &&
+										(narrow
+											? NarrowNavButtons(h, browser)
+											: [...NavButtons(h, browser), ReloadButton(h, model, "icon")]),
 								),
+						addressInSidebar && SidebarAddress(h, model),
+						h
+							.extension(ProfileCarousel, { dragging, edgeDrops })
+							.key("profile-viewport")
+							.on("dragOverEdge", ({ edge }) => AppMessage.DraggedToSidebarEdge({ edge }))
+							.on("dropEdge", ({ data }) =>
+								droppedOn(
+									data,
+									DropSlot.cases.Zone.make({ zone: "Today", index: Number.MAX_SAFE_INTEGER }),
+								),
+							)
+							.children(
+								profiles.map((each, index) => ProfilePane(h, model, each, index - activeIndex)),
 							),
-						),
-					NewButton(h, hasOverlay(browser, "NewMenu")),
-				),
-			// Last, so the parts before it keep their elements as it comes and goes with a drag.
-			CarriedTab(h, model),
+						AgentBar(h, model),
+						browser !== null &&
+							(UpdateBar(h, browser.update) ?? UpdatedCardView(h, browser.updatedCard)),
+						browser !== null &&
+							browser.nowPlaying.length > 0 &&
+							MediaPlayers(h, {
+								key: "media-players",
+								props: {
+									players: browser.nowPlaying,
+									activeProfileId: browser.activeProfileId,
+									pictureInPicture:
+										supports(browser, "PictureInPicture") &&
+										browser.sidebarWidth >= SIDEBAR_NARROW_BELOW,
+								},
+							}),
+						h
+							.extension(SidebarFooter, {})
+							.key("bottom-bar")
+							.children(
+								h
+									.extension(FooterStartGroup, {})
+									.children(
+										Bucket(h, browser),
+										FeedbackButton(h, hasOverlay(browser, "Feedback")),
+									),
+								h
+									.extension(ProfileSpacesNav, {})
+									.children(
+										profiles.map((each, index) =>
+											ProfileButton(
+												h,
+												each,
+												index === activeIndex,
+												hasOverlay(browser, "ThemeEditor"),
+												model.dropProfile === each.id,
+												dragsTab &&
+													each.id !== model.dragFrom &&
+													!each.private &&
+													profiles.find((from) => from.id === model.dragFrom)
+														?.private !== true,
+											),
+										),
+									),
+								NewButton(h, hasOverlay(browser, "NewMenu")),
+							),
+						// Last, so the parts before it keep their elements as it comes and goes with a drag.
+						CarriedTab(h, model),
+					]),
 		)
 }
 
