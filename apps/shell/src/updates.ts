@@ -13,8 +13,8 @@
 import { type UpdatedCard, type UpdatedCardRow, updateBusy, type UpdateState } from "@bark/protocol"
 import { Match, Schema } from "effect"
 
-/** Where Bark's releases are published (`.github/workflows/release.yaml`). */
-export const RELEASES_REPO = "Makisuo/bark-releases"
+/** Where Kark's releases are published (`.github/workflows/release.yaml`). */
+export const RELEASES_REPO = "kiliancs/bark"
 /** The latest release's assets: GitHub redirects `latest/download` to the newest release's. */
 const LATEST = `https://github.com/${RELEASES_REPO}/releases/latest/download`
 
@@ -171,7 +171,7 @@ export const feedUrlOf = (env: Readonly<Record<string, string | undefined>>): st
 }
 
 /** The release asset an update downloads: the signed, notarized app, zipped with `ditto`. */
-const zipNameOf = (version: string) => `Bark-${version}-arm64.zip`
+const zipNameOf = (version: string) => `Kark-${version}-arm64.zip`
 
 /**
  * The feed for a release, in Squirrel.Mac's JSON format: `currentRelease` and the one release it names.

@@ -29,11 +29,11 @@ const clicked = (id: ActionId) => AboutMessage.ClickedAction({ id })
 /** What the update line says now. */
 export const updateText = (update: UpdateState): string =>
 	UpdateStatus.match(update.status, {
-		Idle: () => "Bark looks for updates at launch and every few hours.",
+		Idle: () => "Kark looks for updates at launch and every few hours.",
 		Checking: () => "Checking for updates…",
 		Downloading: () => "Downloading an update…",
-		UpToDate: () => "Bark is up to date.",
-		Ready: ({ version }) => `Bark ${version} is ready, and installs when Bark restarts.`,
+		UpToDate: () => "Kark is up to date.",
+		Ready: ({ version }) => `Kark ${version} is ready, and installs when Kark restarts.`,
 		Failed: ({ message }) => message,
 	})
 
@@ -76,7 +76,7 @@ export const AboutSettings = barkScreen({
 						h.stack
 							.density("tight")
 							.children(
-								h.heading.level("3").children("Bark"),
+								h.heading.level("3").children("Kark"),
 								h.text.tone("muted").children(`Version ${browser.update.version}`),
 							),
 					),

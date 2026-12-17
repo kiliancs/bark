@@ -10,7 +10,7 @@ import { join } from "node:path"
  * read once into the Rune app's Chromium (`electron-sign-ins.ts`). A run from the
  * workspace keeps its own, so it never takes the installed app's.
  */
-const profileFolderName = (packaged: boolean) => (packaged ? "Bark" : "Bark Rune")
+const profileFolderName = (packaged: boolean) => (packaged ? "Kark" : "Kark Rune")
 
 /**
  * The Electron Bark's process when one is running on `root` now: Chromium's `SingletonLock` names its
