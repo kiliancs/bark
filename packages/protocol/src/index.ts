@@ -456,3 +456,14 @@ export {
 	routedProfile,
 	stillRedirecting,
 } from "./link-routes.ts"
+export {
+	AUTOPLAY_POLICIES,
+	AutoplayOverride,
+	autoplayOriginLabel,
+	AutoplayPolicy,
+	autoplayPolicyDescription,
+	autoplayPolicyLabel,
+	autoplayPolicySummary,
+	DEFAULT_AUTOPLAY_POLICY,
+} from "./autoplay.ts"
+

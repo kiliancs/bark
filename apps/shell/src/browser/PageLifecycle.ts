@@ -94,6 +94,8 @@ interface PageLifecycleHooks {
 	readonly forgetFloatingVideo?: (tab: TabId) => void
 	readonly modMenuOf?: (owner: Profile) => PageMenu
 	readonly seekMedia?: (id: TabId, position: number) => void
+	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly syncAutoplayFrame?: (owner: Profile, contents: Page, frame: Frame) => Effect.Effect<void>
 }
 
 interface MutablePageHooks {
@@ -126,6 +128,8 @@ interface MutablePageHooks {
 	forgetFloatingVideo: (tab: TabId) => void
 	modMenuOf: (owner: Profile) => PageMenu
 	seekMedia: (id: TabId, position: number) => void
+	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
+	syncAutoplayFrame: (owner: Profile, contents: Page, frame: Frame) => Effect.Effect<void>
 }
 
 export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browser/PageLifecycle", {
@@ -211,6 +215,8 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			forgetFloatingVideo: () => {},
 			modMenuOf: () => ({ label: MOD_MENU, items: [] }),
 			seekMedia: () => {},
+			syncAutoplayOnNavigated: () => {},
+			syncAutoplayFrame: () => Effect.void,
 		}
 
 		const REQUIRED_HOOKS: ReadonlyArray<keyof PageLifecycleHooks> = [
@@ -270,6 +276,8 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			if (next.forgetFloatingVideo) hooks.forgetFloatingVideo = next.forgetFloatingVideo
 			if (next.modMenuOf) hooks.modMenuOf = next.modMenuOf
 			if (next.seekMedia) hooks.seekMedia = next.seekMedia
+			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
+			if (next.syncAutoplayFrame) hooks.syncAutoplayFrame = next.syncAutoplayFrame
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
@@ -853,6 +861,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 							open.media = null
 							open.frameMedia.clear()
 							open.heardAt = contents.isAudible() ? performance.now() : null
+							hooks.syncAutoplayOnNavigated(owner, contents, url)
 							publish()
 						}),
 					NavigatedInPage: ({ url, mainFrame, replace }) =>
@@ -870,6 +879,8 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 					FrameNavigated: ({ url, mainFrame, frame }) =>
 						Effect.gen(function* () {
 							if (!mainFrame) hooks.dropLeftFrames(open.id)
+							if (frame !== undefined && !mainFrame)
+								yield* Effect.forkChild(hooks.syncAutoplayFrame(owner, contents, frame))
 							if (frame !== undefined && hooks.hasPageModsOrBoost(owner, url))
 								yield* Effect.forkChild(hooks.boostFrame(owner, frame))
 						}),
