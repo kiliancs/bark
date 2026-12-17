@@ -57,6 +57,8 @@ export interface ShortcutsOptions {
 	readonly selectTabAt: (index: number) => void
 	/** ⌃1 to ⌃9: the profile at that place. */
 	readonly selectProfileAt: (index: number) => void
+	/** ⌃⌥1 to ⌃⌥9: switch to the profile at that place and open the New Tab palette. */
+	readonly openNewTabInProfileAt: (index: number) => void
 	/** ⌃⇧1 to ⌃⇧4: the split's pane at that place. */
 	readonly focusPaneAt: (index: number) => void
 	/** Whether a split is on screen. */
@@ -147,6 +149,7 @@ export const makeShortcuts = (options: ShortcutsOptions) => {
 			for (let n = 1; n <= 9; n++) {
 				bind("⌘" + n, "Always", () => options.selectTabAt(n === 9 ? -1 : n - 1))
 				bind("⌃" + n, "Always", () => options.selectProfileAt(n - 1))
+				bind("⌃⌥" + n, "Always", () => options.openNewTabInProfileAt(n - 1))
 			}
 			// A split's panes, only while one is on screen: otherwise the keys are the page's.
 			if (splitKeysBound)

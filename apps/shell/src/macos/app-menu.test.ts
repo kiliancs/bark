@@ -85,6 +85,19 @@ describe("The macOS menu bar", () => {
 						checked: each.id === state.activeProfileId,
 					})),
 				)
+				const newTab = appMenuOf(state)
+					.flatMap(({ items }) => everyItem(items))
+					.find((item) => item.kind === "submenu" && item.title === "New Tab in Profile")
+				expect(newTab?.kind === "submenu" && newTab.items).toEqual(
+					state.profiles.slice(0, 9).map((each, index) => ({
+						kind: "select",
+						target: "newTabInProfile",
+						index,
+						title: each.name,
+						shortcut: `⌃⌥${index + 1}`,
+						checked: false,
+					})),
+				)
 			}),
 		))
 
