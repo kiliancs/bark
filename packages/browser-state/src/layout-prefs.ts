@@ -8,6 +8,7 @@
 import {
 	type AddressBarPlace,
 	type AppIcon,
+	type AutoplayPolicy,
 	isSearchTemplate,
 	type MemorySaver,
 	type SearchEngine,
@@ -52,6 +53,8 @@ export interface LayoutPrefs {
 	 * (Settings ▸ Appearance).
 	 */
 	readonly darkenInDarkAppearance: boolean
+	/** Default media autoplay policy for websites (Settings ▸ Privacy). */
+	readonly autoplayPolicy: AutoplayPolicy
 	/** Whether the tip that ⌘S shows the sidebar was shown, the first time a drag of its edge hid it. */
 	readonly sidebarTipShown: boolean
 	/**
@@ -99,6 +102,7 @@ const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	a.windowButtonsShown === b.windowButtonsShown &&
 	a.appIcon === b.appIcon &&
 	a.darkenInDarkAppearance === b.darkenInDarkAppearance &&
+	a.autoplayPolicy === b.autoplayPolicy &&
 	a.sidebarTipShown === b.sidebarTipShown &&
 	a.ranVersion === b.ranVersion &&
 	a.updatedCard === b.updatedCard &&
