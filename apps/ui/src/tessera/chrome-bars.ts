@@ -143,6 +143,18 @@ export const SiteControlsTrigger = UI.extension({
 	platforms: ["web"],
 })
 
+/** Subtle address-bar indicator when the active page had pop-ups blocked; opens Site Controls. */
+export const PopupBlockedBadge = UI.extension({
+	name: "bark.popupBlockedBadge",
+	props: Schema.Struct({
+		count: Schema.Int,
+	}),
+	events: {
+		press: Empty,
+	},
+	platforms: ["web"],
+})
+
 /** Pinned browser extension toolbar button with icon and optional badge. */
 export const PinnedExtensionTrigger = UI.extension({
 	name: "bark.pinnedExtensionTrigger",
@@ -168,6 +180,7 @@ const decodeAddressBox = Schema.decodeUnknownOption(AddressBox.props)
 const decodeAddressDisplay = Schema.decodeUnknownOption(AddressDisplay.props)
 const decodeCopyLink = Schema.decodeUnknownOption(CopyLinkTrigger.props)
 const decodeSiteControls = Schema.decodeUnknownOption(SiteControlsTrigger.props)
+const decodePopupBlocked = Schema.decodeUnknownOption(PopupBlockedBadge.props)
 const decodePinnedExt = Schema.decodeUnknownOption(PinnedExtensionTrigger.props)
 
 const pointOf = (payload: unknown) => {
@@ -635,6 +648,36 @@ export const chromeBarExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 								: `${NativeClass.addressButton} site-controls-button`,
 						)
 						kit.attr(node, "aria-expanded", ariaFlag(open))
+					},
+				}
+			},
+		},
+	],
+	[
+		PopupBlockedBadge.name,
+		{
+			create: (kit, fire) => {
+				const node = kit.el("button", {
+					type: "button",
+					class: `${NativeClass.addressButton} address-popup-badge`,
+				})
+				kit.append(node, kit.el("span", { class: "icon icon-duplicate", "aria-hidden": "true" }))
+				const countSpan = kit.el("span", { class: "address-popup-count" })
+				const countText = kit.text("")
+				kit.append(countSpan, countText)
+				kit.append(node, countSpan)
+				kit.on(node, { click: (_p, on) => fire("press", {}, on) })
+				return {
+					node,
+					focus: node,
+					set: (args) => {
+						const decoded = decodePopupBlocked(args)
+						if (decoded._tag === "None") return
+						const { count } = decoded.value
+						const label = count === 1 ? "1 pop-up blocked" : `${count} pop-ups blocked`
+						kit.attr(node, "aria-label", label)
+						kit.attr(node, "title", label)
+						kit.setText(countText, String(count))
 					},
 				}
 			},

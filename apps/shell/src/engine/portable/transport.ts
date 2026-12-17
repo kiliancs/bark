@@ -523,6 +523,7 @@ export const Event = Schema.TaggedUnion({
 		id,
 		url: Schema.String,
 		disposition: Schema.optional(Schema.Literals(["ForegroundTab", "BackgroundTab", "NewWindow"])),
+		userGesture: Schema.optional(Schema.Boolean),
 	},
 	Close: { id },
 	Size: {

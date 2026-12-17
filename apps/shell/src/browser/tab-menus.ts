@@ -89,6 +89,7 @@ export interface TabMenusOptions {
 	readonly clearSiteData: (contents: Page) => Effect.Effect<void>
 	readonly savePermissions: (next: ReadonlyArray<Decision>) => void
 	readonly resetSiteAutoplay?: (origin: string) => void
+	readonly resetSitePopups?: (origin: string) => void
 	readonly zoomSite: (direction: ZoomDirection) => void
 	/** A reload is not a redirect: the page's routing stops watching for one. */
 	readonly stopWatchingRedirects: (contents: Page | undefined) => void
@@ -133,6 +134,7 @@ export const makeTabMenus = ({
 	clearSiteData,
 	savePermissions,
 	resetSiteAutoplay,
+	resetSitePopups,
 	zoomSite,
 	stopWatchingRedirects,
 	toggleSidebar,
@@ -232,12 +234,14 @@ export const makeTabMenus = ({
 				item(
 					"Reset Permissions for This Site",
 					current().decisions.some((each) => each.origin === origin) ||
-						current().autoplayOverrides.some((each) => each.origin === origin),
+						current().autoplayOverrides.some((each) => each.origin === origin) ||
+						current().popupOverrides.some((each) => each.origin === origin),
 					() => {
 						if (origin === null) return
 						if (current().decisions.some((each) => each.origin === origin))
 							savePermissions(withoutOrigin(current().decisions, origin))
 						resetSiteAutoplay?.(origin)
+						resetSitePopups?.(origin)
 					},
 				),
 				MenuItem.Separator(),

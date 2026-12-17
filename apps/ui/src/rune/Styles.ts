@@ -193,6 +193,16 @@ const recipes = new Map<string, ShellStyle>(
 		spacer: { expand: true },
 		"icon-button": { ...tool, hoverForeground: "text" },
 		"address-button": { ...tool, radius: 8, hoverForeground: "text" },
+		"address-popup-badge": {
+			...tool,
+			radius: 8,
+			gap: 3,
+			inset: [0, 6, 0, 6],
+			hoverForeground: "text",
+			size: 11,
+			weight: 620,
+		},
+		"address-popup-count": { numeric: "tabular" },
 		"extension-action": {
 			layout: "row",
 			width: 28,
@@ -647,6 +657,7 @@ const RECIPES: ReadonlyArray<Rule<StylePart, Recipe>> = [
 		delete r.hover
 	}),
 	// `.address-button.active`: a raised key while the site controls hang from it.
+	recipe(".address-popup-badge", (_, r) => delete r.width),
 	recipe(".active.address-button", { background: "card", shadow: true }),
 	recipe(".copied, .active.address-button", { foreground: "accent" }),
 	recipe("button.open, button.opening", { background: "hover" }),
@@ -728,6 +739,9 @@ const DRESSES: ReadonlyArray<Rule<StylePart, Attributes>> = [
 	),
 	dress(".address-not-secure", ({ ink }, a) => {
 		a.fill = ink + "warning-wash"
+		a.color = ink + "warning"
+	}),
+	dress(".address-popup-badge:not(.active)", ({ ink }, a) => {
 		a.color = ink + "warning"
 	}),
 	// `.sidebar .address-site`: the host keeps some room however many extensions are pinned.

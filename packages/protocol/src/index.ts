@@ -467,4 +467,19 @@ export {
 	autoplayPolicySummary,
 	DEFAULT_AUTOPLAY_POLICY,
 } from "./autoplay.ts"
+export {
+	BlockedPopup,
+	BlockedPopupDisposition,
+	BlockedPopupId,
+	DEFAULT_POPUP_POLICY,
+	POPUP_POLICIES,
+	popupOriginLabel,
+	PopupOverride,
+	PopupPolicy,
+	popupPolicyDescription,
+	popupPolicyLabel,
+	popupPolicySummary,
+	popupUrlLabel,
+} from "./popups.ts"
+
 

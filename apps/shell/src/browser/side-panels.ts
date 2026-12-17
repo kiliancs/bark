@@ -3,7 +3,14 @@
  * profile is on screen. A profile has at most one open, as a Chrome window does; another profile's stays
  * alive out of sight.
  */
-import { type ContextMenuRequest, type Page, type PageEvent, SidePanelRequest, type View } from "@bark/engine"
+import {
+	type ContextMenuRequest,
+	type Page,
+	type PageEvent,
+	SidePanelRequest,
+	type UserActivation,
+	type View,
+} from "@bark/engine"
 import { Effect, type Fiber, Match } from "effect"
 import type { OpenSidePanel, Profile } from "../browser-model.ts"
 
@@ -22,6 +29,12 @@ export interface SidePanelsOptions {
 	readonly opensFromPage: (url: string) => boolean
 	readonly openTab: (owner: Profile, url: string, activate: boolean) => void
 	readonly openLink: (owner: Profile, url: string, activate: boolean) => void
+	readonly evaluatePopup?: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+	) => boolean
 	/** Hears a person's presses on the page, and opens its link clicks with `open`. */
 	readonly hearLinks: (
 		contents: Page,
@@ -77,8 +90,9 @@ export const makeSidePanels = (options: SidePanelsOptions) => {
 				return "Deny"
 			},
 			// A link in the panel that opens a tab opens one in its profile, as a link in a popup does.
-			openWindow: (target, disposition) => {
+			openWindow: (target, disposition, activation) => {
 				if (!options.opensFromPage(target)) return "Deny"
+				if (options.evaluatePopup?.(owner, contents.url(), activation, current())) return "Deny"
 				if (disposition === "NewWindow") return "Allow"
 				options.openLink(owner, target, disposition !== "BackgroundTab")
 				return "Deny"

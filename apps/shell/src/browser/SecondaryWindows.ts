@@ -9,6 +9,7 @@ import {
 	type Page,
 	type PressKeys,
 	UiHost,
+	type UserActivation,
 	WindowEvent,
 	WindowHost,
 	type WindowOptions,
@@ -66,6 +67,12 @@ interface SecondaryWindowsHooks {
 	readonly littlePromptDismissed?: (id: LittleArcId) => boolean
 	readonly littleFramesLeft?: (id: LittleArcId) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly evaluatePopup?: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+	) => boolean
 }
 
 interface MutableSecondaryHooks {
@@ -77,6 +84,12 @@ interface MutableSecondaryHooks {
 	littlePromptDismissed: (id: LittleArcId) => boolean
 	littleFramesLeft: (id: LittleArcId) => void
 	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
+	evaluatePopup: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+	) => boolean
 }
 
 export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/browser/SecondaryWindows", {
@@ -141,6 +154,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			littlePromptDismissed: () => false,
 			littleFramesLeft: () => {},
 			syncAutoplayOnNavigated: () => {},
+			evaluatePopup: () => false,
 		}
 		const REQUIRED_HOOKS: ReadonlyArray<keyof SecondaryWindowsHooks> = [
 			"shortcutsFor",
@@ -162,6 +176,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			if (next.littlePromptDismissed) hooks.littlePromptDismissed = next.littlePromptDismissed
 			if (next.littleFramesLeft) hooks.littleFramesLeft = next.littleFramesLeft
 			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
+			if (next.evaluatePopup) hooks.evaluatePopup = next.evaluatePopup
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
@@ -231,6 +246,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			closeIfShowing: overlays.closeIfShowing,
 			darken: (owner, contents) => hooks.darken(owner, contents),
 			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
+			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
+				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			loadCarrying,
 			addTab,
 			attach,
@@ -249,6 +266,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			opensFromPage,
 			openTab: (owner, url, activate) => void openTab(owner, url, activate, "Today"),
 			openLink: (owner, url, activate) => void openLink(owner, url, activate),
+			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
+				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			hearLinks: (contents, owner, open) => {
 				hearPresses(contents)
 				linkOpeners.set(contents, { owner, open })
@@ -300,6 +319,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			promptDismissed: (id) => hooks.littlePromptDismissed(id),
 			framesLeft: (id) => hooks.littleFramesLeft(id),
 			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
+			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
+				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 		})
 		const littleArcs = littleArcWindows.windows
 
