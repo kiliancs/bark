@@ -21,6 +21,8 @@ describe("savedLayout", () => {
 		const first = {
 			sidebarWidth: SIDEBAR_WIDTH,
 			sidebarVisible: true,
+			sidebarMode: "Visible",
+			compactSidebar: false,
 			addressBar: "Sidebar",
 			windowOpacity: 1,
 			confirmQuit: true,
@@ -48,6 +50,8 @@ describe("savedLayout", () => {
 		const layout = {
 			sidebarWidth: SIDEBAR_WIDTH + 20,
 			sidebarVisible: false,
+			sidebarMode: "Hidden",
+			compactSidebar: true,
 			addressBar: "Sidebar",
 			windowOpacity: 0.7,
 			confirmQuit: false,
@@ -69,6 +73,8 @@ describe("savedLayout", () => {
 			starAsked: true,
 		} as const
 		expect(savedLayout.read(savedLayout.write(layout))).toEqual(layout)
+		const minimal = { ...layout, sidebarMode: "Minimal" } as const
+		expect(savedLayout.read(savedLayout.write(minimal))).toEqual(minimal)
 		const unified = { ...layout, addressBar: "Unified" } as const
 		expect(savedLayout.read(savedLayout.write(unified))).toEqual(unified)
 	})

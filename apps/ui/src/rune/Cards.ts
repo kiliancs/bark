@@ -11,6 +11,7 @@ import {
 	DEFAULT_THEME,
 	pageTopOf,
 	SHADER_STARTERS,
+	SIDEBAR_MINIMAL_WIDTH,
 	textureOf,
 	ThemeTexture,
 	withShader,
@@ -186,7 +187,12 @@ export const blurredDisc = (radius: number, sigma: number, distance: number) => 
 }
 
 /** Where the page starts, which the blank page covers and the popover hangs by (`--page-left`). */
-const pageLeft = (state: BrowserState) => (state.sidebarVisible ? state.sidebarWidth : CONTENT_INSET)
+const pageLeft = (state: BrowserState) =>
+	state.sidebarVisible
+		? state.sidebarWidth
+		: state.sidebarMode === "Minimal"
+			? SIDEBAR_MINIMAL_WIDTH
+			: CONTENT_INSET
 
 /**
  * The theme editor's popover in a window `h` tall: 14 into the page and 8 over its foot, as tall as
