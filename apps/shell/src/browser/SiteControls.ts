@@ -235,6 +235,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 						: [
 								{
 									id: open.id,
+									profileId: open.profile.id,
 									title: titleOf(open),
 									url: urlOf(open),
 									favicon: iconUrl(open.favicon, open.profile.session),

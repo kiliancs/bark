@@ -35,12 +35,14 @@ const MediaPlayerData = Schema.Struct({
 	skipSeconds: Schema.Int,
 	canPrevious: Schema.Boolean,
 	canNext: Schema.Boolean,
+	otherProfile: Schema.Boolean,
 })
 
 export const MediaStackView = UI.extension({
 	name: "bark.mediaStack",
 	props: Schema.Struct({
 		players: Schema.Array(MediaPlayerData),
+		crossProfile: Schema.Boolean,
 	}),
 	events: {
 		open: Schema.Struct({ id: Schema.String }),
@@ -97,13 +99,14 @@ export const mediaExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 					set: (args) => {
 						const decoded = decodeMedia(args)
 						if (decoded._tag === "None") return
-						const { players } = decoded.value
+						const { players, crossProfile } = decoded.value
 						kit.attr(node, "class", players.length > 1 ? "media-stack stacked" : "media-stack")
 						kit.attr(
 							node,
 							"aria-label",
 							players.length > 1 ? `Now Playing, ${players.length} tabs` : "Now Playing",
 						)
+						kit.attr(node, "data-cross-profile", crossProfile ? "true" : undefined)
 						for (const old of cards) kit.remove(old)
 						cards.length = 0
 
@@ -116,12 +119,13 @@ export const mediaExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 								class: cls.join(" "),
 								role: "group",
 								"aria-label": p.title,
+								"data-cross-profile": p.otherProfile ? "true" : undefined,
 							})
 
 							const head = kit.el("div", { class: "media-head" })
 							const openBtn = kit.el("button", {
 								type: "button",
-								class: "media-open",
+								class: p.otherProfile ? "media-open other-profile" : "media-open",
 								"aria-label": `Go to ${p.title}`,
 							})
 							kit.on(openBtn, {

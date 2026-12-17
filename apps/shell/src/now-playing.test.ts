@@ -1,4 +1,4 @@
-import { type MediaReport, TabId } from "@bark/protocol"
+import { DEFAULT_PROFILE_ID, type MediaReport, TabId } from "@bark/protocol"
 import { describe, expect, it } from "vitest"
 import {
 	framesMedia,
@@ -14,6 +14,7 @@ import {
 /** A tab with an embedded player, unless said otherwise: one a card is for. */
 const tab = (id: string, heardAt: number | null, audible: boolean): MediaTab => ({
 	id: TabId.make(id),
+	profileId: DEFAULT_PROFILE_ID,
 	title: `Tab ${id}`,
 	url: "https://www.example.com/watch",
 	favicon: "https://www.example.com/favicon.ico",
@@ -142,6 +143,7 @@ describe("nowPlayingOf", () => {
 	it("shows the tab's title and icon when the page set no session", () => {
 		const shown = nowPlayingOf(tab("a", 1, true), served)
 		expect(shown).toMatchObject({
+			profileId: DEFAULT_PROFILE_ID,
 			title: "Tab a",
 			artist: "",
 			site: "example.com",
