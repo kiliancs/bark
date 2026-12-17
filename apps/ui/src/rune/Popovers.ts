@@ -442,22 +442,88 @@ export function popoverStyle(
 		a.focusRing = numberRow("focusRing", [2, 2], "focus")
 
 	if (has("site-popover") && state) {
-		const hang = hangOf(n, state, w)
-		// A solid SVG arrow cannot join the edge of AppKit glass. Keep the same
-		// anchor and bring the panel up to a six-point gap beneath the button.
-		const rise = mac ? 3 : ARROW_HEIGHT
-		const box = hungBox(hang.x, hang.bottom, SITE_WIDTH, { width: w, height: h }, rise)
-		style({ width: SITE_WIDTH, inset: [14, 14, 12, 14] })
-		Object.assign(a, {
-			absolute: "1",
-			left: String(box.left),
-			top: String(box.top),
-			maxHeight: String(box.maxHeight),
-			panel: "1",
-			pivot: numberRow("pivot", [box.arrow / SITE_WIDTH, 0]),
-			rise: String(rise),
-		})
+		if (has("link-gate-popover")) {
+			const width = Math.min(380, Math.max(280, w - 16))
+			const left = Math.max(8, Math.round((w - width) / 2))
+			const top = Math.max(24, Math.round(h / 4))
+			const maxHeight = Math.max(1, h - top - 16)
+			style({ width, inset: [18, 18, 16, 18], radius: 18 })
+			Object.assign(a, {
+				absolute: "1",
+				left: String(left),
+				top: String(top),
+				maxHeight: String(maxHeight),
+				panel: "1",
+			})
+		} else {
+			const hang = hangOf(n, state, w)
+			// A solid SVG arrow cannot join the edge of AppKit glass. Keep the same
+			// anchor and bring the panel up to a six-point gap beneath the button.
+			const rise = mac ? 3 : ARROW_HEIGHT
+			const box = hungBox(hang.x, hang.bottom, SITE_WIDTH, { width: w, height: h }, rise)
+			style({ width: SITE_WIDTH, inset: [14, 14, 12, 14] })
+			Object.assign(a, {
+				absolute: "1",
+				left: String(box.left),
+				top: String(box.top),
+				maxHeight: String(box.maxHeight),
+				panel: "1",
+				pivot: numberRow("pivot", [box.arrow / SITE_WIDTH, 0]),
+				rise: String(rise),
+			})
+		}
 	}
+	if (has("link-gate-source")) style({ size: 12, weight: 600, foreground: "muted" })
+	if (has("link-gate-url"))
+		style({
+			margin: [6, 0, 12, 0],
+			inset: [8, 10, 8, 10],
+			radius: 10,
+			background: "well",
+			foreground: "text",
+			size: 12,
+			leading: 1.4,
+		})
+	if (has("link-gate-section")) style({ gap: 6, margin: [0, 0, 12, 0] })
+	if (has("link-gate-label")) style({ size: 12, weight: 600, foreground: "muted" })
+	if (has("link-gate-profiles") || has("link-gate-toggle")) {
+		style({ layout: "row", align: "center", gap: 6 })
+		a.flexWrap = "1"
+	}
+	if (has("link-gate-pill")) {
+		style({
+			layout: "row",
+			align: "center",
+			justify: "center",
+			gap: 5,
+			height: 28,
+			inset: [0, 10, 0, 10],
+			radius: 8,
+			background: "tile",
+			hover: "tile-hover",
+			foreground: "text",
+			size: 12,
+			weight: 550,
+		})
+		a.pressScale = "0.97"
+		if (has("selected")) {
+			Object.assign(a, { fill: "on", color: "on-glyph" })
+			delete a.hover
+		}
+	}
+	if (has("link-gate-key"))
+		style({
+			align: "center",
+			justify: "center",
+			width: 16,
+			height: 16,
+			radius: 4,
+			background: "well",
+			foreground: "muted",
+			size: 10.5,
+			weight: 600,
+			numeric: "tabular",
+		})
 	if (has("site-arrow") && parent && state) {
 		const hang = hangOf(parent, state, w)
 		if (mac || hang.detached) a.hidden = "1"

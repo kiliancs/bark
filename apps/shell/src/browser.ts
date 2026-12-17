@@ -469,7 +469,8 @@ const acceptRequests = Effect.fn("Browser.acceptRequests")(function* (flush: () 
 	const { introduces } = yield* BrowserPrefs
 	const imports = yield* BrowserImports
 	const incomingLinks = yield* IncomingLinks
-	const { linkRouting } = yield* SecondaryWindows
+	const { runFork } = yield* BrowserRuntime
+	const { handleExternalLink } = yield* SecondaryWindows
 	desktop.guardQuit(guardDownloads)
 	desktop.guardQuit(guardPages)
 	window.guardClose(guardDownloads)
@@ -478,7 +479,7 @@ const acceptRequests = Effect.fn("Browser.acceptRequests")(function* (flush: () 
 
 	if (current().order.length === 0) openTab(current(), yield* StartUrl, true, "Today")
 	if (introduces) imports.rescan()
-	incomingLinks.take(linkRouting.openIncomingLink)
+	incomingLinks.take((url) => void runFork(handleExternalLink(url)))
 
 	shortcuts.ready()
 })
