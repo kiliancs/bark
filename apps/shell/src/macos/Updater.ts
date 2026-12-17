@@ -82,7 +82,7 @@ class UpdateFailed extends Data.TaggedError("UpdateFailed")<{ readonly message: 
 export const INSTALL_SCRIPT = String.raw`
 hold=0
 if [ -n "$5" ] && [ -n "$6" ]; then hold="$6"; fi
-stage="$(dirname "$3")/.Bark-update-$$"
+stage="$(dirname "$3")/.Kark-update-$$"
 trap 'if [ "$hold" != 0 ]; then rm -rf "$5"; fi' EXIT
 children=""
 if [ "$4" != 1 ]; then children="$(pgrep -P "$1" | grep -vx "$$" | grep -vx "$hold")"; fi
@@ -95,7 +95,7 @@ mkdir "$stage" || exit 1
 next="$2"
 volume="$(stat -f %d "$stage")"
 if [ -z "$volume" ] || [ "$(stat -f %d "$2")" != "$volume" ]; then
-  next="$stage/Bark.app"
+  next="$stage/Kark.app"
   ditto "$2" "$next" || { rm -rf "$stage"; exit 1; }
 fi
 helpers=0
@@ -238,7 +238,7 @@ export const MacUpdater = Layer.effect(
 				const unpacked = join(UPDATES_DIR, `Bark-${version}`)
 				yield* run("The update could not be unpacked", "/usr/bin/ditto", ["-x", "-k", zip, unpacked])
 				yield* fs.remove(zip)
-				const next = join(unpacked, "Bark.app")
+				const next = join(unpacked, "Kark.app")
 				yield* run("The update is not signed by Bark's developer", "/usr/bin/codesign", [
 					"--verify",
 					"--deep",

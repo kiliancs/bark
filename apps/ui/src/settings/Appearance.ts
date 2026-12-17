@@ -109,10 +109,10 @@ const WindowOpacity = (h: H, browser: BrowserState) => {
 export const appIconPicture = (icon: AppIcon, appearance: BrowserState["appearance"]) =>
 	`./app-icons/${icon === "Default" && appearance === "Dark" ? "Default-Dark" : icon}.webp`
 
-/** What the chosen icon is called: Bark's own is plain Bark, the others Bark and their name. */
+/** What the chosen icon is called: Kark's own is plain Kark, the others Kark and their name. */
 export const appIconTitle = (icon: AppIcon) => {
-	const name = APP_ICONS.find((each) => each.id === icon)?.name ?? "Bark"
-	return icon === "Default" ? name : `Bark ${name}`
+	const name = APP_ICONS.find((each) => each.id === icon)?.name ?? "Kark"
+	return icon === "Default" ? "Kark" : `Kark ${name}`
 }
 
 /** On macOS, which icon the Dock shows: the chosen one large, and every one to pick from beneath it. */
