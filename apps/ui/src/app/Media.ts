@@ -6,7 +6,7 @@
  * and nothing else. The shell sends where the media was when the page last said (`NowPlaying.position`);
  * the players count on from there.
  */
-import { NowPlaying, ShellCommand, TabId } from "@bark/protocol"
+import { NowPlaying, ProfileId, ShellCommand, TabId } from "@bark/protocol"
 import { Component, Subscription, UiSchema } from "@effect/ui"
 import { Clock, Schema, Stream } from "effect"
 import { barkScreen } from "../tessera/screen.ts"
@@ -44,6 +44,7 @@ type MediaModel = typeof MediaModel.Type
 
 const MediaProps = Schema.Struct({
 	players: Schema.Array(NowPlaying),
+	activeProfileId: Schema.optionalKey(ProfileId),
 	/** Whether the player offers Picture in Picture: Bark can float a video here, and the sidebar has room. */
 	pictureInPicture: Schema.Boolean,
 })
@@ -134,12 +135,22 @@ const MediaPlayersNoDeps = MediaDef.make({
 				),
 			),
 	],
-	view: (h, model) =>
-		h
+	view: (h, model) => {
+		const { players, activeProfileId } = h.props
+		const crossProfile =
+			activeProfileId !== undefined &&
+			players[0]?.profileId !== undefined &&
+			players[0].profileId !== activeProfileId
+		return h
 			.extension(MediaStackView, {
-				players: h.props.players.map((media, depth) => {
+				crossProfile,
+				players: players.map((media, depth) => {
 					const byline = media.artist === "" ? media.site : `${media.artist} · ${media.site}`
 					const seekable = media.duration !== null
+					const otherProfile =
+						activeProfileId !== undefined &&
+						media.profileId !== undefined &&
+						media.profileId !== activeProfileId
 					const timeline =
 						media.duration === null
 							? media.playing && media.positionAt > 0
@@ -172,6 +183,7 @@ const MediaPlayersNoDeps = MediaDef.make({
 						skipSeconds: SKIP_SECONDS,
 						canPrevious: media.canPrevious,
 						canNext: media.canNext,
+						otherProfile,
 					}
 				}),
 			})
@@ -184,7 +196,8 @@ const MediaPlayersNoDeps = MediaDef.make({
 			.on("skip", ({ id, by }) => MediaMessage.ClickedSkip({ id: TabId.make(id), by }))
 			.on("scrub", ({ id, percent }) => MediaMessage.Scrubbed({ id: TabId.make(id), percent }))
 			.on("sound", ({ id }) => MediaMessage.ClickedSound({ id: TabId.make(id) }))
-			.on("pip", ({ id }) => MediaMessage.ClickedPictureInPicture({ id: TabId.make(id) })),
+			.on("pip", ({ id }) => MediaMessage.ClickedPictureInPicture({ id: TabId.make(id) }))
+	},
 })
 
 export const MediaPlayers = MediaPlayersNoDeps.pipe(Component.provide(SendShellCommand.layer))
