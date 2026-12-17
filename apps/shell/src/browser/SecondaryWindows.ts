@@ -66,6 +66,7 @@ interface SecondaryWindowsHooks {
 	readonly littlePromptsMoved?: (id: LittleArcId, tab: TabId) => void
 	readonly littlePromptDismissed?: (id: LittleArcId) => boolean
 	readonly littleFramesLeft?: (id: LittleArcId) => void
+	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
 }
 
 interface MutableSecondaryHooks {
@@ -76,6 +77,7 @@ interface MutableSecondaryHooks {
 	littlePromptsMoved: (id: LittleArcId, tab: TabId) => void
 	littlePromptDismissed: (id: LittleArcId) => boolean
 	littleFramesLeft: (id: LittleArcId) => void
+	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
 }
 
 export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/browser/SecondaryWindows", {
@@ -139,6 +141,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			littlePromptsMoved: () => {},
 			littlePromptDismissed: () => false,
 			littleFramesLeft: () => {},
+			syncAutoplayOnNavigated: () => {},
 		}
 		const REQUIRED_HOOKS: ReadonlyArray<keyof SecondaryWindowsHooks> = [
 			"shortcutsFor",
@@ -159,6 +162,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			if (next.littlePromptsMoved) hooks.littlePromptsMoved = next.littlePromptsMoved
 			if (next.littlePromptDismissed) hooks.littlePromptDismissed = next.littlePromptDismissed
 			if (next.littleFramesLeft) hooks.littleFramesLeft = next.littleFramesLeft
+			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
@@ -227,6 +231,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			closeOverlay: overlays.close,
 			closeIfShowing: overlays.closeIfShowing,
 			darken: (owner, contents) => hooks.darken(owner, contents),
+			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
 			loadCarrying,
 			addTab,
 			attach,
@@ -295,6 +300,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			promptsMoved: (id, tab) => hooks.littlePromptsMoved(id, tab),
 			promptDismissed: (id) => hooks.littlePromptDismissed(id),
 			framesLeft: (id) => hooks.littleFramesLeft(id),
+			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
 		})
 		const littleArcs = littleArcWindows.windows
 

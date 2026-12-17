@@ -6,6 +6,7 @@ import { SearchSuggestions } from "./search-suggestions.ts"
 import { SiteSearch } from "./site-search.ts"
 import { LinkRouting } from "./link-routes.ts"
 import { Archive } from "./archive.ts"
+import { AutoplayOverride, AutoplayPolicy } from "./autoplay.ts"
 import { MemorySaver } from "./memory-saver.ts"
 import { KeyBindings } from "./key-bindings.ts"
 import { ActionId } from "./action-id.ts"
@@ -372,6 +373,10 @@ export const BrowserState = Schema.Struct({
 	 * (Settings ▸ Appearance), on an engine that can (`AutoDarkMode`).
 	 */
 	darkenInDarkAppearance: Schema.Boolean,
+	/** Default media autoplay policy for websites (Settings ▸ Privacy). */
+	autoplayPolicy: Schema.optionalKey(AutoplayPolicy),
+	/** Active profile's per-origin autoplay overrides (Settings ▸ Privacy and Site Controls). */
+	autoplayOverrides: Schema.optionalKey(Schema.Array(AutoplayOverride)),
 })
 export type BrowserState = typeof BrowserState.Type
 

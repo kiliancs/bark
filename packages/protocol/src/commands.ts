@@ -2,6 +2,7 @@
 import { Schema } from "effect"
 import { ActionId } from "./actions.ts"
 import { SearchEngine } from "./address.ts"
+import { AutoplayPolicy } from "./autoplay.ts"
 import { SearchSuggestions } from "./search-suggestions.ts"
 import { SiteSearch } from "./site-search.ts"
 import { LinkDestination, LinkRouteMatch } from "./link-routes.ts"
@@ -538,6 +539,10 @@ export const ShellCommand = Schema.TaggedUnion({
 	PointTabSwitcher: { index: Schema.Int },
 	/** Ends the tab switcher: on the card selected with `go`, or where it began without (Escape). */
 	EndTabSwitcher: { go: Schema.Boolean },
+	/** Sets the global default media autoplay policy (Settings ▸ Privacy). */
+	SetAutoplayPolicy: { policy: AutoplayPolicy },
+	/** Sets or clears (`null`) the active profile's per-origin autoplay override. */
+	SetSiteAutoplay: { origin: Schema.String, policy: Schema.NullOr(AutoplayPolicy) },
 })
 export type ShellCommand = typeof ShellCommand.Type
 
