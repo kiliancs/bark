@@ -11,6 +11,7 @@ import {
 	type AutoplayPolicy,
 	isSearchTemplate,
 	type MemorySaver,
+	type PopupPolicy,
 	type SearchEngine,
 	type SearchSuggestions,
 	type SidebarMode,
@@ -55,6 +56,8 @@ export interface LayoutPrefs {
 	readonly darkenInDarkAppearance: boolean
 	/** Default media autoplay policy for websites (Settings ▸ Privacy). */
 	readonly autoplayPolicy: AutoplayPolicy
+	/** Default pop-up blocking policy for websites (Settings ▸ Privacy). */
+	readonly popupPolicy: PopupPolicy
 	/** Whether the tip that ⌘S shows the sidebar was shown, the first time a drag of its edge hid it. */
 	readonly sidebarTipShown: boolean
 	/**
@@ -103,6 +106,7 @@ const same = (a: LayoutPrefs, b: LayoutPrefs) =>
 	a.appIcon === b.appIcon &&
 	a.darkenInDarkAppearance === b.darkenInDarkAppearance &&
 	a.autoplayPolicy === b.autoplayPolicy &&
+	a.popupPolicy === b.popupPolicy &&
 	a.sidebarTipShown === b.sidebarTipShown &&
 	a.ranVersion === b.ranVersion &&
 	a.updatedCard === b.updatedCard &&

@@ -6,6 +6,7 @@ import { Schema } from "effect"
 import { AutoplayPolicy } from "./autoplay.ts"
 import { ScreenshotResult } from "./toast.ts"
 import { Boost } from "./boost.ts"
+import { BlockedPopup, PopupPolicy } from "./popups.ts"
 import { FolderId } from "./folders.ts"
 import { SiteBlocking } from "./content-blocking.ts"
 import { ProfileId } from "./profile.ts"
@@ -385,6 +386,10 @@ export const Site = Schema.Struct({
 	blocking: Schema.optionalKey(SiteBlocking),
 	/** Per-origin autoplay override for this site, or `null` when inheriting the global default. */
 	autoplay: Schema.optionalKey(Schema.NullOr(AutoplayPolicy)),
+	/** Per-origin pop-up override for this site, or `null` when inheriting the global default. */
+	popups: Schema.optionalKey(Schema.NullOr(PopupPolicy)),
+	/** Pop-ups blocked on the active tab's current page load (cleared on navigation). */
+	blockedPopups: Schema.optionalKey(Schema.Array(BlockedPopup)),
 })
 export type Site = typeof Site.Type
 

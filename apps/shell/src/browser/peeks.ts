@@ -3,7 +3,7 @@
  * outside it or another overlay closes it; Open in Tab keeps its page as a Today tab. The page in Peek is
  * this module's until it becomes a tab's.
  */
-import type { ContextMenuRequest, Page, PageEvent, View } from "@bark/engine"
+import type { ContextMenuRequest, Page, PageEvent, UserActivation, View } from "@bark/engine"
 import { Overlay, PageProblem, type TabId, type TabZone } from "@bark/protocol"
 import { Effect, type Fiber, Match } from "effect"
 import { live, type OpenTab, type PeekPage, type Profile, type SleepingTab } from "../browser-model.ts"
@@ -37,6 +37,12 @@ export interface PeeksOptions {
 	/** Gives the page `owner`'s sites drawn dark. */
 	readonly darken: (owner: Profile, contents: Page) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly evaluatePopup?: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+	) => boolean
 	/** Loads the page once `carry` has synced its site's cookies (`loadCarrying`). */
 	readonly loadCarrying: (page: Page, carry: Effect.Effect<void> | undefined, load: () => void) => void
 	readonly addTab: (owner: Profile, zone: TabZone, page: SleepingTab) => OpenTab
@@ -94,8 +100,9 @@ export const makePeeks = (options: PeeksOptions) => {
 		})
 		contents.handle({
 			// A link in Peek that opens a tab opens a real one, and that tab takes Peek's place on screen.
-			openWindow: (target, disposition) => {
+			openWindow: (target, disposition, activation) => {
 				if (!opensFromPage(target)) return "Deny"
+				if (options.evaluatePopup?.(owner, contents.url(), activation, current())) return "Deny"
 				if (disposition === "NewWindow") return "Allow"
 				openFromPeek(target, disposition !== "BackgroundTab")
 				return "Deny"
