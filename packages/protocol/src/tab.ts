@@ -126,6 +126,8 @@ export const TAB_NAME_MAX = 120
  */
 export const NowPlaying = Schema.Struct({
 	tabId: TabId,
+	/** Which profile owns the tab, so a player from another profile hides its details until hovered. */
+	profileId: Schema.optionalKey(ProfileId),
 	/** The Media Session's title, or the tab's title when the page sets none. */
 	title: Schema.String,
 	/** The Media Session's artist, or `""`. */
