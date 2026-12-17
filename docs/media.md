@@ -190,3 +190,13 @@ the switch takes it back. No real DRM and no account are needed. Whether a real 
 is asked about and then plays needs an account, and is checked by hand. That check must also confirm what a
 real Widevine licence refusal rejects `update` with: the rule counts only a `TypeError`, as Chromium gives
 for Clear Key, and if Widevine's module rejects with a `DOMException` instead, nothing asks.
+
+## Autoplay
+
+By default Bark matches Firefox's desktop autoplay policy (**Block Audio**): unmuted audio and video wait
+until you interact with the page (sticky user activation), muted clips may play once the tab is visible,
+and background tabs wait until focused before starting allowed autoplay. Settings ▸ Privacy ▸ **Autoplay**
+changes the global default (`Allow`, `Block Audio`, or `Block All`, stored in `layout.json`) and lists the
+active profile's per-site overrides (`autoplay.json`). Each site's policy can also be overridden or reset
+directly from the site controls popover, and applies live across frames on Chromium and WebKit via
+`apps/shell/src/engine/autoplay-guard.ts`.

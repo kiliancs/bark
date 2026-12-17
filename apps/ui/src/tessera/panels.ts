@@ -121,6 +121,23 @@ const SiteCodeEditorData = Schema.Struct({
 	changed: Schema.Boolean,
 })
 
+const SiteAutoplayData = Schema.Struct({
+	disabled: Schema.Boolean,
+	override: Schema.NullOr(Schema.String),
+	effective: Schema.String,
+	stateText: Schema.String,
+	choices: Schema.Array(
+		Schema.Struct({
+			value: Schema.String,
+			label: Schema.String,
+			checked: Schema.Boolean,
+			inherited: Schema.Boolean,
+			chosen: Schema.Boolean,
+			blocked: Schema.Boolean,
+		}),
+	),
+})
+
 export const SiteControlsOverlay = UI.extension({
 	name: "bark.siteControlsOverlay",
 	props: Schema.Struct({
@@ -133,6 +150,7 @@ export const SiteControlsOverlay = UI.extension({
 		extensions: Schema.Array(SiteExtensionData),
 		canAddExtension: Schema.Boolean,
 		settings: Schema.Array(SiteSettingRowData),
+		autoplay: Schema.optionalKey(Schema.NullOr(SiteAutoplayData)),
 		zoom: Schema.Int,
 		canZoomOut: Schema.Boolean,
 		canZoomIn: Schema.Boolean,
@@ -148,6 +166,7 @@ export const SiteControlsOverlay = UI.extension({
 		pinExtension: Schema.Struct({ id: Schema.String }),
 		addExtension: Schema.Struct({}),
 		setting: Schema.Struct({ id: Schema.String }),
+		setAutoplay: Schema.Struct({ policy: Schema.NullOr(Schema.String) }),
 		zoomOut: Schema.Struct({}),
 		zoomIn: Schema.Struct({}),
 		more: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }),
@@ -990,6 +1009,67 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 									row.disabled ? false : fire("setting", { id }, onMessage),
 							})
 							kit.append(settingsSec, btn)
+						}
+						if (v.autoplay !== undefined && v.autoplay !== null) {
+							const ap = v.autoplay
+							const wrap = kit.el("div", {
+								class: ap.disabled ? "site-autoplay disabled" : "site-autoplay",
+							})
+							const row = kit.el("div", {
+								class:
+									ap.override !== null
+										? ap.override === "BlockAll"
+											? "site-row blocked"
+											: "site-row on"
+										: "site-row",
+							})
+							for (const part of rowContent("sound", "Autoplay", ap.stateText))
+								kit.append(row, part)
+							if (ap.override !== null && !ap.disabled) {
+								const reset = kit.el("button", {
+									type: "button",
+									class: "site-round",
+									"aria-label": "Use Default Autoplay Setting",
+									title: "Use Default",
+								})
+								kit.append(
+									reset,
+									kit.el("span", { class: "icon icon-reload", "aria-hidden": "true" }),
+								)
+								kit.on(reset, {
+									click: (_p, on) => fire("setAutoplay", { policy: null }, on),
+								})
+								kit.append(row, reset)
+							}
+							kit.append(wrap, row)
+
+							const choices = kit.el("div", {
+								class: "site-autoplay-choices",
+								role: "radiogroup",
+								"aria-label": "Autoplay",
+							})
+							for (const choice of ap.choices) {
+								const cls = ["site-autoplay-choice"]
+								if (choice.inherited) cls.push("inherited")
+								if (choice.chosen) cls.push("chosen")
+								if (choice.blocked) cls.push("blocked")
+								const btn = kit.el("button", {
+									type: "button",
+									role: "radio",
+									class: cls.join(" "),
+									"aria-checked": ariaFlag(choice.checked),
+									disabled: ap.disabled ? "" : undefined,
+								})
+								kit.append(btn, kit.text(choice.label))
+								const val = choice.value
+								kit.on(btn, {
+									click: (_p, on) =>
+										ap.disabled ? false : fire("setAutoplay", { policy: val }, on),
+								})
+								kit.append(choices, btn)
+							}
+							kit.append(wrap, choices)
+							kit.append(settingsSec, wrap)
 						}
 						const zoomRow = kit.el("div", { class: v.zoom !== 100 ? "site-row on" : "site-row" })
 						for (const part of rowContent("zoom", "Zoom", `${v.zoom}%`)) kit.append(zoomRow, part)

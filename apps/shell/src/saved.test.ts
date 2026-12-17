@@ -35,6 +35,7 @@ describe("savedLayout", () => {
 			windowButtonsShown: true,
 			appIcon: "Default",
 			darkenInDarkAppearance: true,
+			autoplayPolicy: "BlockAudio",
 			sidebarTipShown: false,
 			ranVersion: null,
 			updatedCard: null,
@@ -67,6 +68,7 @@ describe("savedLayout", () => {
 			windowButtonsShown: false,
 			appIcon: "GoldOnyx",
 			darkenInDarkAppearance: false,
+			autoplayPolicy: "BlockAll",
 			sidebarTipShown: true,
 			ranVersion: "1.4.0",
 			updatedCard: "1.4.0",
@@ -77,6 +79,13 @@ describe("savedLayout", () => {
 		expect(savedLayout.read(savedLayout.write(minimal))).toEqual(minimal)
 		const unified = { ...layout, addressBar: "Unified" } as const
 		expect(savedLayout.read(savedLayout.write(unified))).toEqual(unified)
+	})
+
+	it("blocks audio autoplay by default for an older layout or an unknown policy", () => {
+		const base = '"sidebarWidth":300,"sidebarVisible":true'
+		expect(savedLayout.read(`{${base}}`).autoplayPolicy).toBe("BlockAudio")
+		expect(savedLayout.read(`{${base},"autoplayPolicy":"Strict"}`).autoplayPolicy).toBe("BlockAudio")
+		expect(savedLayout.read(`{${base},"autoplayPolicy":"Allow"}`).autoplayPolicy).toBe("Allow")
 	})
 
 	it("takes a layout saved before it kept a version for one an earlier release saved", () => {

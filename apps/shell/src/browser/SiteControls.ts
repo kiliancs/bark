@@ -4,12 +4,15 @@
  * `downloadBucket`, zoom/mute/clear/share/capture, and `siteOf`/`nowPlaying`.
  */
 import { shownIdsOf } from "@bark/browser-state"
-import type { Page } from "@bark/engine"
+import type { Frame, Page } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import {
+	type AutoplayOverride,
+	type AutoplayPolicy,
 	boostFor,
 	boostHostOf,
 	type Credentials,
+	DEFAULT_AUTOPLAY_POLICY,
 	type NowPlaying,
 	Overlay,
 	type Rect,
@@ -21,8 +24,24 @@ import {
 	zoomed,
 } from "@bark/protocol"
 import { Context, Effect, Layer, Match, Option } from "effect"
+import {
+	autoplayOverrideFor,
+	effectiveAutoplayPolicy,
+	encodeAutoplayOverrides,
+	sortedAutoplayOverrides,
+	withAutoplayOverride,
+	withoutAutoplayOrigin,
+} from "../autoplay.ts"
 import { blockingHostOf, ContentBlocking } from "../blocking/content-blocking.ts"
-import { darkSitesFile, live, sitePermissionsFile, titleOf, urlOf } from "../browser-model.ts"
+import {
+	autoplayOverridesFile,
+	darkSitesFile,
+	live,
+	type Profile,
+	sitePermissionsFile,
+	titleOf,
+	urlOf,
+} from "../browser-model.ts"
 import { framesMedia, nowPlayingOf, playingTabs } from "../now-playing.ts"
 import { encodeDecisions, originOf, permissionsFor } from "../permissions.ts"
 import { savedDarkSites } from "../saved.ts"
@@ -132,19 +151,82 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			publish,
 		})
 
+		const autoplayEventCode = (policy: AutoplayPolicy) =>
+			`document.dispatchEvent(new CustomEvent("bark:autoplay-policy",{detail:${JSON.stringify(policy)}}))`
+
+		const syncAutoplayPage = (owner: Profile, contents: Page) => {
+			const effective = effectiveAutoplayPolicy(
+				prefs().autoplayPolicy,
+				owner.autoplayOverrides,
+				contents.url(),
+			)
+			const code = `${autoplayEventCode(effective)};"Synced"`
+			void runFork(contents.runInFrames(code, false).pipe(Effect.ignore))
+		}
+
+		const syncAutoplayOnNavigated = (owner: Profile, contents: Page, url: string) => {
+			const effective = effectiveAutoplayPolicy(prefs().autoplayPolicy, owner.autoplayOverrides, url)
+			if (effective !== DEFAULT_AUTOPLAY_POLICY) syncAutoplayPage(owner, contents)
+		}
+
+		const syncAutoplayFrame = (owner: Profile, contents: Page, frame: Frame) => {
+			const effective = effectiveAutoplayPolicy(
+				prefs().autoplayPolicy,
+				owner.autoplayOverrides,
+				contents.url(),
+			)
+			return effective === DEFAULT_AUTOPLAY_POLICY
+				? Effect.void
+				: frame.run(autoplayEventCode(effective), false).pipe(Effect.ignore)
+		}
+
+		const syncAutoplayPages = (target?: Profile) => {
+			for (const open of tabs.values()) {
+				const contents = live(open)
+				if (contents !== undefined && (target === undefined || open.profile === target))
+					syncAutoplayPage(open.profile, contents)
+			}
+			const peek = peekCard.current()
+			if (peek !== null && (target === undefined || peek.owner === target))
+				syncAutoplayPage(peek.owner, peek.view.page)
+			for (const little of littleArcs.values())
+				if (target === undefined || little.owner === target)
+					syncAutoplayPage(little.owner, little.view.page)
+		}
+
+		const saveAutoplayOverrides = (next: ReadonlyArray<AutoplayOverride>, owner = current()) => {
+			owner.autoplayOverrides = next
+			if (!owner.private) write(autoplayOverridesFile(owner), encodeAutoplayOverrides(next))
+			syncAutoplayPages(owner)
+			publish()
+		}
+
+		const setSiteAutoplay = (rawOrigin: string, policy: AutoplayPolicy | null, owner = current()) => {
+			const origin = originOf(rawOrigin)
+			if (origin === null) return
+			saveAutoplayOverrides(withAutoplayOverride(owner.autoplayOverrides, origin, policy), owner)
+		}
+
+		const resetSiteAutoplay = (origin: string, owner = current()) => {
+			if (owner.autoplayOverrides.some((each) => each.origin === origin))
+				saveAutoplayOverrides(withoutAutoplayOrigin(owner.autoplayOverrides, origin), owner)
+		}
+
 		const siteOf = (contents: Page): Site => {
 			const url = contents.url()
 			const origin = originOf(url)
+			const owner = ownerOf(contents)
 			const siteBlocking = siteBlockingOf(contents, url)
 			return {
 				...(siteBlocking !== undefined && { blocking: siteBlocking }),
 				origin,
 				permissions: permissionsFor(current().decisions, origin),
+				autoplay: autoplayOverrideFor(owner.autoplayOverrides, origin),
 				muted: contents.isMuted(),
 				...siteDarkMode.of(contents),
 				zoom: Math.round(contents.zoom() * 100),
 				boostHost: boostHostOf(url),
-				boost: boostFor(ownerOf(contents).boosts, url) ?? null,
+				boost: boostFor(owner.boosts, url) ?? null,
 			}
 		}
 
@@ -333,6 +415,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			littlePromptsMoved: sitePermissions.moveToTab,
 			littlePromptDismissed: sitePermissions.dismissShownIn,
 			littleFramesLeft: sitePermissions.dropLeftFramesIn,
+			syncAutoplayOnNavigated,
 		})
 
 		tabStore.registerHooks({
@@ -357,6 +440,8 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			stopFinding: find.stop,
 			foundInPage: find.found,
 			seekMedia: mediaControls.seek,
+			syncAutoplayOnNavigated,
+			syncAutoplayFrame,
 		})
 
 		profileRegistry.registerHooks({
@@ -387,12 +472,14 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		return {
 			siteDarkMode,
 			sitePermissions,
+			resetSiteAutoplay,
 			state: () => ({
 				site: activeSite(),
 				prompt: sitePermissions.shown(),
 				signIn: signInShown(),
 				nowPlaying: nowPlaying(),
 				contentBlocking: blocking.state(),
+				autoplayOverrides: sortedAutoplayOverrides(current().autoplayOverrides),
 				downloads: downloads.list(),
 			}),
 			zoomSite,
@@ -428,6 +515,10 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 				SetBlockingList: ({ id, enabled }) => void runFork(blocking.setList(id, enabled)),
 				UpdateBlockingLists: () => void runFork(blocking.update),
 				ToggleSiteBlocking: toggleSiteBlocking,
+				SetAutoplayPolicy: ({ policy }) => {
+					if (changeLayout({ autoplayPolicy: policy })) syncAutoplayPages()
+				},
+				SetSiteAutoplay: ({ origin, policy }) => setSiteAutoplay(origin, policy),
 			} satisfies FeatureCommands,
 			downloadBucket,
 			downloads,

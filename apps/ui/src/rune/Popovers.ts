@@ -490,6 +490,47 @@ export function popoverStyle(
 	if (has("site-pin") && !has("pinned")) a.reveal = "0.5"
 	if (n.tag === "img" && parent?.has("site-tile")) style({ width: 20, height: 20 })
 	if (has("site-row") && n.tag === "button" && !disabled) a.hover = "tile"
+	if (has("site-autoplay")) {
+		style({ gap: 4, inset: [0, 0, 6, 0] })
+		if (has("disabled")) a.opacity = "0.45"
+	}
+	if (has("site-autoplay-choices")) {
+		style({ gap: 3, inset: [3, 3, 3, 3], radius: 11, background: "well" })
+		a.columns = "3"
+	}
+	if (has("site-autoplay-choice")) {
+		style({
+			align: "center",
+			justify: "center",
+			height: 30,
+			inset: [0, 6, 0, 6],
+			radius: 8.5,
+			size: 12,
+			weight: 550,
+			tracking: -0.12,
+			foreground: "muted",
+			hover: "tile",
+		})
+		a.pressScale = "0.96"
+		if (disabled) a.opacity = "0.45"
+		if (has("inherited"))
+			Object.assign(a, { fill: "tile", color: "ink-text", ring: "ink-line", ringWidth: "1" })
+		else if (has("chosen")) {
+			Object.assign(
+				a,
+				has("blocked")
+					? {
+							fill: "blocked@0.18",
+							color: "blocked",
+							ring: "blocked@0.32",
+							ringWidth: "1",
+							weight: "620",
+						}
+					: { fill: "on", color: "on-glyph", weight: "620" },
+			)
+			delete a.hover
+		}
+	}
 	if (has("site-secure") && has("insecure")) Object.assign(a, { fill: "blocked@0.14", color: "blocked" })
 
 	if (has("boost-switch")) {

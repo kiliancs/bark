@@ -36,6 +36,7 @@ export interface PeeksOptions {
 	readonly closeIfShowing: (tag: "Peek") => void
 	/** Gives the page `owner`'s sites drawn dark. */
 	readonly darken: (owner: Profile, contents: Page) => void
+	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
 	/** Loads the page once `carry` has synced its site's cookies (`loadCarrying`). */
 	readonly loadCarrying: (page: Page, carry: Effect.Effect<void> | undefined, load: () => void) => void
 	readonly addTab: (owner: Profile, zone: TabZone, page: SleepingTab) => OpenTab
@@ -112,7 +113,10 @@ export const makePeeks = (options: PeeksOptions) => {
 						StartedLoading: publish,
 						StoppedLoading: publish,
 						TitleChanged: publish,
-						Navigated: publish,
+						Navigated: ({ url }) => {
+							options.syncAutoplayOnNavigated?.(owner, contents, url)
+							publish()
+						},
 						NavigatedInPage: publish,
 						OpenedWindow: ({ popup }) => windowOpenedFrom(popup.id, opener),
 						ContextMenu: ({ request }) => {
