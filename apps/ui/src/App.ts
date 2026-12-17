@@ -966,6 +966,7 @@ const Sidebar = (h: H, model: AppModel) => {
 			MediaPlayers(h, {
 				props: {
 					players: browser.nowPlaying,
+					activeProfileId: browser.activeProfileId,
 					// A sidebar under 212 has room for one row of the track buttons and mute, not Picture in Picture as
 					// well: the menu keeps it (⌥⌘P).
 					pictureInPicture:

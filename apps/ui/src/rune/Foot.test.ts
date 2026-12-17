@@ -39,8 +39,12 @@ it("piles the media players at the sidebar's foot on an opaque card", () => {
 		fill: "ink-text@0.08",
 	})
 	expect(attrs("media-title", "text.").fade).toBe("16")
-	// Going to the tab draws no box over the artwork and title; the close button is in the card, no shadow.
+	// Going to the tab draws no box over the artwork and title; another profile's waits for hover/focus.
 	expect(attrs("media-player", "media-head", "button.media-open").hover).toBeUndefined()
+	expect(attrs("media-player", "media-head", "button.media-open").reveal).toBeUndefined()
+	expect(
+		attrs("media-player other-profile", "media-head", "button.media-open other-profile").reveal,
+	).toBe("1")
 	expect(attrs("media-player", "media-head", "button.media-close")).toMatchObject({ reveal: "1" })
 	expect(attrs("media-player", "media-head", "button.media-close").shadow).toBeUndefined()
 	// The progress bar is a range input, drawn thin.

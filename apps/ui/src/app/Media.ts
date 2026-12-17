@@ -6,7 +6,7 @@
  * and nothing else. The shell sends where the media was when the page last said (`NowPlaying.position`);
  * the players count on from there.
  */
-import { NowPlaying, ShellCommand, TabId } from "@bark/protocol"
+import { NowPlaying, ProfileId, ShellCommand, TabId } from "@bark/protocol"
 import { Component, Subscription, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Clock, Effect, Schema, Stream } from "effect"
@@ -45,6 +45,8 @@ type MediaModel = typeof MediaModel.Type
 
 const MediaProps = Schema.Struct({
 	players: Schema.Array(NowPlaying),
+	/** The profile on screen, so another profile's player hides its track details until hovered. */
+	activeProfileId: Schema.optionalKey(ProfileId),
 	/** Whether the player offers Picture in Picture: Bark can float a video here, and the sidebar has room. */
 	pictureInPicture: Schema.Boolean,
 })
@@ -166,19 +168,38 @@ const MediaTimeline = (h: H, media: NowPlaying, model: MediaModel) => {
  * Picture in Picture at the row's start, and mute is at its end. The close button, shown on hover, pauses
  * it and hides the player. `depth` is its place in the stack, 0 in front.
  */
-const MediaPlayer = (h: H, model: MediaModel, media: NowPlaying, depth: number) => {
+const MediaPlayer = (
+	h: H,
+	model: MediaModel,
+	media: NowPlaying,
+	depth: number,
+	activeProfileId: ProfileId | undefined,
+) => {
 	const id = media.tabId
 	const byline = media.artist === "" ? media.site : `${media.artist} · ${media.site}`
 	const seekable = media.duration !== null
 	const skips = !media.canPrevious && !media.canNext && seekable
+	const otherProfile =
+		activeProfileId !== undefined &&
+		media.profileId !== undefined &&
+		media.profileId !== activeProfileId
 	return h.div
 		.key(media.tabId)
-		.class("media-player", media.playing && "playing", depth > 0 && "behind")
-		.attrs({ role: "group", "aria-label": media.title })
+		.class(
+			"media-player",
+			media.playing && "playing",
+			depth > 0 && "behind",
+			otherProfile && "other-profile",
+		)
+		.attrs({
+			role: "group",
+			"aria-label": media.title,
+			...(otherProfile ? { "data-cross-profile": "true" } : {}),
+		})
 		.children(
 			h.div.class("media-head").children(
 				h.button
-					.class("media-open")
+					.class("media-open", otherProfile && "other-profile")
 					.attr("aria-label", `Go to ${media.title}`)
 					.on("click", MediaMessage.ClickedPlayer({ id }))
 					.children(
@@ -296,14 +317,19 @@ const MediaPlayersNoDeps = MediaDef.make({
 			),
 	],
 	view: (h, model) => {
-		const { players } = h.props
+		const { players, activeProfileId } = h.props
+		const otherProfile =
+			activeProfileId !== undefined &&
+			players[0]?.profileId !== undefined &&
+			players[0].profileId !== activeProfileId
 		return h.div
-			.class("media-stack", players.length > 1 && "stacked")
+			.class("media-stack", players.length > 1 && "stacked", otherProfile && "other-profile")
 			.attrs({
 				role: "group",
 				"aria-label": players.length > 1 ? `Now Playing, ${players.length} tabs` : "Now Playing",
+				...(otherProfile ? { "data-cross-profile": "true" } : {}),
 			})
-			.children(players.map((media, depth) => MediaPlayer(h, model, media, depth)))
+			.children(players.map((media, depth) => MediaPlayer(h, model, media, depth, activeProfileId)))
 	},
 })
 
