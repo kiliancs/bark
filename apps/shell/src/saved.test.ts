@@ -36,6 +36,7 @@ describe("savedLayout", () => {
 			appIcon: "Default",
 			darkenInDarkAppearance: true,
 			autoplayPolicy: "BlockAudio",
+			popupPolicy: "Block",
 			sidebarTipShown: false,
 			ranVersion: null,
 			updatedCard: null,
@@ -69,6 +70,7 @@ describe("savedLayout", () => {
 			appIcon: "GoldOnyx",
 			darkenInDarkAppearance: false,
 			autoplayPolicy: "BlockAll",
+			popupPolicy: "Allow",
 			sidebarTipShown: true,
 			ranVersion: "1.4.0",
 			updatedCard: "1.4.0",
@@ -81,11 +83,14 @@ describe("savedLayout", () => {
 		expect(savedLayout.read(savedLayout.write(unified))).toEqual(unified)
 	})
 
-	it("blocks audio autoplay by default for an older layout or an unknown policy", () => {
+	it("blocks audio autoplay and unrequested pop-ups by default for an older layout or unknown policy", () => {
 		const base = '"sidebarWidth":300,"sidebarVisible":true'
 		expect(savedLayout.read(`{${base}}`).autoplayPolicy).toBe("BlockAudio")
 		expect(savedLayout.read(`{${base},"autoplayPolicy":"Strict"}`).autoplayPolicy).toBe("BlockAudio")
 		expect(savedLayout.read(`{${base},"autoplayPolicy":"Allow"}`).autoplayPolicy).toBe("Allow")
+		expect(savedLayout.read(`{${base}}`).popupPolicy).toBe("Block")
+		expect(savedLayout.read(`{${base},"popupPolicy":"Strict"}`).popupPolicy).toBe("Block")
+		expect(savedLayout.read(`{${base},"popupPolicy":"Allow"}`).popupPolicy).toBe("Allow")
 	})
 
 	it("takes a layout saved before it kept a version for one an earlier release saved", () => {

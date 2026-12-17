@@ -16,6 +16,7 @@ import {
 	AUTOPLAY_POLICIES,
 	AutoplayPolicy,
 	autoplayPolicyLabel,
+	BlockedPopupId,
 	runnableExtensions,
 	actionAvailable,
 	BOOST_FONTS,
@@ -25,7 +26,12 @@ import {
 	BoostId,
 	BrowserState,
 	DEFAULT_AUTOPLAY_POLICY,
+	DEFAULT_POPUP_POLICY,
 	hasOverlay,
+	POPUP_POLICIES,
+	PopupPolicy,
+	popupPolicyLabel,
+	popupUrlLabel,
 	privateOnScreen,
 	securityOf,
 	nextPermissionSetting,
@@ -80,6 +86,10 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedDarkMode: {},
 	ClickedSiteBlocking: {},
 	ClickedSiteAutoplay: { policy: Schema.NullOr(AutoplayPolicy) },
+	ClickedSitePopups: { policy: Schema.NullOr(PopupPolicy) },
+	ClickedOpenBlockedPopup: { id: BlockedPopupId },
+	ClickedAllowBlockedPopups: {},
+	ClickedDismissBlockedPopups: {},
 	ClickedZoomOut: {},
 	ClickedZoomIn: {},
 	ClickedMore: { x: Schema.Finite, y: Schema.Finite },
@@ -458,11 +468,38 @@ const viewProps = (model: SiteControlsModel) => {
 			blocked: siteAutoplay === policy && policy === "BlockAll",
 		})),
 	}
+	const globalPopups = browser.popupPolicy ?? DEFAULT_POPUP_POLICY
+	const sitePopups = site.popups ?? null
+	const effectivePopups = sitePopups ?? globalPopups
+	const popups = {
+		disabled: site.origin === null,
+		override: sitePopups,
+		effective: effectivePopups,
+		stateText:
+			sitePopups === null
+				? `Default · ${popupPolicyLabel(globalPopups)}`
+				: `${popupPolicyLabel(sitePopups)} on this site`,
+		choices: POPUP_POLICIES.map((policy) => ({
+			value: policy,
+			label: popupPolicyLabel(policy),
+			checked: effectivePopups === policy,
+			inherited: sitePopups === null && globalPopups === policy,
+			chosen: sitePopups === policy,
+			blocked: sitePopups === policy && policy === "Block",
+		})),
+	}
+	const blockedPopups = (site.blockedPopups ?? []).map((entry) => ({
+		id: entry.id,
+		label: popupUrlLabel(entry.url),
+		url: entry.url,
+		count: entry.count,
+	}))
 	return {
 		open: true,
 		leaving,
 		hasPopover: true,
 		actions,
+		blockedPopups,
 		boost,
 		showExtensions: supports(browser, "Extensions"),
 		extensions: runnableExtensions(browser).map((ext) => ({
@@ -474,6 +511,7 @@ const viewProps = (model: SiteControlsModel) => {
 		canAddExtension: !privateOnScreen(browser),
 		settings,
 		autoplay,
+		popups,
 		zoom: site.zoom,
 		canZoomOut: site.zoom > ZOOM_MIN,
 		canZoomIn: site.zoom < ZOOM_MAX,
@@ -590,6 +628,15 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 				? $.model
 				: $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy })))
 		},
+		ClickedSitePopups: ($, { policy }) => {
+			const origin = $.model.browser?.site?.origin ?? null
+			return origin === null
+				? $.model
+				: $.run(send(ShellCommand.cases.SetSitePopups.make({ origin, policy })))
+		},
+		ClickedOpenBlockedPopup: ($, { id }) => $.run(send(ShellCommand.cases.OpenBlockedPopup.make({ id }))),
+		ClickedAllowBlockedPopups: ($) => $.run(send(ShellCommand.cases.AllowBlockedPopups.make({}))),
+		ClickedDismissBlockedPopups: ($) => $.run(send(ShellCommand.cases.DismissBlockedPopups.make({}))),
 		ClickedZoomOut: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "Out" }))),
 		ClickedZoomIn: ($) => $.run(send(ShellCommand.cases.ZoomSite.make({ direction: "In" }))),
 		ClickedMore: ($, { x, y }) =>
@@ -675,6 +722,11 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 							? SiteControlsMessage.ClickedScreenshot()
 							: SiteControlsMessage.ClickedDeveloperTools(),
 			)
+			.on("openBlockedPopup", ({ id }) =>
+				SiteControlsMessage.ClickedOpenBlockedPopup({ id: BlockedPopupId.make(id) }),
+			)
+			.on("allowBlockedPopups", () => SiteControlsMessage.ClickedAllowBlockedPopups())
+			.on("dismissBlockedPopups", () => SiteControlsMessage.ClickedDismissBlockedPopups())
 			.on("clickExtension", ({ id }) => SiteControlsMessage.ClickedExtension({ id }))
 			.on("pinExtension", ({ id }) => SiteControlsMessage.ClickedPinExtension({ id }))
 			.on("addExtension", () => SiteControlsMessage.ClickedAddExtension())
@@ -694,6 +746,11 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 						? null
 						: AUTOPLAY_POLICIES.find((each) => each === policy) ?? null
 				return SiteControlsMessage.ClickedSiteAutoplay({ policy: parsed })
+			})
+			.on("setPopups", ({ policy }) => {
+				const parsed =
+					policy === null ? null : POPUP_POLICIES.find((each) => each === policy) ?? null
+				return SiteControlsMessage.ClickedSitePopups({ policy: parsed })
 			})
 			.on("zoomOut", () => SiteControlsMessage.ClickedZoomOut())
 			.on("zoomIn", () => SiteControlsMessage.ClickedZoomIn())

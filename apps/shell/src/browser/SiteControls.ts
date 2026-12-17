@@ -4,17 +4,21 @@
  * `downloadBucket`, zoom/mute/clear/share/capture, and `siteOf`/`nowPlaying`.
  */
 import { shownIdsOf } from "@bark/browser-state"
-import type { Frame, Page } from "@bark/engine"
+import type { Frame, Page, UserActivation } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import {
 	type AutoplayOverride,
 	type AutoplayPolicy,
+	type BlockedPopup,
+	type BlockedPopupId,
 	boostFor,
 	boostHostOf,
 	type Credentials,
 	DEFAULT_AUTOPLAY_POLICY,
 	type NowPlaying,
 	Overlay,
+	type PopupOverride,
+	type PopupPolicy,
 	type Rect,
 	type ScreenshotResult,
 	type SignInPrompt,
@@ -37,6 +41,7 @@ import {
 	autoplayOverridesFile,
 	darkSitesFile,
 	live,
+	popupOverridesFile,
 	type Profile,
 	sitePermissionsFile,
 	titleOf,
@@ -44,6 +49,14 @@ import {
 } from "../browser-model.ts"
 import { framesMedia, nowPlayingOf, playingTabs } from "../now-playing.ts"
 import { encodeDecisions, originOf, permissionsFor } from "../permissions.ts"
+import {
+	encodePopupOverrides,
+	PopupBlocker,
+	popupOverrideFor,
+	sortedPopupOverrides,
+	withPopupOverride,
+	withoutPopupOrigin,
+} from "../popups.ts"
 import { savedDarkSites } from "../saved.ts"
 import { makeSignIns } from "../sign-ins.ts"
 import { BrowserPrefs } from "./BrowserPrefs.ts"
@@ -74,12 +87,14 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		const desktop = yield* Desktop
 		const saveScreenshot = yield* makeScreenshotWriter()
 		const blocking = yield* ContentBlocking
+		const popupBlocker = yield* PopupBlocker
 
 		const { engine, tabEngines, runFork, write, tearingDown, publish } = runtime
 		const { prefs, changeLayout, appearance } = browserPrefs
 		const { window, overlayView, iconUrl, toasts, overlays, menus } = chrome
 		const { profiles, current, privateTo } = profileRegistry
-		const { tabs, tabIdOf, pageOf, ownerOf, shownTab, active, drivenOrOpenedByDriven } = tabStore
+		const { tabs, openers, openLink, tabIdOf, pageOf, ownerOf, shownTab, active, drivenOrOpenedByDriven } =
+			tabStore
 		const { engineAsks } = pageLifecycle
 		const { floatingVideos, peekCard, littleArcs, pagePlaying, openPages } = secondaryWindows
 
@@ -212,16 +227,107 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 				saveAutoplayOverrides(withoutAutoplayOrigin(owner.autoplayOverrides, origin), owner)
 		}
 
+		const savePopupOverrides = (next: ReadonlyArray<PopupOverride>, owner = current()) => {
+			owner.popupOverrides = next
+			if (!owner.private) write(popupOverridesFile(owner), encodePopupOverrides(next))
+			publish()
+		}
+
+		const setSitePopups = (rawOrigin: string, policy: PopupPolicy | null, owner = current()) => {
+			const origin = originOf(rawOrigin)
+			if (origin === null) return
+			savePopupOverrides(withPopupOverride(owner.popupOverrides, origin, policy), owner)
+		}
+
+		const resetSitePopups = (origin: string, owner = current()) => {
+			if (owner.popupOverrides.some((each) => each.origin === origin))
+				savePopupOverrides(withoutPopupOrigin(owner.popupOverrides, origin), owner)
+		}
+
+		const openBlockedEntry = (owner: Profile, fromTab: TabId, entry: BlockedPopup) => {
+			const opened = openLink(owner, entry.url, entry.disposition !== "BackgroundTab", fromTab)
+			openers.set(opened.id, fromTab)
+		}
+
+		const openBlockedPopup = (id: BlockedPopupId) => {
+			const shown = shownTab()
+			if (shown === undefined) return
+			const entry = popupBlocker.take(shown.id, id)
+			if (entry === undefined) return
+			openBlockedEntry(shown.profile, shown.id, entry)
+			publish()
+		}
+
+		const allowBlockedPopups = () => {
+			const shown = shownTab()
+			const contents = shown === undefined ? undefined : live(shown)
+			if (shown === undefined || contents === undefined) return
+			const origin = originOf(contents.url())
+			if (origin !== null) {
+				savePopupOverrides(
+					withPopupOverride(shown.profile.popupOverrides, origin, "Allow"),
+					shown.profile,
+				)
+			}
+			for (const entry of popupBlocker.takeAll(shown.id)) {
+				openBlockedEntry(shown.profile, shown.id, entry)
+			}
+			publish()
+		}
+
+		const dismissBlockedPopups = () => {
+			const shown = shownTab()
+			if (shown !== undefined && popupBlocker.clear(shown.id)) publish()
+		}
+
+		const evaluatePopup = (
+			owner: Profile,
+			pageUrl: string,
+			activation: UserActivation,
+			isVisible: boolean,
+			tabId?: TabId,
+			target?: string,
+			disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+		): boolean => {
+			const verdict = popupBlocker.evaluate({
+				globalPolicy: prefs().popupPolicy,
+				overrides: owner.popupOverrides,
+				pageUrl,
+				activation,
+				isVisible,
+			})
+			if (verdict._tag === "Block") {
+				if (
+					tabId !== undefined &&
+					target !== undefined &&
+					disposition !== undefined &&
+					verdict.record &&
+					popupBlocker.record(tabId, target, disposition)
+				) {
+					publish()
+				}
+				return true
+			}
+			return false
+		}
+
+		const clearBlockedPopups = (tabId: TabId) => {
+			popupBlocker.clear(tabId)
+		}
+
 		const siteOf = (contents: Page): Site => {
 			const url = contents.url()
 			const origin = originOf(url)
 			const owner = ownerOf(contents)
+			const tab = tabIdOf(contents)
 			const siteBlocking = siteBlockingOf(contents, url)
 			return {
 				...(siteBlocking !== undefined && { blocking: siteBlocking }),
 				origin,
 				permissions: permissionsFor(current().decisions, origin),
 				autoplay: autoplayOverrideFor(owner.autoplayOverrides, origin),
+				popups: popupOverrideFor(owner.popupOverrides, origin),
+				blockedPopups: tab === undefined ? [] : popupBlocker.list(tab),
 				muted: contents.isMuted(),
 				...siteDarkMode.of(contents),
 				zoom: Math.round(contents.zoom() * 100),
@@ -418,6 +524,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			littlePromptDismissed: sitePermissions.dismissShownIn,
 			littleFramesLeft: sitePermissions.dropLeftFramesIn,
 			syncAutoplayOnNavigated,
+			evaluatePopup,
 		})
 
 		tabStore.registerHooks({
@@ -444,6 +551,8 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			seekMedia: mediaControls.seek,
 			syncAutoplayOnNavigated,
 			syncAutoplayFrame,
+			evaluatePopup,
+			clearBlockedPopups,
 		})
 
 		profileRegistry.registerHooks({
@@ -475,6 +584,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			siteDarkMode,
 			sitePermissions,
 			resetSiteAutoplay,
+			resetSitePopups,
 			state: () => ({
 				site: activeSite(),
 				prompt: sitePermissions.shown(),
@@ -482,6 +592,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 				nowPlaying: nowPlaying(),
 				contentBlocking: blocking.state(),
 				autoplayOverrides: sortedAutoplayOverrides(current().autoplayOverrides),
+				popupOverrides: sortedPopupOverrides(current().popupOverrides),
 				downloads: downloads.list(),
 			}),
 			zoomSite,
@@ -522,6 +633,13 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 					if (changeLayout({ autoplayPolicy: policy })) syncAutoplayPages()
 				},
 				SetSiteAutoplay: ({ origin, policy }) => setSiteAutoplay(origin, policy),
+				SetPopupPolicy: ({ policy }) => {
+					changeLayout({ popupPolicy: policy })
+				},
+				SetSitePopups: ({ origin, policy }) => setSitePopups(origin, policy),
+				OpenBlockedPopup: ({ id }) => openBlockedPopup(id),
+				AllowBlockedPopups: () => allowBlockedPopups(),
+				DismissBlockedPopups: () => dismissBlockedPopups(),
 			} satisfies FeatureCommands,
 			downloadBucket,
 			downloads,

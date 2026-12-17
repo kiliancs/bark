@@ -10,6 +10,7 @@ import type {
 	PageEvent,
 	PressKeys,
 	UiHostDefinition,
+	UserActivation,
 	View,
 	WindowHostDefinition,
 	WindowOptions,
@@ -118,6 +119,12 @@ export interface LittleArcsOptions {
 	/** A frame left the Little Arc's page: what it asked is refused. */
 	readonly framesLeft: (id: LittleArcId) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly evaluatePopup?: (
+		owner: Profile,
+		pageUrl: string,
+		activation: UserActivation,
+		isVisible: boolean,
+	) => boolean
 }
 
 /** Where a Little Arc's permission prompt is laid: over the page, the whole width under the toolbar. */
@@ -326,8 +333,9 @@ export const makeLittleArcs = (options: LittleArcsOptions) => {
 			return true
 		}
 		contents.handle({
-			openWindow: (target, disposition) => {
+			openWindow: (target, disposition, activation) => {
 				if (!opensFromPage(target)) return "Deny"
+				if (options.evaluatePopup?.(owner, contents.url(), activation, current())) return "Deny"
 				if (disposition === "NewWindow") return "Allow"
 				// A person's click on a link in the top frame that asks for a tab in front (target=_blank)
 				// stays in the Little Arc, which has no tabs: one more window for each would pile up. What a
