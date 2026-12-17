@@ -26,18 +26,25 @@ import {
 	LinkReport,
 	type LittleArc,
 	type LittleArcId,
+	matchRoutingRule,
 	MAX_SPLIT_TABS,
 	Overlay,
 	pageTopOf,
 	type Peek,
 	type PermissionPrompt,
+	type ProfileId,
+	RouteAction,
+	RoutingRuleId,
 	type SidePanel,
 	type TabId,
 	PRIVACY_URL,
 } from "@bark/protocol"
-import { Context, Effect, Layer, Match, Option, Schema } from "effect"
+import { Context, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { randomUUID } from "node:crypto"
 import { type ModWindowPanel, type LittleArcWindow, live, type Profile } from "../browser-model.ts"
 import { peekBounds, splitBounds } from "../layout.ts"
+import { LinkGate } from "../link-gate.ts"
+import { LinkRouter } from "../link-router.ts"
 import { isWebLink, opensFromPage } from "../link-sites.ts"
 import { webAddress } from "../web-address.ts"
 import { BrowserPrefs } from "./BrowserPrefs.ts"
@@ -57,6 +64,7 @@ import { WindowChrome } from "./WindowChrome.ts"
 const MODIFIED_CLICK_GAP_MS = 1_000
 const MAX_HOVERED_ADDRESS = 2_048
 const decodeLinkReport = Schema.decodeUnknownOption(LinkReport)
+const parsedHref = (url: string) => (URL.canParse(url) ? new URL(url).href : url)
 
 interface SecondaryWindowsHooks {
 	readonly shortcutsFor?: (role: WindowOptions["role"]) => ReadonlyMap<string, WindowShortcut>
@@ -74,6 +82,7 @@ interface SecondaryWindowsHooks {
 		activation: UserActivation,
 		isVisible: boolean,
 	) => boolean
+	readonly syncPrompt?: () => void
 }
 
 interface MutableSecondaryHooks {
@@ -91,6 +100,7 @@ interface MutableSecondaryHooks {
 		activation: UserActivation,
 		isVisible: boolean,
 	) => boolean
+	syncPrompt: () => void
 }
 
 export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/browser/SecondaryWindows", {
@@ -104,8 +114,12 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 		const windowHost = yield* WindowHost
 		const uiHost = yield* UiHost
 		const desktop = yield* Desktop
+		const linkRouter = yield* LinkRouter
+		const linkGate = yield* LinkGate
 
-		const { engine, routes, tabEngines, clock, runFork, showIn, tearingDown, cell, publish } = runtime
+		const { engine, userData, routes, tabEngines, clock, runFork, showIn, tearingDown, cell, publish } =
+			runtime
+		yield* linkRouter.load(userData)
 		const { savedRoutes, prefs, resolve, saveLinkRouting } = browserPrefs
 		const { window, ui, iconUrl, toasts, overlays, openedSettingsPage } = chrome
 		const { profiles, current, publicProfile } = profileRegistry
@@ -156,6 +170,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			littleFramesLeft: () => {},
 			syncAutoplayOnNavigated: () => {},
 			evaluatePopup: () => false,
+			syncPrompt: () => {},
 		}
 		const REQUIRED_HOOKS: ReadonlyArray<keyof SecondaryWindowsHooks> = [
 			"shortcutsFor",
@@ -178,12 +193,27 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			if (next.littleFramesLeft) hooks.littleFramesLeft = next.littleFramesLeft
 			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
 			if (next.evaluatePopup) hooks.evaluatePopup = next.evaluatePopup
+			if (next.syncPrompt) hooks.syncPrompt = next.syncPrompt
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
 			if (missing.length > 0)
 				throw new Error(`SecondaryWindows missing required hooks: ${missing.join(", ")}`)
 		}
+
+		const routableProfile = (id: ProfileId) => profiles.find((each) => !each.private && each.id === id)
+
+		const routeInApp = (url: string, owner: Profile): Profile | null =>
+			Match.value(linkRouter.decideInApp(url, owner.id, owner.private)).pipe(
+				Match.tags({
+					Stay: () => null,
+					RouteToProfile: ({ profileId }) => {
+						const target = routableProfile(profileId)
+						return target !== undefined && target !== owner ? target : null
+					},
+				}),
+				Match.exhaustive,
+			)
 
 		/** The link under the pointer in a tab's page, and the keys held, as the page said (`Channel.link`). */
 		let linkHover: { readonly tab: TabId; readonly url: string; readonly keys: LinkKeys } | null = null
@@ -322,6 +352,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
 			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
 				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
+			routeInApp,
+			selectProfile,
 		})
 		const littleArcs = littleArcWindows.windows
 
@@ -386,6 +418,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			navigate,
 			routeToChromium,
 			searchEngine: () => prefs().searchEngine,
+			routeInApp,
 		})
 
 		const hoveredAddress = (said: string) =>
@@ -694,6 +727,98 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			leavingProfile: (run) => floatingVideos.leavingProfile(run),
 		})
 
+		const openRouted = (url: string, targetProfile: Profile, target: "Tab" | "LittleArc") =>
+			Match.value(target).pipe(
+				Match.when("LittleArc", () => littleArcWindows.openLittleArc(url, targetProfile)),
+				Match.when("Tab", () => {
+					openTab(targetProfile, url, true, "Today")
+					selectProfile(targetProfile)
+					showIn(window)
+					window.focus()
+				}),
+				Match.exhaustive,
+			)
+
+		const handleExternalLink = (rawUrl: string): Effect.Effect<void> =>
+			Effect.gen(function* () {
+				if (tearingDown()) return
+				const url = parsedHref(rawUrl)
+				const routing = linkRouter.snapshot()
+				const matched = matchRoutingRule(routing.rules, url, "External")
+				if (Option.isNone(matched) && routing.externalPolicy === "LittleArcActiveProfile") {
+					linkRouting.openIncomingLink(rawUrl)
+					return
+				}
+				const decision = yield* linkRouter.decideExternal(url)
+				yield* Match.value(decision).pipe(
+					Match.tags({
+						OpenInProfile: ({ profileId, target }) =>
+							Effect.sync(() =>
+								openRouted(url, routableProfile(profileId) ?? publicProfile(), target),
+							),
+						OpenActive: ({ target }) => Effect.sync(() => openRouted(url, publicProfile(), target)),
+						Prompt: ({ matchedRuleId, suggestedProfileId, defaultTarget }) =>
+							Effect.gen(function* () {
+								const answer = yield* linkGate.request({
+									url,
+									source: "OpenUrl",
+									matchedRuleId,
+									suggestedProfileId,
+									defaultTarget,
+								})
+								if (tearingDown()) return
+								yield* Match.value(answer).pipe(
+									Match.tags({
+										Approve: ({ profileId, target, rememberPattern }) =>
+											Effect.gen(function* () {
+												if (rememberPattern !== null) {
+													const ruleName =
+														rememberPattern.pathPrefix === null
+															? rememberPattern.host
+															: `${rememberPattern.host}${rememberPattern.pathPrefix}`
+													yield* linkRouter.upsert({
+														id: RoutingRuleId.make(randomUUID()),
+														enabled: true,
+														name: ruleName,
+														scope: "All",
+														pattern: rememberPattern,
+														action: RouteAction.cases.OpenInProfile.make({
+															profileId,
+															target,
+														}),
+													})
+													publish()
+												}
+												openRouted(
+													url,
+													routableProfile(profileId) ?? publicProfile(),
+													target,
+												)
+											}),
+										Deny: () => Effect.void,
+									}),
+									Match.exhaustive,
+								)
+							}),
+						Block: () => Effect.void,
+					}),
+					Match.exhaustive,
+				)
+			})
+
+		runFork(
+			Stream.runForEach(linkGate.changes, (pending) =>
+				Effect.sync(() => {
+					if (tearingDown()) return
+					if (pending !== null) {
+						showIn(window)
+						window.focus()
+					}
+					hooks.syncPrompt()
+				}),
+			),
+		)
+
 		pageLifecycle.registerHooks({
 			openPeek: peekCard.openPeek,
 			peekOpener: () => peekCard.current()?.opener,
@@ -709,6 +834,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			pressed,
 			dismissExtensionPopup: extensionPopups.dismiss,
 			forgetFloatingVideo: floatingVideos.forget,
+			routeInApp,
 		})
 
 		profileRegistry.registerHooks({
@@ -723,6 +849,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				for (const little of Array.from(littleArcs.values()))
 					if (little.owner === target) little.window.close()
 				for (const panel of modWindows.values()) if (panel.owner === target) panel.window.close()
+				if (!target.private) void runFork(linkRouter.pruneProfile(target.id))
 			},
 		})
 
@@ -741,6 +868,10 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			},
 			popOutMod,
 			linkRouting,
+			linkRouter,
+			linkGate,
+			routeInApp,
+			handleExternalLink,
 			pagePlaying,
 			hasLinkHover: () => linkHover !== null,
 			handleLinkMessage,
@@ -766,6 +897,17 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				SearchLittleArcMove: ({ id, search }) => littleArcWindows.searchLittleMove(id, search),
 				MoveLittleArc: ({ id, profile: target }) => littleArcWindows.moveLittleArc(id, target),
 				ShowPrivacyPolicy: () => littleArcWindows.openLittleArc(PRIVACY_URL),
+				UpsertRoutingRule: ({ rule }) =>
+					void runFork(linkRouter.upsert(rule).pipe(Effect.andThen(Effect.sync(publish)))),
+				DeleteRoutingRule: ({ id }) =>
+					void runFork(linkRouter.remove(id).pipe(Effect.andThen(Effect.sync(publish)))),
+				ReorderRoutingRules: ({ ids }) =>
+					void runFork(linkRouter.reorder(ids).pipe(Effect.andThen(Effect.sync(publish)))),
+				SetExternalLinkPolicy: ({ policy }) =>
+					void runFork(
+						linkRouter.setExternalPolicy(policy).pipe(Effect.andThen(Effect.sync(publish))),
+					),
+				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
 			} satisfies FeatureCommands,
 		}
 	}),

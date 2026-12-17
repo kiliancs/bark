@@ -133,17 +133,22 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		const syncPrompt = () => {
 			if (tearingDown()) return
 			engineAsks.prune()
+			const gating = secondaryWindows.linkGate.current() !== null
 			const shown = shownTab()
 			const signing = shown !== undefined && signIns.first(shown.id) !== undefined
 			const waiting = shown !== undefined && sitePermissions.waiting(shown.id)
 			const askingEngine = !waiting && engineAsks.shown() !== null
 			const over = overlays.current()
+			// An external link gate takes precedence over idle page prompts, and takes the keyboard.
+			if (gating && (over === null || takesNoKeyboard(over)))
+				return overlays.open(Overlay.cases.LinkGate.make({}))
 			if (signing && (over === null || takesNoKeyboard(over)))
 				return overlays.open(Overlay.cases.SignIn.make({}))
 			const ask = () => overlays.open(Overlay.cases.PermissionPrompt.make({}), false)
 			const askEngine = () => overlays.open(Overlay.cases.EnginePrompt.make({}), false)
 			Match.value(overlays.current()).pipe(
 				Match.when(null, waiting ? ask : askingEngine ? askEngine : publish),
+				Match.tag("LinkGate", gating ? publish : overlays.close),
 				Match.tag("SignIn", signing ? publish : overlays.close),
 				Match.tag("PermissionPrompt", waiting ? publish : overlays.close),
 				Match.tag("EnginePrompt", askingEngine ? publish : overlays.close),
@@ -245,7 +250,14 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		}
 
 		const openBlockedEntry = (owner: Profile, fromTab: TabId, entry: BlockedPopup) => {
-			const opened = openLink(owner, entry.url, entry.disposition !== "BackgroundTab", fromTab)
+			const activate = entry.disposition !== "BackgroundTab"
+			const routed = secondaryWindows.routeInApp(entry.url, owner)
+			if (routed !== null) {
+				tabStore.openTab(routed, entry.url, activate, "Today")
+				if (activate) tabStore.selectProfile(routed)
+				return
+			}
+			const opened = openLink(owner, entry.url, activate, fromTab)
 			openers.set(opened.id, fromTab)
 		}
 
@@ -525,6 +537,7 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 			littleFramesLeft: sitePermissions.dropLeftFramesIn,
 			syncAutoplayOnNavigated,
 			evaluatePopup,
+			syncPrompt,
 		})
 
 		tabStore.registerHooks({

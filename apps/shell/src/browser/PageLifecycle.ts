@@ -106,6 +106,7 @@ interface PageLifecycleHooks {
 		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
 	) => boolean
 	readonly clearBlockedPopups?: (tabId: TabId) => void
+	readonly routeInApp?: (url: string, owner: Profile) => Profile | null
 }
 
 interface MutablePageHooks {
@@ -150,6 +151,7 @@ interface MutablePageHooks {
 		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
 	) => boolean
 	clearBlockedPopups: (tabId: TabId) => void
+	routeInApp: (url: string, owner: Profile) => Profile | null
 }
 
 export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browser/PageLifecycle", {
@@ -203,6 +205,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			openTab,
 			openLink,
 			select,
+			selectProfile,
 			focusPane,
 			close,
 		} = tabStore
@@ -238,6 +241,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			syncAutoplayFrame: () => Effect.void,
 			evaluatePopup: () => false,
 			clearBlockedPopups: () => {},
+			routeInApp: () => null,
 		}
 
 		const REQUIRED_HOOKS: ReadonlyArray<keyof PageLifecycleHooks> = [
@@ -301,6 +305,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			if (next.syncAutoplayFrame) hooks.syncAutoplayFrame = next.syncAutoplayFrame
 			if (next.evaluatePopup) hooks.evaluatePopup = next.evaluatePopup
 			if (next.clearBlockedPopups) hooks.clearBlockedPopups = next.clearBlockedPopups
+			if (next.routeInApp) hooks.routeInApp = next.routeInApp
 		}
 		const verifyHooks = () => {
 			const missing = REQUIRED_HOOKS.filter((name) => !registered.has(name))
@@ -797,6 +802,13 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			hooks.darken(owner, contents)
 
 			contents.handle({
+				navigate: (target) => {
+					const routed = hooks.routeInApp(target, owner)
+					if (routed === null) return "Allow"
+					openTab(routed, target, true, "Today")
+					selectProfile(routed)
+					return "Deny"
+				},
 				openWindow: (target, disposition, activation) => {
 					if (!opensFromPage(target)) return "Deny"
 					if (
@@ -811,6 +823,13 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 						)
 					)
 						return "Deny"
+					const routed = hooks.routeInApp(target, owner)
+					if (routed !== null) {
+						const activate = disposition !== "BackgroundTab"
+						openTab(routed, target, activate, "Today")
+						if (activate) selectProfile(routed)
+						return "Deny"
+					}
 					if (disposition === "NewWindow") return "Allow"
 					if (disposition === "ForegroundTab" && peeks(open, contents, target)) {
 						hooks.openPeek(owner, target, open.id)
