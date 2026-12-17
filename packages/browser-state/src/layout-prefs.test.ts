@@ -17,6 +17,7 @@ const prefs: LayoutPrefs = {
 	windowButtonsShown: true,
 	appIcon: "Default",
 	darkenInDarkAppearance: true,
+	autoplayPolicy: "BlockAudio",
 	sidebarTipShown: false,
 	ranVersion: "1.2.0",
 	updatedCard: null,

@@ -94,6 +94,19 @@ const recipes = new Map(
 			foreground: "muted",
 			numeric: "tabular",
 		},
+		"site-autoplay": { gap: 4, inset: [0, 0, 6, 0] },
+		"site-autoplay-choices": { gap: 3, inset: [3, 3, 3, 3], radius: 11, background: "well" },
+		"site-autoplay-choice": {
+			...centred,
+			height: 30,
+			inset: [0, 6, 0, 6],
+			radius: 8.5,
+			size: 12,
+			weight: 550,
+			tracking: -0.12,
+			foreground: "muted",
+			hover: "tile",
+		},
 		"site-zoom": { ...row, gap: 6 },
 		"site-round": {
 			...centred,
@@ -227,6 +240,7 @@ const PRESS_SCALE = new Map(
 		"site-action": "0.96",
 		"site-tile": "0.95",
 		"site-round": "0.9",
+		"site-autoplay-choice": "0.96",
 		"boost-chip": "0.94",
 		"prompt-button": "0.97",
 	}),
@@ -236,6 +250,7 @@ const DISABLED = new Map(
 	Object.entries({
 		"site-row": "0.45",
 		"site-round": "0.35",
+		"site-autoplay-choice": "0.45",
 		"bark-menu-row": "0.4",
 		"prompt-button": "0.55",
 		"boost-text-button": "0.4",
@@ -413,6 +428,27 @@ export function popoverStyle(
 		} else if (icon && line?.has("on")) Object.assign(a, { fill: "on", color: "on-glyph" })
 	}
 	if (has("site-round")) a.anchor = "1"
+	if (has("site-autoplay") && has("disabled")) a.opacity = "0.45"
+	if (has("site-autoplay-choices")) a.columns = "3"
+	if (has("site-autoplay-choice")) {
+		if (has("inherited"))
+			Object.assign(a, { fill: "tile", color: "ink-text", ring: "ink-line", ringWidth: "1" })
+		else if (has("chosen")) {
+			Object.assign(
+				a,
+				has("blocked")
+					? {
+							fill: "blocked@0.18",
+							color: "blocked",
+							ring: "blocked@0.32",
+							ringWidth: "1",
+							weight: "620",
+						}
+					: { fill: "on", color: "on-glyph", weight: "620" },
+			)
+			delete a.hover
+		}
+	}
 	if (has("site-footer")) a.ruleTop = "ink-line"
 	if (has("site-secure") && has("insecure")) Object.assign(a, { fill: "blocked@0.14", color: "blocked" })
 

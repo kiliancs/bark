@@ -54,6 +54,9 @@ import {
 	type ArchivedTabId,
 	type ArchiveReason,
 	ArcImport,
+	type AutoplayOverride,
+	type AutoplayPolicy,
+	DEFAULT_AUTOPLAY_POLICY,
 	type Boost,
 	boostFor,
 	boostHostOf,
@@ -257,6 +260,7 @@ import {
 	SETTLING_HOME_MS,
 } from "./pinned-page.ts"
 import {
+	autoplayOverridesFile,
 	extensionsPathOf,
 	darkSitesFile,
 	historyOf,
@@ -276,6 +280,17 @@ import {
 	titleOf,
 	urlOf,
 } from "./browser-model.ts"
+import {
+	AUTOPLAY_OVERRIDES_FILE,
+	autoplayOverrideFor,
+	autoplayOverridesReadable,
+	decodeAutoplayOverrides,
+	effectiveAutoplayPolicy,
+	encodeAutoplayOverrides,
+	sortedAutoplayOverrides,
+	withAutoplayOverride,
+	withoutAutoplayOrigin,
+} from "./autoplay.ts"
 import { makeDownloads } from "./downloads.ts"
 import { makeFloatingSidebar } from "./floating-sidebar.ts"
 import { installWarnings } from "@bark/engine/extension-manifest"
@@ -1422,16 +1437,18 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		const siteOf = (contents: Page): Site => {
 			const url = contents.url()
 			const origin = originOf(url)
+			const owner = ownerOf(contents)
 			const siteBlocking = siteBlockingOf(contents, url)
 			return {
 				...(siteBlocking !== undefined && { blocking: siteBlocking }),
 				origin,
 				permissions: permissionsFor(profile.decisions, origin),
+				autoplay: autoplayOverrideFor(owner.autoplayOverrides, origin),
 				muted: contents.isMuted(),
 				...darkModeOf(contents),
 				zoom: Math.round(contents.zoom() * 100),
 				boostHost: boostHostOf(url),
-				boost: boostFor(ownerOf(contents).boosts, url) ?? null,
+				boost: boostFor(owner.boosts, url) ?? null,
 			}
 		}
 
@@ -1817,6 +1834,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			keyBindings,
 			recordingShortcut: recording,
 			darkenInDarkAppearance: prefs.darkenInDarkAppearance,
+			autoplayPolicy: prefs.autoplayPolicy,
+			autoplayOverrides: sortedAutoplayOverrides(profile.autoplayOverrides),
 			toast: overlayFits === "Toast" ? toast : null,
 			platform: desktop.platform,
 			revealLabel: desktop.revealLabel,
@@ -4937,6 +4956,53 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			savePermissions(withSetting(owner.decisions, origin, permission, setting), owner)
 		}
 
+		const autoplayEventCode = (policy: AutoplayPolicy) =>
+			`document.dispatchEvent(new CustomEvent("bark:autoplay-policy",{detail:${JSON.stringify(policy)}}))`
+
+		/** Pushes the effective autoplay policy to `contents`'s frames via `bark:autoplay-policy`. */
+		const syncAutoplayPage = (owner: Profile, contents: Page) => {
+			const effective = effectiveAutoplayPolicy(
+				prefs.autoplayPolicy,
+				owner.autoplayOverrides,
+				contents.url(),
+			)
+			const code = `${autoplayEventCode(effective)};"Synced"`
+			void runFork(contents.runInFrames(code, false).pipe(Effect.ignore))
+		}
+
+		/** Syncs the effective autoplay policy for `url` if it differs from the `BlockAudio` baseline. */
+		const syncAutoplayOnNavigated = (owner: Profile, contents: Page, url: string) => {
+			const effective = effectiveAutoplayPolicy(prefs.autoplayPolicy, owner.autoplayOverrides, url)
+			if (effective !== DEFAULT_AUTOPLAY_POLICY) syncAutoplayPage(owner, contents)
+		}
+
+		/** Pushes the effective autoplay policy to every live page of `target` (or every profile). */
+		const syncAutoplayPages = (target?: Profile) => {
+			for (const open of tabs.values()) {
+				const contents = live(open)
+				if (contents !== undefined && (target === undefined || open.profile === target))
+					syncAutoplayPage(open.profile, contents)
+			}
+			if (peek !== null && (target === undefined || peek.owner === target))
+				syncAutoplayPage(peek.owner, peek.view.page)
+			for (const little of littleArcs.values())
+				if (target === undefined || little.owner === target)
+					syncAutoplayPage(little.owner, little.view.page)
+		}
+
+		const saveAutoplayOverrides = (next: ReadonlyArray<AutoplayOverride>, owner = profile) => {
+			owner.autoplayOverrides = next
+			if (!owner.private) write(autoplayOverridesFile(owner), encodeAutoplayOverrides(next))
+			syncAutoplayPages(owner)
+			publish()
+		}
+
+		const setSiteAutoplay = (rawOrigin: string, policy: AutoplayPolicy | null, owner = profile) => {
+			const origin = originOf(rawOrigin)
+			if (origin === null) return
+			saveAutoplayOverrides(withAutoplayOverride(owner.autoplayOverrides, origin, policy), owner)
+		}
+
 		const zoomSite = (direction: ZoomDirection, contents = active()) => {
 			if (contents === undefined) return
 			contents.setZoom(zoomed(Math.round(contents.zoom() * 100), direction) / 100)
@@ -5264,9 +5330,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					}),
 					item(
 						"Reset Permissions for This Site",
-						profile.decisions.some((each) => each.origin === origin),
+						profile.decisions.some((each) => each.origin === origin) ||
+							profile.autoplayOverrides.some((each) => each.origin === origin),
 						() => {
-							if (origin !== null) savePermissions(withoutOrigin(profile.decisions, origin))
+							if (origin === null) return
+							if (profile.decisions.some((each) => each.origin === origin))
+								savePermissions(withoutOrigin(profile.decisions, origin))
+							if (profile.autoplayOverrides.some((each) => each.origin === origin))
+								saveAutoplayOverrides(
+									withoutAutoplayOrigin(profile.autoplayOverrides, origin),
+								)
 						},
 					),
 					MenuItem.Separator(),
@@ -6085,6 +6158,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							open.media = null
 							open.frameMedia.clear()
 							open.heardAt = contents.isAudible() ? performance.now() : null
+							syncAutoplayOnNavigated(owner, contents, url)
 							publish()
 						}),
 					// Within the page, the document's title is already what it is; the engine gives the URL for none.
@@ -6104,6 +6178,17 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						Effect.gen(function* () {
 							// A frame that asked and then went elsewhere no longer waits for an answer.
 							if (!mainFrame) dropLeftFrames(open.id)
+							if (frame !== undefined && !mainFrame) {
+								const effective = effectiveAutoplayPolicy(
+									prefs.autoplayPolicy,
+									owner.autoplayOverrides,
+									contents.url(),
+								)
+								if (effective !== DEFAULT_AUTOPLAY_POLICY)
+									yield* Effect.forkChild(
+										frame.run(autoplayEventCode(effective), false).pipe(Effect.ignore),
+									)
+							}
 							if (
 								frame !== undefined &&
 								(boostFor(owner.boosts, url) !== undefined ||
@@ -6267,7 +6352,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							StartedLoading: publish,
 							StoppedLoading: publish,
 							TitleChanged: publish,
-							Navigated: publish,
+							Navigated: ({ url }) => {
+								syncAutoplayOnNavigated(owner, contents, url)
+								publish()
+							},
 							NavigatedInPage: publish,
 							OpenedWindow: ({ popup }) => void windowOpeners.set(popup.id, opener),
 							ContextMenu: ({ request }) => {
@@ -6626,8 +6714,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 							StartedLoading: publish,
 							StoppedLoading: publish,
 							TitleChanged: publish,
-							Navigated: () => {
+							Navigated: ({ url }) => {
 								little.lastUsed = clock.currentTimeMillisUnsafe()
+								syncAutoplayOnNavigated(owner, contents, url)
 								publish()
 							},
 							NavigatedInPage: publish,
@@ -8203,6 +8292,10 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				SetBlockingList: ({ id, enabled }) => void runFork(blocking.setList(id, enabled)),
 				UpdateBlockingLists: () => void runFork(blocking.update),
 				ToggleSiteBlocking: toggleSiteBlocking,
+				SetAutoplayPolicy: ({ policy }) => {
+					if (changeLayout({ autoplayPolicy: policy })) syncAutoplayPages()
+				},
+				SetSiteAutoplay: ({ origin, policy }) => setSiteAutoplay(origin, policy),
 				// Its own window, so it shows over the onboarding as well as over the browser.
 				ShowPrivacyPolicy: () => openLittleArc(PRIVACY_URL),
 				SetAddressBar: ({ place }) => setAddressBar(place),
@@ -8494,6 +8587,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				palette: saved.palette,
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
+				autoplayOverrides: saved.autoplayOverrides,
 				mods: yield* makeModHost({
 					initial: saved.mods,
 					publish,
@@ -8579,6 +8673,9 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				),
 				decisions: decodeDecisions(
 					yield* storage.load(join(dir, "site-permissions.json"), decisionsReadable),
+				),
+				autoplayOverrides: decodeAutoplayOverrides(
+					yield* storage.load(join(dir, AUTOPLAY_OVERRIDES_FILE), autoplayOverridesReadable),
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),

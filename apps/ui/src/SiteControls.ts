@@ -14,6 +14,9 @@
  */
 import {
 	actionAvailable,
+	AUTOPLAY_POLICIES,
+	type AutoplayPolicy,
+	autoplayPolicyLabel,
 	BOOST_COLORS,
 	BOOST_FONTS,
 	BOOST_TINTS,
@@ -24,6 +27,7 @@ import {
 	BoostId,
 	BoostTint,
 	BrowserState,
+	DEFAULT_AUTOPLAY_POLICY,
 	hasOverlay,
 	type Extension,
 	privateOnScreen,
@@ -48,6 +52,7 @@ import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { type Glyph, Icon } from "./Icon.ts"
 import { CHECK_MS } from "./motion.ts"
 import { closeOverlay, finishExit, SITE_EXIT_MS, WaitForExit, waitForExit } from "./overlay-exit.ts"
+import { RadioButton } from "./SheetControls.ts"
 import { Spark } from "./Spark.ts"
 import { runAction, send, SendShellCommand } from "./SendShellCommand.ts"
 import { ShellBridge } from "./ShellBridge.ts"
@@ -72,6 +77,8 @@ const SiteControlsMessage = UiSchema.TaggedEnum({
 	ClickedPinExtension: { id: Schema.String },
 	ClickedAddExtension: {},
 	ClickedPermission: { permission: SitePermission },
+	ClickedAutoplay: { policy: Schema.Literals(["Allow", "BlockAudio", "BlockAll"]) },
+	ClickedResetAutoplay: {},
 	ClickedSound: {},
 	ClickedEngine: {},
 	ClickedDarkMode: {},
@@ -317,6 +324,50 @@ const EngineRow = (h: H, browser: BrowserState) => {
 		.children(RowContent(h, "switch", "WebKit", webKit ? "On" : "Off"))
 }
 
+const AutoplayRow = (h: H, browser: BrowserState, site: Site) => {
+	const globalPolicy = browser.autoplayPolicy ?? DEFAULT_AUTOPLAY_POLICY
+	const autoplay = site.autoplay ?? null
+	const effective: AutoplayPolicy = autoplay ?? globalPolicy
+	const overridden = autoplay !== null
+	const state =
+		site.origin === null
+			? "Unavailable"
+			: overridden
+				? `${autoplayPolicyLabel(effective)} on this site`
+				: `Default · ${autoplayPolicyLabel(effective)}`
+	return h.div.class("site-autoplay", site.origin === null && "disabled").children(
+		h.div.class("site-row", overridden && (effective === "Allow" ? "on" : "blocked")).children(
+			RowContent(h, "play", "Autoplay", state),
+			overridden &&
+				h.button
+					.class("site-round")
+					.attrs({
+						"aria-label": "Use Default Autoplay Setting",
+						title: "Use Default",
+					})
+					.on("click", SiteControlsMessage.ClickedResetAutoplay())
+					.children(Icon(h, "reload")),
+		),
+		h.div
+			.class("site-autoplay-choices")
+			.attrs({ role: "radiogroup", "aria-label": "Autoplay for this site" })
+			.children(
+				AUTOPLAY_POLICIES.map((policy) =>
+					RadioButton(h, AUTOPLAY_POLICIES, policy, effective, (chosen) =>
+						SiteControlsMessage.ClickedAutoplay({ policy: chosen }),
+					)
+						.class(
+							"site-autoplay-choice",
+							policy === effective && (overridden ? "chosen" : "inherited"),
+							overridden && policy === effective && policy !== "Allow" && "blocked",
+						)
+						.disabled(site.origin === null)
+						.children(autoplayPolicyLabel(policy)),
+				),
+			),
+	)
+}
+
 /**
  * What the engine cannot hold a site to (its permissions, its sound, drawing it dark) has no row to promise it:
  * Dark Mode is for a site's pages in an engine that can draw them dark (`Site.darkMode`), Chromium's. Opening
@@ -332,6 +383,7 @@ const Settings = (h: H, site: Site, browser: BrowserState) =>
 				(supports(browser, "SitePermissions") &&
 					(permission !== "Notifications" || supports(browser, "WebNotifications"))),
 		).map((permission) => PermissionRow(h, permission, site)),
+		AutoplayRow(h, browser, site),
 		supports(browser, "Sound") &&
 			h.button
 				.class("site-row", !site.muted && "on")
@@ -713,6 +765,18 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 							}),
 						),
 					)
+		},
+		ClickedAutoplay: ($, { policy }) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null) return $.model
+			if ((site.autoplay ?? null) === policy) return $.model
+			return $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin: site.origin, policy })))
+		},
+		ClickedResetAutoplay: ($) => {
+			const site = $.model.browser?.site
+			if (site === null || site === undefined || site.origin === null || (site.autoplay ?? null) === null)
+				return $.model
+			return $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin: site.origin, policy: null })))
 		},
 		ClickedSound: ($) => $.run(send(ShellCommand.cases.ToggleSiteMuted.make({}))),
 		ClickedEngine: ($) => {

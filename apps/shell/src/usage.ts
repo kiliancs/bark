@@ -187,6 +187,8 @@ const COUNTED = {
 	RecordShortcut: false,
 	PointTabSwitcher: false,
 	EndTabSwitcher: false,
+	SetAutoplayPolicy: true,
+	SetSiteAutoplay: true,
 } satisfies Record<ShellCommand["_tag"], boolean>
 
 /** The fixed words a command carries that say what was chosen; nothing the user typed or a page's. */
@@ -201,6 +203,9 @@ const commandDetail = Match.type<ShellCommand>().pipe(
 	Match.tag("SetArchiveAfter", ({ after }) => ({ after })),
 	Match.tag("SetLittleArcArchiveAfter", ({ after }) => ({ after })),
 	Match.tag("SetMemorySaver", ({ mode }) => ({ mode })),
+	Match.tag("SetAutoplayPolicy", ({ policy }) => ({ setting: policy })),
+	// Only the chosen policy word, never the site's origin.
+	Match.tag("SetSiteAutoplay", ({ policy }) => ({ setting: policy ?? "Default" })),
 	Match.tag("SetShortcutPriority", ({ id, priority }) => ({ action: id, priority })),
 	Match.tag("SplitWithTab", ({ side }) => ({ side })),
 	// The engine's name only: a custom one's template is the user's own.

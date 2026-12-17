@@ -3,6 +3,7 @@ import { Option, Schema } from "effect"
 import { securityKeyDevice, securityKeys, securityKeysAvailable } from "../webauthn/host.ts"
 import { installSecurityKeys } from "../webauthn/page.ts"
 import { isolatedScript as isolated } from "../isolated-page.ts"
+import { installAutoplayGuard } from "../autoplay-guard.ts"
 import { installMedia } from "../media-page.ts"
 import { installActivity } from "../activity-page.ts"
 import type { NativeEngine } from "../portable/native.ts"
@@ -22,7 +23,7 @@ const keyScript = `(${installSecurityKeys.toString()})()(request => window.webki
  * The page's own handle on its handler, taken before the page's scripts can replace `window.webkit`; and
  * what the page is in the middle of, which the shell asks before it sleeps (`activity-page.ts`).
  */
-const mediaScript = `(() => { const handler = window.webkit.messageHandlers.barkMedia; (${installMedia.toString()})()((channel, payload) => handler.postMessage({ channel, payload })); (${installActivity.toString()})()() })()`
+const mediaScript = `(() => { const handler = window.webkit.messageHandlers.barkMedia; (${installAutoplayGuard.toString()})("BlockAudio"); (${installMedia.toString()})()((channel, payload) => handler.postMessage({ channel, payload })); (${installActivity.toString()})()() })()`
 /**
  * Bark's isolated world's scripts (`isolated-page.ts`), told through the handler WebKit gives that content
  * world alone, which the page's own scripts cannot reach.

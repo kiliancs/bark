@@ -17,6 +17,13 @@ import {
 	APP_ICONS,
 	AppIcon,
 	AddressBarPlace,
+	AUTOPLAY_POLICIES,
+	AutoplayPolicy,
+	autoplayOriginLabel,
+	autoplayPolicyDescription,
+	autoplayPolicyLabel,
+	autoplayPolicySummary,
+	DEFAULT_AUTOPLAY_POLICY,
 	type BlockingSubscription,
 	ARCHIVE_AFTER,
 	MEMORY_SAVER,
@@ -202,6 +209,7 @@ const ENGINE_CHOICES: ReadonlyArray<{ readonly name: SearchEngine["_tag"]; reado
 	{ name: "Custom", label: "Custom…" },
 ]
 const isEngineName = Schema.is(Schema.Literals(ENGINE_CHOICES.map(({ name }) => name)))
+const isAutoplayPolicy = Schema.is(AutoplayPolicy)
 
 const ExtensionPage = Schema.Literals(["Store", "Library", "Chrome"])
 const storeDefaults = {
@@ -255,6 +263,9 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedContentBlocking: { enabled: Schema.Boolean },
 	ClickedBlockingList: { id: Schema.String, enabled: Schema.Boolean },
 	ClickedUpdateBlockingLists: {},
+	ClickedAutoplayPolicy: { policy: AutoplayPolicy },
+	ChangedSiteAutoplay: { origin: Schema.String, policy: Schema.String },
+	ClickedResetSiteAutoplay: { origin: Schema.String },
 	ClickedBetaUpdates: { enabled: Schema.Boolean },
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
@@ -2087,8 +2098,53 @@ const UsageGroup = (h: H, browser: BrowserState) =>
 		),
 	])
 
+const AutoplayGroup = (h: H, browser: BrowserState) => {
+	const autoplayPolicy = browser.autoplayPolicy ?? DEFAULT_AUTOPLAY_POLICY
+	const autoplayOverrides = browser.autoplayOverrides ?? []
+	return Group(h, "Autoplay", [
+		Row(
+			h,
+			"Default for all websites",
+			autoplayPolicyDescription(autoplayPolicy),
+			Segmented(
+				h,
+				"Default autoplay policy",
+				AUTOPLAY_POLICIES.map((policy) => ({ value: policy, label: autoplayPolicyLabel(policy) })),
+				autoplayPolicy,
+				(policy) => SettingsMessage.ClickedAutoplayPolicy({ policy }),
+			),
+		),
+		...autoplayOverrides.map(({ origin, policy }) => {
+			const site = autoplayOriginLabel(origin)
+			return Row(h, site, autoplayPolicySummary(policy), [
+				h.select
+					.class("settings-select")
+					.attr("aria-label", `Autoplay for ${site}`)
+					.value(policy)
+					.on("change", ({ value }) =>
+						SettingsMessage.ChangedSiteAutoplay({ origin, policy: value }),
+					)
+					.children(
+						AUTOPLAY_POLICIES.map((choice) =>
+							h.option
+								.attr("value", choice)
+								.selected(choice === policy)
+								.children(autoplayPolicyLabel(choice)),
+						),
+					),
+				h.button
+					.class("settings-button", "quiet")
+					.attr("type", "button")
+					.on("click", SettingsMessage.ClickedResetSiteAutoplay({ origin }))
+					.children("Reset"),
+			])
+		}),
+	])
+}
+
 const Privacy = (h: H, browser: BrowserState, model: SettingsModel) => [
 	BlockingGroup(h, browser),
+	AutoplayGroup(h, browser),
 	UsageGroup(h, browser),
 	BrowsingDataGroup(h, browser, model),
 ]
@@ -2640,6 +2696,16 @@ export const SettingsNoDeps = SettingsDef.make({
 		ClickedBlockingList: ($, { id, enabled }) =>
 			$.run(send(ShellCommand.cases.SetBlockingList.make({ id, enabled }))),
 		ClickedUpdateBlockingLists: ($) => $.run(send(ShellCommand.cases.UpdateBlockingLists.make({}))),
+		ClickedAutoplayPolicy: ($, { policy }) =>
+			($.model.browser?.autoplayPolicy ?? DEFAULT_AUTOPLAY_POLICY) === policy
+				? $.model
+				: $.run(send(ShellCommand.cases.SetAutoplayPolicy.make({ policy }))),
+		ChangedSiteAutoplay: ($, { origin, policy }) =>
+			isAutoplayPolicy(policy)
+				? $.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy })))
+				: $.model,
+		ClickedResetSiteAutoplay: ($, { origin }) =>
+			$.run(send(ShellCommand.cases.SetSiteAutoplay.make({ origin, policy: null }))),
 		ClickedConfirmQuit: ($, { confirm }) =>
 			$.run(send(ShellCommand.cases.SetConfirmQuit.make({ confirm }))),
 		ClickedDarkenInDarkAppearance: ($, { enabled }) =>

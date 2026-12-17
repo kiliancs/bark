@@ -3,6 +3,7 @@
  * active tab's site, and the overlay (that popover or the command palette) the shell lays over the page.
  */
 import { Schema } from "effect"
+import { AutoplayPolicy } from "./autoplay.ts"
 import { Boost } from "./boost.ts"
 import { FolderId } from "./folders.ts"
 import { SiteBlocking } from "./content-blocking.ts"
@@ -361,6 +362,8 @@ export const Site = Schema.Struct({
 	boost: Schema.NullOr(Boost),
 	/** Ad and tracker blocking on the site, while it is on in Settings and the page is on the web. */
 	blocking: Schema.optionalKey(SiteBlocking),
+	/** Per-origin autoplay override for this site, or `null` when inheriting the global default. */
+	autoplay: Schema.optionalKey(Schema.NullOr(AutoplayPolicy)),
 })
 export type Site = typeof Site.Type
 
