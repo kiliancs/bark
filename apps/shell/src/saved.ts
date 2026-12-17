@@ -13,6 +13,7 @@ import {
 	clampWindowOpacity,
 	DEFAULT_AUTOPLAY_POLICY,
 	DEFAULT_MEMORY_SAVER,
+	DEFAULT_POPUP_POLICY,
 	DEFAULT_SEARCH_ENGINE,
 	EMPTY_PALETTE_MEMORY,
 	HistoryEntry,
@@ -28,6 +29,7 @@ import {
 	NO_KEY_BINDINGS,
 	MemorySaver,
 	PaletteMemory,
+	PopupPolicy,
 	SearchEngine,
 	SearchSuggestions,
 	ShortcutPriority,
@@ -92,6 +94,11 @@ const LayoutJson = Schema.fromJsonString(
 		 * (`BlockAudio`) rather than discarding the rest of the layout.
 		 */
 		autoplayPolicy: Schema.optionalKey(Schema.String),
+		/**
+		 * Default pop-up blocking policy across websites. A string so an unknown value falls back to the
+		 * default (`Block`) rather than discarding the rest of the layout.
+		 */
+		popupPolicy: Schema.optionalKey(Schema.String),
 		/** Missing from a layout saved before the tip: not shown yet. */
 		sidebarTipShown: Schema.optionalKey(Schema.Boolean),
 		/** Missing from a layout saved before the "Bark updated!" card: some earlier release (`EARLIER_RELEASE`). */
@@ -104,6 +111,7 @@ const decodeLayout = Schema.decodeUnknownOption(LayoutJson)
 const isAppIcon = Schema.is(AppIcon)
 const isAutoplayPolicy = Schema.is(AutoplayPolicy)
 const isMemorySaver = Schema.is(MemorySaver)
+const isPopupPolicy = Schema.is(PopupPolicy)
 const isSearchSuggestions = Schema.is(SearchSuggestions)
 
 const decodeSiteSearch = Schema.decodeUnknownOption(SiteSearch)
@@ -142,7 +150,7 @@ const searchEngineOf = (engine: SearchEngine | undefined): SearchEngine =>
 /**
  * The sidebar's width, whether it shows, where the address bar is, how solid the window's backdrop is,
  * whether ⌘Q asks before quitting, how eagerly tabs sleep, where the address field searches, off macOS whether the window's
- * buttons show, on macOS the Dock's icon, and the default autoplay policy, kept across launches.
+ * buttons show, on macOS the Dock's icon, the default autoplay policy, and the default pop-up policy, kept across launches.
  */
 export const savedLayout = {
 	name: "layout.json",
@@ -166,6 +174,7 @@ export const savedLayout = {
 				appIcon: DEFAULT_APP_ICON,
 				darkenInDarkAppearance: true,
 				autoplayPolicy: DEFAULT_AUTOPLAY_POLICY,
+				popupPolicy: DEFAULT_POPUP_POLICY,
 				sidebarTipShown: false,
 				ranVersion: null,
 				updatedCard: null,
@@ -205,6 +214,10 @@ export const savedLayout = {
 						layout.autoplayPolicy !== undefined && isAutoplayPolicy(layout.autoplayPolicy)
 							? layout.autoplayPolicy
 							: DEFAULT_AUTOPLAY_POLICY,
+					popupPolicy:
+						layout.popupPolicy !== undefined && isPopupPolicy(layout.popupPolicy)
+							? layout.popupPolicy
+							: DEFAULT_POPUP_POLICY,
 					sidebarTipShown: layout.sidebarTipShown ?? false,
 					ranVersion: layout.ranVersion === undefined ? EARLIER_RELEASE : layout.ranVersion,
 					updatedCard: layout.updatedCard ?? null,

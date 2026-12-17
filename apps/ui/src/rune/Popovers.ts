@@ -496,8 +496,63 @@ export function popoverStyle(
 	}
 	if (has("site-autoplay-choices")) {
 		style({ gap: 3, inset: [3, 3, 3, 3], radius: 11, background: "well" })
-		a.columns = "3"
+		a.columns = has("site-popups-choices") ? "2" : "3"
 	}
+	if (has("site-blocked-popups")) {
+		style({ gap: 6, inset: [8, 8, 8, 8], radius: 12, background: "well" })
+		Object.assign(a, { fill: "blocked@0.1", ring: "blocked@0.24", ringWidth: "1" })
+	}
+	if (has("site-blocked-popups-head")) style({ layout: "row", align: "center", justify: "between", gap: 8 })
+	if (has("site-heading") && parent?.has("site-blocked-popups-head"))
+		Object.assign(a, { "margin-top": "0", "margin-bottom": "0", color: "blocked" })
+	if (has("site-blocked-popups-dismiss"))
+		style({
+			align: "center",
+			justify: "center",
+			height: 20,
+			inset: [0, 6, 0, 6],
+			radius: 6,
+			size: 11,
+			weight: 550,
+			foreground: "muted",
+			hover: "tile",
+			hoverForeground: "text",
+		})
+	if (has("site-blocked-popups-list")) {
+		style({ gap: 3 })
+		Object.assign(a, { maxHeight: "132", scroll: "1" })
+	}
+	if (has("site-blocked-popup-item"))
+		style({
+			layout: "row",
+			align: "center",
+			gap: 6,
+			inset: [6, 8, 6, 8],
+			radius: 8,
+			background: "tile",
+			hover: "tile-hover",
+			size: 12,
+			foreground: "text",
+		})
+	if (has("site-blocked-popup-url")) {
+		style({ expand: true })
+		Object.assign(a, { line: "1", shrink: "1" })
+	}
+	if (has("site-blocked-popup-count")) style({ size: 11, foreground: "muted", numeric: "tabular" })
+	if (has("site-blocked-popup-open")) style({ size: 11, weight: 600, foreground: "on" })
+	if (has("site-blocked-popups-allow"))
+		style({
+			align: "center",
+			justify: "center",
+			inset: [6, 8, 6, 8],
+			radius: 8,
+			background: "tile",
+			hover: "on",
+			hoverForeground: "on-glyph",
+			size: 12,
+			weight: 560,
+			foreground: "text",
+		})
 	if (has("site-autoplay-choice")) {
 		style({
 			align: "center",
