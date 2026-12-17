@@ -49,9 +49,9 @@ describe("app icons", () => {
 		expect(appIconPicture("GoldOnyx", "Dark")).toBe("./app-icons/GoldOnyx.webp")
 	})
 
-	it("calls Bark's own plain Bark and the others by their name after it", () => {
-		expect(appIconTitle("Default")).toBe("Bark")
-		expect(appIconTitle("RoseGold")).toBe("Bark Rose Gold")
+	it("calls Kark's own plain Kark and the others by their name after it", () => {
+		expect(appIconTitle("Default")).toBe("Kark")
+		expect(appIconTitle("RoseGold")).toBe("Kark Rose Gold")
 	})
 })
 
@@ -86,7 +86,7 @@ describe("updateText", () => {
 			status,
 		})
 		expect(updateText(update({ _tag: "Ready", version: "0.2.0" }))).toBe(
-			"Bark 0.2.0 is ready, and installs when Bark restarts.",
+			"Kark 0.2.0 is ready, and installs when Kark restarts.",
 		)
 		expect(updateText(update({ _tag: "Failed", message: "No network." }))).toBe("No network.")
 	})

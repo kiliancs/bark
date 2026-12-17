@@ -56,8 +56,8 @@ env:
     VERSION: ${{ inputs.version }}
     TAG: v${{ inputs.version }}
     BETA: ${{ inputs.beta }}
-    TITLE: Bark ${{ inputs.version }}${{ inputs.beta && ' Beta' || '' }}
-    RELEASES_REPO: Makisuo/bark-releases
+    TITLE: Kark ${{ inputs.version }}${{ inputs.beta && ' Beta' || '' }}
+    RELEASES_REPO: ${{ github.repository }}
     REF: ${{ inputs.ref || 'main' }}
 
 jobs:
@@ -82,7 +82,7 @@ jobs:
             - name: Check the version
               id: check
               env:
-                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN }}
+                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN || github.token }}
               run: |
                   [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like 1.2.3"; exit 1; }
                   # A stable release bumps main, so it is main's code.
@@ -207,7 +207,17 @@ jobs:
               env:
                   BARK_RUNE_INPUT: offscreen
               run: bun run dev --smoke
+            - name: Detect optional signing secrets
+              id: signing
+              env:
+                  MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+                  EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+                  EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+              run: |
+                  [[ -n $MAC_CERTIFICATE_P12 ]] && echo "has_signing=true" >> "$GITHUB_OUTPUT" || echo "has_signing=false" >> "$GITHUB_OUTPUT"
+                  [[ -n $EVS_ACCOUNT_NAME && -n $EVS_PASSWD ]] && echo "has_evs=true" >> "$GITHUB_OUTPUT" || echo "has_evs=false" >> "$GITHUB_OUTPUT"
             - name: Load the signing certificate and notary key
+              if: steps.signing.outputs.has_signing == 'true'
               env:
                   MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
                   MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
@@ -225,7 +235,7 @@ jobs:
                   rm $RUNNER_TEMP/certificate.p12
                   printf '%s' "$ASC_KEY_P8" > $RUNNER_TEMP/notary.p8
                   echo "ASC_KEY_PATH=$RUNNER_TEMP/notary.p8" >> $GITHUB_ENV
-            - name: Pack, sign and notarize
+            - name: Pack macOS release
               env:
                   # castlabs' EVS VMP-signs Chromium before Apple's signing, when the account is set.
                   EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
@@ -236,16 +246,21 @@ jobs:
                   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
                   BARK_RELEASES_REPO: ${{ env.RELEASES_REPO }}
                   NOTES: ${{ inputs.notes }}
+                  HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
               run: |
                   [[ -z $OLD_ENGINE_NOTE ]] || NOTES+=${NOTES:+$'\n\n'}$OLD_ENGINE_NOTE
                   printf '%s' "$NOTES" > $RUNNER_TEMP/notes.md
-                  BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-rune.sh
+                  if [[ $HAS_SIGNING == true ]]; then
+                    BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-rune.sh
+                  else
+                    BARK_RELEASE_NOTES_FILE=$RUNNER_TEMP/notes.md scripts/pack-rune.sh --adhoc
+                  fi
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: bark-mac
+                  name: kark-mac
                   path: |
-                      release/Bark-*.dmg
-                      release/Bark-*.zip
+                      release/Kark-*.dmg
+                      release/Kark-*.zip
                       release/RELEASES*.json
                   if-no-files-found: error
                   # Only the Publish job reads it, in this run; kept longer, releases fill the storage quota.
@@ -253,7 +268,7 @@ jobs:
             - name: Remove the signing keychain and notary key
               if: always()
               run: |
-                  security delete-keychain $RUNNER_TEMP/signing.keychain-db || true
+                  security delete-keychain $RUNNER_TEMP/signing.keychain-db 2>/dev/null || true
                   rm -f $RUNNER_TEMP/notary.p8
 
     publish:
@@ -269,13 +284,13 @@ jobs:
         steps:
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  pattern: bark-*
+                  pattern: kark-*
                   path: release
                   merge-multiple: true
             - name: Check the build is there
               working-directory: release
               run: |
-                  for file in RELEASES.json Bark-$VERSION-arm64.{dmg,zip}; do
+                  for file in RELEASES.json Kark-$VERSION-arm64.zip; do
                     [[ -f $file ]] || { echo "::error::$file is missing"; missing=1; }
                   done
                   [[ -z ${missing:-} ]]
@@ -284,30 +299,25 @@ jobs:
             - name: Name the installer for the latest release, and sum every file
               working-directory: release
               run: |
-                  cp Bark-$VERSION-arm64.dmg Bark-mac-arm64.dmg
+                  [[ -f Kark-$VERSION-arm64.dmg ]] && cp Kark-$VERSION-arm64.dmg Kark-mac-arm64.dmg || true
                   sha256sum -- * > $RUNNER_TEMP/SHA256SUMS
                   mv $RUNNER_TEMP/SHA256SUMS SHA256SUMS
                   cat SHA256SUMS
             - name: Publish the release
               env:
-                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN }}
+                  GH_TOKEN: ${{ secrets.BARK_RELEASES_TOKEN || github.token }}
                   NOTES: ${{ inputs.notes }}
+                  MAC_SIGNED: ${{ secrets.MAC_CERTIFICATE_P12 != '' }}
               run: |
                   ls -la release
                   [[ -z $OLD_ENGINE_NOTE ]] || NOTES+=${NOTES:+$'\n\n'}$OLD_ENGINE_NOTE
-                  BODY="Bark $VERSION for Mac (Apple Silicon, macOS 13+, signed and notarized). Open the DMG and drag Bark to Applications; it updates itself after that. SHA256SUMS lists every file's SHA-256."
+                  if [[ $MAC_SIGNED == true ]]; then
+                    BODY="Kark $VERSION for Mac (Apple Silicon, macOS 13+, signed and notarized). Open the DMG and drag Kark to Applications; it updates itself after that. SHA256SUMS lists every file's SHA-256."
+                  else
+                    BODY=$'Kark '"$VERSION"$' for Mac (Apple Silicon, macOS 13+, ad-hoc signed).\n\nAfter dragging `Kark.app` to `/Applications`, clear the macOS quarantine attribute once before opening:\n```bash\nxattr -cr /Applications/Kark.app\n```\n\n`SHA256SUMS` lists every file\x27s SHA-256.'
+                  fi
                   [[ -z $NOTES ]] || BODY+=$'\n\n'"$NOTES"
                   if [[ $BETA == true ]]; then
                     BODY="**Beta release.** Enable Beta updates in Settings → About to keep receiving prereleases."$'\n\n'"$BODY"
                   fi
                   gh release create "$TAG" release/* -R "$RELEASES_REPO" --target main --prerelease="$BETA" --title "$TITLE" --notes "$BODY"
-            # The source repo gets the same release, without the files, pointing at the downloads.
-            - name: Publish the release on this repo
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  NOTES: ${{ inputs.notes }}
-              run: |
-                  BODY="Downloads are on [bark-releases](https://github.com/$RELEASES_REPO/releases/tag/$TAG)."
-                  [[ -z $OLD_ENGINE_NOTE ]] || NOTES+=${NOTES:+$'\n\n'}$OLD_ENGINE_NOTE
-                  [[ -z $NOTES ]] || BODY="$NOTES"$'\n\n'"$BODY"
-                  gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease="$BETA" --title "$TITLE" --notes "$BODY"
