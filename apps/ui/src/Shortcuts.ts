@@ -55,11 +55,12 @@ const isOpen = (browser: BrowserState | null) => hasOverlay(browser, "Shortcuts"
 /** The state it draws: the browser's while it is open, and the one it closed on while it fades. */
 const shownOf = (model: ShortcutsModel) => (isOpen(model.browser) ? model.browser : model.leaving)
 
-const Row = (h: H, row: ShortcutRow, mac: boolean) =>
-	h.item
-		.key(row.title)
-		.title(row.title)
-		.shortcut(displayKeys(row.keys, mac).join(mac ? " " : "+"))
+const Row = (h: H, row: ShortcutRow, mac: boolean) => {
+	const sep = mac ? " " : "+"
+	const keys = displayKeys(row.keys, mac).join(sep)
+	const shortcut = row.altKeys ? `${keys} or ${displayKeys(row.altKeys, mac).join(sep)}` : keys
+	return h.item.key(row.title).title(row.title).shortcut(shortcut)
+}
 
 const Section = (h: H, section: ShortcutSection, mac: boolean) =>
 	h.section
