@@ -213,6 +213,116 @@ export type PageEvent = Data.TaggedEnum<{
 }>
 export const PageEvent = Data.taggedEnum<PageEvent>()
 
+/** How long a user click or key press authorizes a single pop-up open (Chromium's `kActivationLifespan`). */
+export const USER_ACTIVATION_TTL_MS = 5_000
+
+/** How soon after an open a second request for the exact same URL counts as a duplicate within that gesture. */
+export const DUPLICATE_OPEN_MS = 1_000
+
+/** Keys that only modify other input and never grant transient user activation (HTML User Activation v2). */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set([
+	"Alt",
+	"AltGraph",
+	"CapsLock",
+	"Control",
+	"Escape",
+	"Fn",
+	"FnLock",
+	"Meta",
+	"NumLock",
+	"ScrollLock",
+	"Shift",
+	"Symbol",
+	"SymbolLock",
+	"Tab",
+])
+
+/**
+ * The user-activation state of a page when it asks to open a window or tab.
+ *
+ * - `Active`: a fresh, unconsumed user click or key press authorized this open (and was just consumed).
+ * - `DuplicateInGesture`: the page already opened this exact URL from the same gesture within
+ *   `DUPLICATE_OPEN_MS` (e.g. an embedded post from X firing a synthetic `click()` after the link click).
+ * - `Inactive`: no fresh user activation was available (timers, `onload`, or a second distinct pop-up
+ *   from a single click).
+ * - `Unloading`: the page is unloading (`beforeunload`), where pop-ups are never permitted.
+ */
+export type OpenActivation = Data.TaggedEnum<{
+	Active: {}
+	DuplicateInGesture: {}
+	Inactive: {}
+	Unloading: {}
+}>
+export const OpenActivation = Data.taggedEnum<OpenActivation>()
+
+/**
+ * Tracks transient user activation for a single page (matching HTML User Activation v2 / Chromium's
+ * `ConsumeTransientUserActivation`): one user press grants a single-use token valid for
+ * `USER_ACTIVATION_TTL_MS`, consumed by the first window open, and revoked on navigation or unload.
+ */
+export const userActivation = (now: () => number = Date.now) => {
+	let activatedAt: number | undefined
+	let mousePressed = false
+	let unloading = false
+	let lastConsumed: { readonly url: string; readonly at: number } | undefined
+
+	return {
+		/** A mouse button went down in the page: grants a fresh single-use activation. */
+		recordMouseDown: () => {
+			mousePressed = true
+			unloading = false
+			lastConsumed = undefined
+			activatedAt = now()
+		},
+		/**
+		 * A mouse button came up: refreshes an unconsumed activation (so holding a click >5s still opens
+		 * on release) without re-granting one already consumed during `mousedown`.
+		 */
+		recordMouseUp: () => {
+			if (mousePressed && activatedAt !== undefined) activatedAt = now()
+			mousePressed = false
+		},
+		/** A key was pressed in the page: non-modifier keys grant a fresh single-use activation. */
+		recordKeyDown: (key: string) => {
+			if (MODIFIER_KEYS.has(key)) return
+			unloading = false
+			lastConsumed = undefined
+			activatedAt = now()
+		},
+		/** The page entered `beforeunload`: revoke activation and reject opens until navigation or input. */
+		markUnloading: () => {
+			unloading = true
+			activatedAt = undefined
+		},
+		/** Main-frame navigation started or committed: clear prior document's activation and unload state. */
+		resetNavigation: () => {
+			unloading = false
+			mousePressed = false
+			activatedAt = undefined
+			lastConsumed = undefined
+		},
+		/** Evaluates and consumes transient activation for an open request to `url`. */
+		consume: (url: string): OpenActivation => {
+			const at = now()
+			if (unloading) return OpenActivation.Unloading()
+			if (activatedAt !== undefined && at - activatedAt < USER_ACTIVATION_TTL_MS) {
+				activatedAt = undefined
+				lastConsumed = { url, at }
+				return OpenActivation.Active()
+			}
+			activatedAt = undefined
+			if (
+				lastConsumed !== undefined &&
+				lastConsumed.url === url &&
+				at - lastConsumed.at < DUPLICATE_OPEN_MS
+			) {
+				return OpenActivation.DuplicateInGesture()
+			}
+			return OpenActivation.Inactive()
+		},
+	}
+}
+
 /**
  * Whether the page may open the window it asks for. A page whose owner never said opens it, as a window a
  * site opened does for its own sign-in or payment step; the pages that must put no window on screen, an
@@ -222,7 +332,8 @@ export const openWindowAnswer = (
 	handlers: PageHandlers,
 	url: string,
 	disposition: OpenDisposition,
-): "Allow" | "Deny" => handlers.openWindow?.(url, disposition) ?? "Allow"
+	activation: OpenActivation = OpenActivation.Active(),
+): "Allow" | "Deny" => handlers.openWindow?.(url, disposition, activation) ?? "Allow"
 
 /**
  * What the engine asks of a page's owner before it goes on, at once. Each one not given keeps the
@@ -233,7 +344,11 @@ export interface PageHandlers {
 	/** Main-frame navigation or redirect initiated by the page. A panel must stay in its extension. */
 	readonly navigate?: (url: string) => "Allow" | "Deny"
 	/** A link or `window.open` asking for a window or tab; without this a popup may open. */
-	readonly openWindow?: (url: string, disposition: OpenDisposition) => "Allow" | "Deny"
+	readonly openWindow?: (
+		url: string,
+		disposition: OpenDisposition,
+		activation: OpenActivation,
+	) => "Allow" | "Deny"
 	/** A key pressed in the page; `true` takes it from the page. */
 	readonly keyDown?: (key: string) => boolean
 	/**

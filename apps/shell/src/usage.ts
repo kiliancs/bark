@@ -199,6 +199,11 @@ const COUNTED = {
 	EndTabSwitcher: false,
 	SetAutoplayPolicy: true,
 	SetSiteAutoplay: true,
+	SetPopupPolicy: true,
+	SetSitePopups: true,
+	OpenBlockedPopup: true,
+	AllowBlockedPopups: true,
+	DismissBlockedPopups: true,
 } satisfies Record<ShellCommand["_tag"], boolean>
 
 /** The fixed words a command carries that say what was chosen; nothing the user typed or a page's. */
@@ -216,6 +221,8 @@ const commandDetail = Match.type<ShellCommand>().pipe(
 	Match.tag("SetAutoplayPolicy", ({ policy }) => ({ setting: policy })),
 	// Only the chosen policy word, never the site's origin.
 	Match.tag("SetSiteAutoplay", ({ policy }) => ({ setting: policy ?? "Default" })),
+	Match.tag("SetPopupPolicy", ({ policy }) => ({ setting: policy })),
+	Match.tag("SetSitePopups", ({ policy }) => ({ setting: policy ?? "Default" })),
 	Match.tag("SetShortcutPriority", ({ id, priority }) => ({ action: id, priority })),
 	Match.tag("SplitWithTab", ({ side }) => ({ side })),
 	// The engine's name only: a custom one's template is the user's own.

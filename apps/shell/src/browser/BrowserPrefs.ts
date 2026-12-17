@@ -244,6 +244,7 @@ export class BrowserPrefs extends Context.Service<BrowserPrefs>()("bark/browser/
 					appIcon: layout.appIcon,
 					darkenInDarkAppearance: layout.darkenInDarkAppearance,
 					autoplayPolicy: layout.autoplayPolicy,
+					popupPolicy: layout.popupPolicy,
 					platform: desktop.platform,
 					revealLabel: desktop.revealLabel,
 					windowButtons: windowButtonsOf({

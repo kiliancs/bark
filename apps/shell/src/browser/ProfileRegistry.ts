@@ -48,6 +48,7 @@ import {
 	decodeAutoplayOverrides,
 } from "../autoplay.ts"
 import { decodeDecisions, decisionsReadable } from "../permissions.ts"
+import { decodePopupOverrides, POPUP_OVERRIDES_FILE, popupOverridesReadable } from "../popups.ts"
 import { makeFaviconMemory } from "../favicon-memory.ts"
 import { savedProfilesOf } from "../private.ts"
 import { encodeSavedProfiles, profileDir, type ProfileMeta } from "../profiles.ts"
@@ -531,6 +532,7 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
 				decisions: saved.decisions,
 				autoplayOverrides: saved.autoplayOverrides,
+				popupOverrides: saved.popupOverrides,
 				mods: yield* makeModHost({
 					initial: saved.mods,
 					publish,
@@ -612,6 +614,9 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				),
 				autoplayOverrides: decodeAutoplayOverrides(
 					yield* storage.load(join(dir, AUTOPLAY_OVERRIDES_FILE), autoplayOverridesReadable),
+				),
+				popupOverrides: decodePopupOverrides(
+					yield* storage.load(join(dir, POPUP_OVERRIDES_FILE), popupOverridesReadable),
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),

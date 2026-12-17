@@ -22,6 +22,7 @@ import {
 	CopyLinkTrigger,
 	NavigationButton,
 	PinnedExtensionTrigger,
+	PopupBlockedBadge,
 	SiteControlsTrigger,
 	TopChromeBar,
 	UnifiedChromeBar,
@@ -75,6 +76,7 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 	const browser = model.browser
 	const tab = activeTab(browser)
 	const controlling = hasOverlay(browser, "SiteControls")
+	const blockedPopups = browser?.site?.blockedPopups?.length ?? 0
 	return h
 		.extension(UnifiedChromeBar, {})
 		.theme(barkThemes.topBar)
@@ -98,6 +100,7 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 							.extension(ChromeBarGroup, { kind: "addressTrailing" })
 							.key("trailing")
 							.children(
+								tab !== undefined && blockedPopups > 0 && PopupBlockedButton(h, blockedPopups),
 								tab !== undefined && CopyLinkButton(h, model.copiedLink, true),
 								ReloadButton(h, model, "address"),
 							),
@@ -251,6 +254,12 @@ const CopyLinkButton = (h: H, copied: boolean, unified = false) =>
 		.key("copy-link")
 		.on("press", () => AppMessage.ClickedCopyLink())
 
+const PopupBlockedButton = (h: H, count: number) =>
+	h
+		.extension(PopupBlockedBadge, { count })
+		.key("popup-blocked")
+		.on("press", () => AppMessage.ClickedSiteControls())
+
 const SiteControlsOpener = (h: H, controlling: boolean) =>
 	h
 		.extension(SiteControlsTrigger, { open: controlling })
@@ -260,12 +269,17 @@ const SiteControlsOpener = (h: H, controlling: boolean) =>
 
 const AddressActions = (h: H, model: AppModel) => {
 	const controlling = hasOverlay(model.browser, "SiteControls")
+	const blockedPopups = model.browser?.site?.blockedPopups?.length ?? 0
 	return (
 		activeTab(model.browser) !== undefined &&
 		h
-			.extension(ChromeBarGroup, { kind: "actions", open: controlling })
+			.extension(ChromeBarGroup, { kind: "actions", open: controlling || blockedPopups > 0 })
 			.key("address-actions")
-			.children(CopyLinkButton(h, model.copiedLink), SiteControlsOpener(h, controlling))
+			.children(
+				blockedPopups > 0 && PopupBlockedButton(h, blockedPopups),
+				CopyLinkButton(h, model.copiedLink),
+				SiteControlsOpener(h, controlling),
+			)
 	)
 }
 

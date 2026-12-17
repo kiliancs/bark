@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { ActionId } from "./actions.ts"
 import { SearchEngine } from "./address.ts"
 import { AutoplayPolicy } from "./autoplay.ts"
+import { BlockedPopupId, PopupPolicy } from "./popups.ts"
 import { SearchSuggestions } from "./search-suggestions.ts"
 import { SiteSearch } from "./site-search.ts"
 import { LinkDestination, LinkRouteMatch } from "./link-routes.ts"
@@ -543,6 +544,16 @@ export const ShellCommand = Schema.TaggedUnion({
 	SetAutoplayPolicy: { policy: AutoplayPolicy },
 	/** Sets or clears (`null`) the active profile's per-origin autoplay override. */
 	SetSiteAutoplay: { origin: Schema.String, policy: Schema.NullOr(AutoplayPolicy) },
+	/** Sets the global default pop-up blocking policy (Settings ▸ Privacy). */
+	SetPopupPolicy: { policy: PopupPolicy },
+	/** Sets or clears (`null`) the active profile's per-origin pop-up override. */
+	SetSitePopups: { origin: Schema.String, policy: Schema.NullOr(PopupPolicy) },
+	/** Opens one pop-up that was blocked on the active tab. */
+	OpenBlockedPopup: { id: BlockedPopupId },
+	/** Allows pop-ups for the active tab's origin and opens any pop-ups blocked on this page load. */
+	AllowBlockedPopups: {},
+	/** Clears the blocked pop-ups list for the active tab's current page load. */
+	DismissBlockedPopups: {},
 })
 export type ShellCommand = typeof ShellCommand.Type
 
