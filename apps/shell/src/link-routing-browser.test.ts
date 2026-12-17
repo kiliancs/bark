@@ -1,0 +1,99 @@
+import { LinkDecision, RouteAction, RoutingRuleId, ShellCommand } from "@bark/protocol"
+import { Effect } from "effect"
+import { expect, it } from "vitest"
+import { memoryBrowser, withBrowser } from "./engine/portable/test-browser.ts"
+import { linkInbox } from "./links.ts"
+
+it("prompts via LinkGate for external links and routes OpenTab by saved rule", () => {
+	const inbox = linkInbox()
+	return withBrowser(
+		(browser) =>
+			Effect.gen(function* () {
+				expect(browser.state().externalLinkPolicy).toBe("LittleArcActiveProfile")
+				expect(browser.state().routingRules).toEqual([])
+
+				// Add a second public profile ("Work").
+				browser.run(ShellCommand.cases.CreateProfile.make({}))
+				yield* Effect.yieldNow
+				const profiles = browser.state().profiles.filter((each) => !each.private)
+				expect(profiles.length).toBeGreaterThanOrEqual(2)
+				const personal = profiles[0]!
+				const work = profiles[1]!
+				browser.run(ShellCommand.cases.SelectProfile.make({ id: personal.id }))
+				yield* Effect.yieldNow
+
+				// Require LinkGate prompt for unmatched external links.
+				browser.run(ShellCommand.cases.SetExternalLinkPolicy.make({ policy: "Prompt" }))
+				yield* Effect.yieldNow
+				expect(browser.state().externalLinkPolicy).toBe("Prompt")
+
+				// Deliver an external link from another app -> LinkGate opens cleanly.
+				inbox.deliver("https://github.com/opengov/bark")
+				yield* Effect.yieldNow
+				expect(browser.state().overlay?._tag).toBe("LinkGate")
+				const pending = browser.state().pendingLink
+				expect(pending?.url).toBe("https://github.com/opengov/bark")
+
+				// Approve in Work tab and remember host + /opengov path segment.
+				browser.run(
+					ShellCommand.cases.AnswerPendingLink.make({
+						id: pending!.id,
+						decision: LinkDecision.cases.Approve.make({
+							profileId: work.id,
+							target: "Tab",
+							rememberPattern: {
+								host: "github.com",
+								includeSubdomains: false,
+								pathPrefix: "/opengov",
+							},
+						}),
+					}),
+				)
+				yield* Effect.yieldNow
+				expect(browser.state().pendingLink).toBeNull()
+				expect(browser.state().activeProfileId).toBe(work.id)
+				const initialUrl = "https://github.com/opengov/bark"
+				expect(browser.state().tabs.some((tab) => tab.url === initialUrl)).toBe(true)
+				expect(browser.state().routingRules).toHaveLength(1)
+
+				// Switch back to personal profile and open a matching URL -> routes to Work.
+				browser.run(ShellCommand.cases.SelectProfile.make({ id: personal.id }))
+				yield* Effect.yieldNow
+				browser.run(ShellCommand.cases.OpenTab.make({ input: "https://github.com/opengov/issues" }))
+				yield* Effect.yieldNow
+				expect(browser.state().activeProfileId).toBe(work.id)
+				expect(
+					browser.state().tabs.some((tab) => tab.url === "https://github.com/opengov/issues"),
+				).toBe(true)
+
+				// Explicit Block rule silently drops external links.
+				browser.run(
+					ShellCommand.cases.UpsertRoutingRule.make({
+						rule: {
+							id: RoutingRuleId.make("block-ads"),
+							enabled: true,
+							name: "Block spam",
+							scope: "External",
+							pattern: { host: "spam.example", includeSubdomains: false, pathPrefix: null },
+							action: RouteAction.cases.Block.make({}),
+						},
+					}),
+				)
+				yield* Effect.sleep("50 millis")
+				inbox.deliver("https://spam.example/track")
+				yield* Effect.yieldNow
+				expect(browser.state().pendingLink).toBeNull()
+			}),
+		{
+			runtime: memoryBrowser(undefined, inbox),
+			afterRestart: (browser) =>
+				Effect.sync(() => {
+					expect(browser.state().externalLinkPolicy).toBe("Prompt")
+					expect(browser.state().routingRules?.map((rule) => rule.pattern.host)).toEqual([
+						"github.com",
+						"spam.example",
+					])
+				}),
+		},
+	)
+})

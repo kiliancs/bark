@@ -3,6 +3,8 @@ import { Arc } from "./arc-import.ts"
 import { Chromium } from "./chromium-import.ts"
 import { ElectronSignIns } from "./electron-sign-ins.ts"
 import { ArchiveStore } from "./archive.ts"
+import { LinkGate } from "./link-gate.ts"
+import { LinkRouter } from "./link-router.ts"
 import { IncomingLinks, type LinkInbox } from "./links.ts"
 import { PopupBlocker } from "./popups.ts"
 import { Updater } from "./updater.ts"
@@ -34,7 +36,9 @@ const browserRuntime = ({
 	blockingLists = BlockingLists.layer,
 } = {}) =>
 	Browser.layer.pipe(
-		Layer.provide(Layer.mergeAll(ArchiveStore.layer, PopupBlocker.layer)),
+		Layer.provide(
+			Layer.mergeAll(ArchiveStore.layer, PopupBlocker.layer, LinkRouter.layer, LinkGate.layer),
+		),
 		Layer.provideMerge(
 			Layer.mergeAll(
 				arc,

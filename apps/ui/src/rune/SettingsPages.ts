@@ -107,6 +107,18 @@ const recipes = new Map<string, Attributes>(
 		),
 		"settings-about-text": part({ gap: 2 }),
 		"settings-about-name": part({ size: 16, weight: 650 }),
+		"settings-routing-form": part({ gap: 10, padding: 13 }, { ruleTop: "ink-line" }),
+		"settings-routing-fields": part({ layout: "row", gap: 8 }),
+		"settings-routing-field": part({ expand: true }, { "margin-top": "0" }),
+		"settings-routing-controls": part({ layout: "row", gap: 8, align: "center" }, { flexWrap: "1" }),
+		"settings-routing-check": part({ layout: "row", gap: 6, align: "center", size: 12 }),
+		"settings-routing-tester": part({ gap: 8, padding: 13 }, { ruleTop: "ink-line" }),
+		"settings-routing-test-result": part({
+			layout: "row",
+			gap: 14,
+			size: 12,
+			foreground: "muted",
+		}),
 	}),
 )
 

@@ -213,6 +213,44 @@ const recipes = new Map(
 			weight: 600,
 		},
 		"sign-in-fields": { gap: 8, margin: [14, 0, 0, 0] },
+		// External link gate (`.link-gate-*`).
+		"link-gate-source": { size: 12, weight: 600, foreground: "muted" },
+		"link-gate-url": {
+			margin: [6, 0, 12, 0],
+			inset: [8, 10, 8, 10],
+			radius: 10,
+			background: "well",
+			foreground: "text",
+			size: 12,
+			leading: 1.4,
+		},
+		"link-gate-section": { gap: 6, margin: [0, 0, 12, 0] },
+		"link-gate-label": { size: 12, weight: 600, foreground: "muted" },
+		"link-gate-profiles": { ...row, gap: 6 },
+		"link-gate-toggle": { ...row, gap: 6 },
+		"link-gate-pill": {
+			...centred,
+			gap: 5,
+			height: 28,
+			inset: [0, 10, 0, 10],
+			radius: 8,
+			background: "tile",
+			hover: "tile-hover",
+			foreground: "text",
+			size: 12,
+			weight: 550,
+		},
+		"link-gate-key": {
+			...centred,
+			width: 16,
+			height: 16,
+			radius: 4,
+			background: "well",
+			foreground: "muted",
+			size: 10.5,
+			weight: 600,
+			numeric: "tabular",
+		},
 		// Bark's own menus (`.bark-menu-*`): `menu-nav.ts` counts on these measures.
 		"bark-menu-row": {
 			...row,
@@ -281,6 +319,7 @@ const PRESS_SCALE = new Map(
 		"site-autoplay-choice": "0.96",
 		"boost-chip": "0.94",
 		"prompt-button": "0.97",
+		"link-gate-pill": "0.97",
 	}),
 )
 // `opacity` under `:disabled`, by class.
@@ -361,7 +400,8 @@ export function popoverStyle(
 		if (parent?.has("boost-font")) Object.assign(a, faceOf(parent))
 		// `.site-row-state` and `.prompt-frame` wrap, the frame anywhere in a long origin.
 		if (parent?.has("site-row-state")) a.wrap = "1"
-		if (parent?.has("prompt-frame")) Object.assign(a, { wrap: "1", anywhere: "1" })
+		if (parent?.has("prompt-frame") || parent?.has("link-gate-url"))
+			Object.assign(a, { wrap: "1", anywhere: "1" })
 		return
 	}
 	const classes = n.style?.classes ?? []
@@ -391,21 +431,41 @@ export function popoverStyle(
 	}
 
 	if (has("site-popover") && state) {
-		const prompt = has("prompt-popover")
-		const width = prompt ? PROMPT_WIDTH : SITE_WIDTH
-		const hang = hangOf(n, state, w)
-		const box = hungBox(hang.x, hang.bottom, width, { width: w, height: h })
-		style({ ...surface, width, radius: 18, inset: prompt ? [16, 16, 16, 16] : [14, 14, 12, 14] })
-		Object.assign(a, {
-			absolute: "1",
-			left: String(box.left),
-			top: String(box.top),
-			maxHeight: String(box.maxHeight),
-			panel: "1",
-			// It grows out of the arrow's tip, which stands `rise` over the panel's top edge.
-			pivot: box.arrow / width + " 0",
-			rise: String(ARROW_HEIGHT),
-		})
+		if (has("link-gate-popover")) {
+			const width = Math.min(380, Math.max(280, w - 16))
+			const left = Math.max(8, Math.round((w - width) / 2))
+			const top = Math.max(24, Math.round(h / 4))
+			const maxHeight = Math.max(1, h - top - 16)
+			style({ ...surface, width, radius: 18, inset: [18, 18, 16, 18] })
+			Object.assign(a, {
+				absolute: "1",
+				left: String(left),
+				top: String(top),
+				maxHeight: String(maxHeight),
+				panel: "1",
+			})
+		} else {
+			const prompt = has("prompt-popover")
+			const width = prompt ? PROMPT_WIDTH : SITE_WIDTH
+			const hang = hangOf(n, state, w)
+			const box = hungBox(hang.x, hang.bottom, width, { width: w, height: h })
+			style({ ...surface, width, radius: 18, inset: prompt ? [16, 16, 16, 16] : [14, 14, 12, 14] })
+			Object.assign(a, {
+				absolute: "1",
+				left: String(box.left),
+				top: String(box.top),
+				maxHeight: String(box.maxHeight),
+				panel: "1",
+				// It grows out of the arrow's tip, which stands `rise` over the panel's top edge.
+				pivot: box.arrow / width + " 0",
+				rise: String(ARROW_HEIGHT),
+			})
+		}
+	}
+	if (has("link-gate-profiles") || has("link-gate-toggle")) a.flexWrap = "1"
+	if (has("link-gate-pill") && has("selected")) {
+		Object.assign(a, { fill: "on", color: "on-glyph" })
+		delete a.hover
 	}
 	if (has("site-arrow") && parent && state) {
 		const prompt = parent.has("prompt-popover")
