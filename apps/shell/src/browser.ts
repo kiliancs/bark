@@ -387,7 +387,7 @@ import {
 	tabNode,
 	tabsOf as pinnedTabsOf,
 } from "@bark/browser-state/pinned"
-import { type Placed, placeInZone } from "@bark/browser-state/tabs"
+import { type Placed, placeInZone, todayIndexAfter } from "@bark/browser-state/tabs"
 import {
 	activeTheme,
 	addThemes,
@@ -1923,7 +1923,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					if (profile.activeTabId !== id) select(id)
 					splitWithUrl(url, null)
 				}),
-				Match.orElse(() => void openTab(owner, url, true, "Today")),
+				Match.orElse(() => void openLink(owner, url, true, id)),
 			)
 			fitToast()
 			publish()
@@ -4733,7 +4733,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				items.push(
 					MenuItem.Action({
 						label: "Open Link in New Tab",
-						run: () => void openLink(owner, params.linkUrl, false),
+						run: () => void openLink(owner, params.linkUrl, false, contentsTab),
 					}),
 					MenuItem.Separator(),
 				)
@@ -5685,11 +5685,27 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		}
 
 		/**
+		 * Where a link opened in a new tab from `from` goes in Today: directly below `from` (and the rest of
+		 * its split or group) when `from` is a Today tab, or at the top of Today for a Favorite or Pinned tab.
+		 */
+		const afterLinkOpener = (owner: Profile, from: TabId): number =>
+			todayIndexAfter(owner.order, from, [
+				...(owner.splits.find((split) => split.tabs.includes(from))?.tabs ?? []),
+				...(groupOf(from)?.tabs ?? []),
+			])
+
+		/**
 		 * Opens a tab of `owner`'s in `zone` and loads its page. Activated, it brings its profile on screen;
 		 * so does a first tab of the profile on screen.
 		 */
-		const openTab = (owner: Profile, url: string, activate: boolean, zone: TabZone): OpenTab => {
-			const open = addTab(owner, zone, { url })
+		const openTab = (
+			owner: Profile,
+			url: string,
+			activate: boolean,
+			zone: TabZone,
+			index?: number,
+		): OpenTab => {
+			const open = addTab(owner, zone, { url }, index)
 			sessionTabs.add(open.id)
 			if (activate || (owner.activeTabId === null && owner === profile)) select(open.id)
 			else {
@@ -5706,11 +5722,17 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 * opened behind the page the sidebar brings into view, as Arc's does; one an agent or an extension
 		 * opens behind is not news, so the list stays where the person left it.
 		 */
-		const openLink = (owner: Profile, url: string, activate: boolean): OpenTab => {
-			const open = openTab(owner, url, activate, "Today")
-			const from = owner.activeTabId
-			if (!activate && owner === profile && from !== null && from !== open.id) {
-				openedBehind = { id: open.id, under: owner, from }
+		const openLink = (owner: Profile, url: string, activate: boolean, from?: TabId): OpenTab => {
+			const open = openTab(
+				owner,
+				url,
+				activate,
+				"Today",
+				from === undefined ? undefined : afterLinkOpener(owner, from),
+			)
+			const anchor = from ?? owner.activeTabId
+			if (!activate && owner === profile && anchor !== null && anchor !== open.id) {
+				openedBehind = { id: open.id, under: owner, from: anchor }
 				publish()
 			}
 			return open
@@ -5900,7 +5922,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						openPeek(owner, target, open.id)
 						return "Deny"
 					}
-					const opened = openLink(owner, target, disposition !== "BackgroundTab")
+					const opened = openLink(owner, target, disposition !== "BackgroundTab", open.id)
 					openers.set(opened.id, open.id)
 					return "Deny"
 				},
@@ -6179,7 +6201,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			const contents = view.page
 			const current = () => peek?.view === view
 			const openFromPeek = (target: string, activate: boolean) => {
-				const opened = openLink(owner, target, activate)
+				const opened = openLink(owner, target, activate, opener)
 				openers.set(opened.id, opener)
 			}
 			hearPresses(contents)
@@ -9006,7 +9028,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 						Match.when("AsEngine", () => {
 							if (open === undefined || address === undefined) return
 							asEngine(open.profile, address, keys, (target, activate) => {
-								openers.set(openLink(open.profile, target, activate).id, id)
+								openers.set(openLink(open.profile, target, activate, id).id, id)
 							})
 						}),
 						Match.when("Drop", () => undefined),
