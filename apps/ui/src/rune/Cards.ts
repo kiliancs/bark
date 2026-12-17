@@ -4,7 +4,14 @@
  * class, in the same measures. These come after the shared recipes in `Panels.ts` and `Settings.ts`,
  * and have the last word on a part they name.
  */
-import { backdropOf, type BrowserState, CONTENT_INSET, DEFAULT_THEME, pageTopOf } from "@bark/protocol"
+import {
+	backdropOf,
+	type BrowserState,
+	CONTENT_INSET,
+	DEFAULT_THEME,
+	pageTopOf,
+	SIDEBAR_MINIMAL_WIDTH,
+} from "@bark/protocol"
 import { averageColor, blendedColors, grainOpacity, shownTheme } from "../theme.ts"
 import type { Node } from "./Host.ts"
 import { mixSrgb } from "./mix.ts"
@@ -239,7 +246,12 @@ export const blurredDisc = (radius: number, sigma: number, distance: number) => 
 }
 
 /** Where the page starts, which the blank page covers and the popover hangs by (`--page-left`). */
-const pageLeft = (state: BrowserState) => (state.sidebarVisible ? state.sidebarWidth : CONTENT_INSET)
+const pageLeft = (state: BrowserState) =>
+	state.sidebarVisible
+		? state.sidebarWidth
+		: state.sidebarMode === "Minimal"
+			? SIDEBAR_MINIMAL_WIDTH
+			: CONTENT_INSET
 
 /**
  * The theme editor's popover in a window `h` tall: 14 into the page and 8 over its foot, as tall as

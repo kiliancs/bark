@@ -32,7 +32,9 @@ import {
 	floatingEdgeOut,
 	type FloatingEdgeInput,
 	type Profile,
+	SIDEBAR_MINIMAL_WIDTH,
 	SIDEBAR_WIDTH,
+	type SidebarMode,
 	stepFloatingEdge,
 	Rect,
 	ShellCommand,
@@ -532,7 +534,8 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, active: boolean) =
 		(model.browser?.folders ?? []).filter((each) => each.profile === profile.id),
 	)
 	const dragging = active && model.dragging !== null
-	const palette = active && model.browser !== null ? paletteModeOf(model.browser) : null
+	const compact = model.browser?.compactSidebar === true
+	const palette = !compact && active && model.browser !== null ? paletteModeOf(model.browser) : null
 	// While ⌘T's bar is open its New Tab row is the open one, and the tab on screen loses its fill.
 	const activeTabId = palette === "NewTab" ? null : profile.activeTabId
 	const activeUrl = tabs.find((tab) => tab.id === activeTabId)?.url ?? null
@@ -613,7 +616,8 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, active: boolean) =
 						.class("favorite-rename")
 						.children(Favicon(h, each), TabNameField(h, each, pane.tabName)),
 				),
-			profile.private
+			!compact &&
+				(profile.private
 				? // The Private profile is not renamed: it says what it is, and its menu closes it.
 					h.div
 						.key("header")
@@ -701,7 +705,7 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, active: boolean) =
 								h.span
 									.class("profile-chevron")
 									.children(Icon(h, collapsed ? "chevron-right" : "chevron-down")),
-						),
+						)),
 			h.div
 				.key("tabs")
 				.class("tab-scroll")
@@ -740,11 +744,12 @@ const ProfilePane = (h: H, model: AppModel, profile: Profile, active: boolean) =
 										.on("click", AppMessage.ClickedClearToday())
 										.children(Icon(h, "clear"), "Clear"),
 							),
-					h.button
-						.key("new-tab")
-						.class("new-tab", palette === "NewTab" && "opening")
-						.on("click", AppMessage.ClickedNewTab())
-						.children(Icon(h, "plus"), "New Tab"),
+					!compact &&
+						h.button
+							.key("new-tab")
+							.class("new-tab", palette === "NewTab" && "opening")
+							.on("click", AppMessage.ClickedNewTab())
+							.children(Icon(h, "plus"), "New Tab"),
 					DropZone(
 						h.div.key("today").class("today-zone"),
 						DropSlot.cases.Zone.make({ zone: "Today", index: today.length }),
@@ -857,9 +862,12 @@ const FeedbackButton = (h: H, open: boolean) =>
 		.on("click", AppMessage.ClickedFeedback())
 		.children(Icon(h, "chat"))
 
-/** Whether the pointer at the window's edge can bring the hidden sidebar out now (`EdgeZones`). */
+const sidebarModeOf = (browser: BrowserState | null): SidebarMode =>
+	browser?.sidebarMode ?? (browser?.sidebarVisible === false ? "Hidden" : "Visible")
+
+/** Whether the pointer at the window's edge or minimal rail can bring the floating sidebar out (`EdgeZones`). */
 const edgeListens = (browser: BrowserState | null): browser is BrowserState =>
-	browser !== null && !browser.sidebarVisible && browser.sidebarFloats && !browser.pageFullScreen
+	browser !== null && sidebarModeOf(browser) !== "Visible" && browser.sidebarFloats && !browser.pageFullScreen
 
 /**
  * Where the pointer brings the hidden sidebar out, and keeps it out (`floating-sidebar.ts`). Rune gives the
@@ -872,16 +880,62 @@ const edgeListens = (browser: BrowserState | null): browser is BrowserState =>
 const EdgeZones = (h: H, model: AppModel) => {
 	const browser = model.browser
 	if (!edgeListens(browser)) return null
+	const mode = sidebarModeOf(browser)
+	const out = browser.sidebarFloating || floatingEdgeOut(model.edge)
 	const zone = (name: string) => h.div.key(name).class("edge-zone", name).attr("aria-hidden", "true")
 	return [
-		(browser.sidebarFloating || floatingEdgeOut(model.edge)) &&
+		out &&
 			zone("edge-slack")
 				.on("mouseenter", AppMessage.EnteredFloatingSidebar())
 				.on("mouseleave", ({ x, y }) => AppMessage.LeftFloatingSidebar({ x, y })),
-		zone("edge-strip")
-			.on("mouseenter", AppMessage.EnteredSidebarStrip())
-			.on("mouseleave", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y })),
+		(mode === "Hidden" || out) &&
+			zone("edge-strip")
+				.on("mouseenter", AppMessage.EnteredSidebarStrip())
+				.on("mouseleave", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y })),
 	]
+}
+
+const MINIMAL_ZONES: ReadonlyArray<TabZone> = ["Favorite", "Pinned", "Today"]
+
+/** Narrow docked icon rail when `sidebarMode` is `Minimal`; hovering it slides out the full sidebar. */
+const MinimalRail = (h: H, browser: BrowserState | null, activeProfile: Profile | undefined) => {
+	const profiles = browser?.profiles ?? []
+	const tabs = browser?.tabs ?? []
+	const profileTabs = activeProfile
+		? MINIMAL_ZONES.flatMap((zone) =>
+				tabs.filter((tab) => tab.profile === activeProfile.id && tab.zone === zone),
+			)
+		: []
+	const activeId = activeProfile?.activeTabId ?? null
+	const trafficGap = browser?.addressBar === "TopBar" && browser?.windowButtons === "System"
+	return h.div.class("minimal-rail").children(
+		trafficGap && h.div.class("minimal-traffic-gap").attr("aria-hidden", "true"),
+		h.div.class("minimal-rail-tabs").children(
+			profileTabs.map((tab) =>
+				h.button
+					.key(tab.id)
+					.class("minimal-tab", tab.id === activeId && "active")
+					.attrs({ "aria-label": titleOf(tab), title: titleOf(tab) })
+					.on("click", AppMessage.ClickedTab({ id: tab.id, additive: false, range: false }))
+					.children(Favicon(h, tab)),
+			),
+		),
+		h.div.class("minimal-divider").attr("aria-hidden", "true"),
+		h.button
+			.key("minimal-new-tab")
+			.class("minimal-tab")
+			.attrs({ "aria-label": "New Tab", title: "New Tab" })
+			.on("click", AppMessage.ClickedNewTab())
+			.children(Icon(h, "plus")),
+		...profiles.map((each) =>
+			h.button
+				.key(`minimal-profile-${each.id}`)
+				.class("minimal-tab", each.id === activeProfile?.id && "active")
+				.attrs({ "aria-label": each.name, title: each.name })
+				.on("click", AppMessage.ClickedProfile({ id: each.id }))
+				.children(ProfileMark(h, each)),
+		),
+	)
 }
 
 const Sidebar = (h: H, model: AppModel) => {
@@ -895,109 +949,131 @@ const Sidebar = (h: H, model: AppModel) => {
 	const dragsTab = model.dragging?._tag === "Tab"
 	const addressInSidebar = browser?.addressBar === "Sidebar"
 	// Below Arc's least width for the whole top row, it keeps Back and Forward and a "…" (`NarrowNavButtons`).
-	const narrow = addressInSidebar && browser !== null && browser.sidebarWidth < SIDEBAR_NARROW_BELOW
-	const unified = browser?.addressBar === "Unified"
+	const mode = sidebarModeOf(browser)
 	const floating = browser?.sidebarFloating === true
+	const minimal = mode === "Minimal" && !floating
+	const compact = browser?.compactSidebar === true
+	const narrow =
+		addressInSidebar && browser !== null && !minimal && browser.sidebarWidth < SIDEBAR_NARROW_BELOW
+	const unified = browser?.addressBar === "Unified"
 	const aside = h.aside
 		.class(
 			"sidebar",
 			dragging && "dragging",
+			minimal && "minimal",
 			floating && "floating",
-			browser !== null && browser.sidebarWidth < SIDEBAR_NARROW_BELOW && "narrow-sidebar",
+			compact && "compact",
+			browser !== null && !minimal && browser.sidebarWidth < SIDEBAR_NARROW_BELOW && "narrow-sidebar",
 		)
 		// Hidden, it slides away but stays in the page, out of reach of the pointer and the keyboard, until
 		// the pointer at the window's edge brings it out over the page (`EdgeZones`), which it then keeps out.
-		.prop("inert", browser?.sidebarVisible === false && !floating)
+		.prop("inert", mode === "Hidden" && !floating)
 	return (
 		floating
 			? aside
 					.on("mouseenter", AppMessage.EnteredFloatingSidebar())
 					.on("mouseleave", ({ x, y }) => AppMessage.LeftFloatingSidebar({ x, y }))
-			: aside
+			: minimal
+				? aside
+						.on("mouseenter", AppMessage.EnteredSidebarStrip())
+						.on("mouseleave", ({ x, y }) => AppMessage.LeftSidebarStrip({ x, y }))
+				: aside
 	).children(
-		// Room for the traffic lights, or the sidebar's own in full screen, where macOS hides them, and
-		// off macOS, where the system's would sit over the page's top right; with
-		// the address in the sidebar, navigation too, and the address under them. In Unified mode the
-		// top bar carries them across the window, so Favorites start at the top. Off macOS with the
-		// buttons hidden there is nothing here but navigation, and with the address on top the row is
-		// not drawn at all (`.app.no-window-buttons`), so the tabs move up.
-		!unified &&
-			h.div.class("titlebar", narrow && "narrow").children(
-				Match.value(browser?.windowButtons ?? "System").pipe(
-					Match.when("System", () => h.div.class("traffic-lights")),
-					Match.when("FullScreen", () => WindowButtons(h)),
-					Match.when("Windows", () => CaptionButtons(h)),
-					Match.when("Hidden", () => null),
-					Match.exhaustive,
-				),
-				addressInSidebar &&
-					(narrow
-						? [h.div.class("spacer"), ...NarrowNavButtons(h, browser)]
-						: [
-								h.div.class("spacer"),
-								...NavButtons(h, browser),
-								ReloadButton(h, model, "icon-button"),
-							]),
-			),
-		addressInSidebar && SidebarAddress(h, model),
-		h.div.class("profile-viewport", dragging && "dragging").children(
-			h.div
-				.class("profile-track")
-				.children(profiles.map((each, index) => ProfilePane(h, model, each, index === activeIndex))),
-			// A dragged tab held at either side edge goes over to the profile beside it.
-			dragsTab &&
-				(["Previous", "Next"] as const).flatMap((edge) =>
-					pagesTo(browser, edge)
-						? [
-								SidebarEdgeDrop(
-									h,
-									edge,
-									model.edgeHold,
-									model.dragFrom !== null && model.dragFrom !== browser?.activeProfileId,
-								),
-							]
-						: [],
-				),
-		),
-		AgentBar(h, model),
-		browser !== null && (UpdateBar(h, browser.update) ?? UpdatedCardView(h, browser.updatedCard)),
-		browser !== null &&
-			browser.nowPlaying.length > 0 &&
-			MediaPlayers(h, {
-				props: {
-					players: browser.nowPlaying,
-					activeProfileId: browser.activeProfileId,
-					// A sidebar under 212 has room for one row of the track buttons and mute, not Picture in Picture as
-					// well: the menu keeps it (⌥⌘P).
-					pictureInPicture:
-						supports(browser, "PictureInPicture") && browser.sidebarWidth >= SIDEBAR_NARROW_BELOW,
-				},
-			}),
-		h.footer.class("bottom-bar").children(
-			h.div
-				.class("bottom-start")
-				.children(Bucket(h, browser), FeedbackButton(h, hasOverlay(browser, "Feedback"))),
-			h.nav
-				.class("spaces")
-				.attr("aria-label", "Profiles")
-				.children(
-					profiles.map((each, index) =>
-						ProfileButton(
-							h,
-							each,
-							index === activeIndex,
-							hasOverlay(browser, "ThemeEditor"),
-							model.dropProfile === each.id,
-							// Nothing goes into or out of the Private profile.
-							dragsTab &&
-								each.id !== model.dragFrom &&
-								!each.private &&
-								profiles.find((from) => from.id === model.dragFrom)?.private !== true,
+		...(minimal
+			? [MinimalRail(h, browser, profiles[activeIndex])]
+			: [
+					// Room for the traffic lights, or the sidebar's own in full screen, where macOS hides them, and
+					// off macOS, where the system's would sit over the page's top right; with
+					// the address in the sidebar, navigation too, and the address under them. In Unified mode the
+					// top bar carries them across the window, so Favorites start at the top. Off macOS with the
+					// buttons hidden there is nothing here but navigation, and with the address on top the row is
+					// not drawn at all (`.app.no-window-buttons`), so the tabs move up.
+					!unified &&
+						h.div.class("titlebar", narrow && "narrow").children(
+							Match.value(browser?.windowButtons ?? "System").pipe(
+								Match.when("System", () => h.div.class("traffic-lights")),
+								Match.when("FullScreen", () => WindowButtons(h)),
+								Match.when("Windows", () => CaptionButtons(h)),
+								Match.when("Hidden", () => null),
+								Match.exhaustive,
+							),
+							addressInSidebar &&
+								(narrow
+									? [h.div.class("spacer"), ...NarrowNavButtons(h, browser)]
+									: [
+											h.div.class("spacer"),
+											...NavButtons(h, browser),
+											ReloadButton(h, model, "icon-button"),
+										]),
 						),
+					addressInSidebar && SidebarAddress(h, model),
+					h.div.class("profile-viewport", dragging && "dragging").children(
+						h.div
+							.class("profile-track")
+							.children(
+								profiles.map((each, index) =>
+									ProfilePane(h, model, each, index === activeIndex),
+								),
+							),
+						// A dragged tab held at either side edge goes over to the profile beside it.
+						dragsTab &&
+							(["Previous", "Next"] as const).flatMap((edge) =>
+								pagesTo(browser, edge)
+									? [
+											SidebarEdgeDrop(
+												h,
+												edge,
+												model.edgeHold,
+												model.dragFrom !== null &&
+													model.dragFrom !== browser?.activeProfileId,
+											),
+										]
+									: [],
+							),
 					),
-				),
-			NewButton(h, hasOverlay(browser, "NewMenu")),
-		),
+					AgentBar(h, model),
+					browser !== null &&
+						(UpdateBar(h, browser.update) ?? UpdatedCardView(h, browser.updatedCard)),
+					browser !== null &&
+						browser.nowPlaying.length > 0 &&
+						MediaPlayers(h, {
+							props: {
+								players: browser.nowPlaying,
+								activeProfileId: browser.activeProfileId,
+								// A sidebar under 212 has room for one row of the track buttons and mute, not Picture in Picture as
+								// well: the menu keeps it (⌥⌘P).
+								pictureInPicture:
+									supports(browser, "PictureInPicture") &&
+									browser.sidebarWidth >= SIDEBAR_NARROW_BELOW,
+							},
+						}),
+					h.footer.class("bottom-bar").children(
+						h.div
+							.class("bottom-start")
+							.children(Bucket(h, browser), FeedbackButton(h, hasOverlay(browser, "Feedback"))),
+						h.nav
+							.class("spaces")
+							.attr("aria-label", "Profiles")
+							.children(
+								profiles.map((each, index) =>
+									ProfileButton(
+										h,
+										each,
+										index === activeIndex,
+										hasOverlay(browser, "ThemeEditor"),
+										model.dropProfile === each.id,
+										// Nothing goes into or out of the Private profile.
+										dragsTab &&
+											each.id !== model.dragFrom &&
+											!each.private &&
+											profiles.find((from) => from.id === model.dragFrom)?.private !==
+												true,
+									),
+								),
+							),
+						NewButton(h, hasOverlay(browser, "NewMenu")),
+					),
+				]),
 	)
 }
 
@@ -1697,11 +1773,13 @@ const AppNoDeps = AppDef.make({
 	view: (h, model) => {
 		const { backdrop } = shownTheme(model.browser)
 		const hidden = edgeListens(model.browser)
+		const mode = sidebarModeOf(model.browser)
 		const app = h.div.class(
 			"app",
 			hidden && "edge-window",
 			backdrop.scheme === "Dark" ? "theme-dark" : "theme-light",
-			model.browser?.sidebarVisible === false && "sidebar-hidden",
+			mode === "Hidden" && "sidebar-hidden",
+			mode === "Minimal" && "sidebar-minimal",
 			model.browser !== null && model.browser.windowButtons !== "System" && "own-buttons",
 			model.browser?.windowButtons === "Hidden" && "no-window-buttons",
 			model.browser?.addressBar === "Sidebar" && "address-in-sidebar",

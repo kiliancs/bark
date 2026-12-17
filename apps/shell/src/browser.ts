@@ -174,6 +174,8 @@ import {
 	pageTopOf,
 	SIDEBAR_ANIMATION_MS,
 	SIDEBAR_WIDTH,
+	sidebarLeftOf,
+	type SidebarMode,
 	splitLinksAllowed,
 	type Scheme,
 	type ThemeColor,
@@ -1077,8 +1079,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		let findRequests = 0
 		/** Shows a window still waiting for the intro's cover (`INTRO_START_DEADLINE_MS`). */
 		const introDeadline = yield* makeTimer
-		/** The active tab's left edge: the sidebar's width or the inset, and in between while animating. */
-		let tabLeft = prefs.sidebarVisible ? prefs.sidebarWidth : hiddenLeft(window.isFullScreen())
+		const restTabLeft = () =>
+			prefs.sidebarMode === "Hidden"
+				? hiddenLeft(window.isFullScreen())
+				: sidebarLeftOf(prefs.sidebarMode, prefs.sidebarWidth)
+		/** The active tab's left edge: the sidebar's width, Minimal rail, or the inset. */
+		let tabLeft = restTabLeft()
 		let cancelSidebar: (() => void) | undefined
 		/** Puts the sidebar's slide under way where it is going, at once. */
 		let finishSidebar: (() => void) | undefined
@@ -1175,7 +1181,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			window,
 			desktop,
 			sidebarWidth: () => prefs.sidebarWidth,
-			docked: () => prefs.sidebarVisible,
+			docked: () => prefs.sidebarMode === "Visible",
 			pageFullScreen: () => fullScreenTab !== null,
 			closing: tearingDown,
 			publish: () => publish(),
@@ -1736,10 +1742,12 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			activeTabId: profile.activeTabId,
 			openedBehind: openedBehind?.id ?? null,
 			sidebarVisible: prefs.sidebarVisible,
+			sidebarMode: prefs.sidebarMode,
+			compactSidebar: prefs.compactSidebar,
 			sidebarFloating: floatingSidebar.floating(),
 			sidebarFloats: desktop.floatsSidebar,
 			extensionPopupShown: extensionPopup !== undefined,
-			pageSquare: squarePage(window.isFullScreen(), prefs.sidebarVisible),
+			pageSquare: squarePage(window.isFullScreen(), prefs.sidebarVisible, prefs.sidebarMode),
 			pageFullScreen: fullScreenTab !== null,
 			windowKey,
 			sidebarWidth: prefs.sidebarWidth,
@@ -2903,7 +2911,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 					cornerToast: toastInCorner,
 					left: tabLeft,
 					addressBar: prefs.addressBar,
-					square: squarePage(window.isFullScreen(), prefs.sidebarVisible),
+					square: squarePage(window.isFullScreen(), prefs.sidebarVisible, prefs.sidebarMode),
 				}
 			},
 			{
@@ -3027,22 +3035,24 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		 */
 		const squareChanged = () => {
 			if (tearingDown()) return
-			if (!prefs.sidebarVisible) {
+			if (prefs.sidebarMode === "Hidden") {
 				stopAnimation()
 				tabLeft = hiddenLeft(window.isFullScreen())
 			}
 			layout()
 		}
 
-		const toggleSidebar = () => {
+		const setSidebarMode = (mode: SidebarMode) => {
 			// A folder's preview stands by its folder in the sidebar, and goes with it.
 			closeIfShowing("FolderPreview")
 			// ⌘S over the floating sidebar keeps it, beside the page, as Arc does.
 			floatingSidebar.dock()
-			void changeLayout({ sidebarVisible: !prefs.sidebarVisible })
+			if (!changeLayout({ sidebarMode: mode, sidebarVisible: mode === "Visible" })) return
 			window.setButtonsVisible(buttonsVisible())
-			animateTabLeft(prefs.sidebarVisible ? prefs.sidebarWidth : hiddenLeft(window.isFullScreen()))
+			animateTabLeft(restTabLeft())
 		}
+
+		const toggleSidebar = () => setSidebarMode(prefs.sidebarMode === "Visible" ? "Hidden" : "Visible")
 
 		/** Whether this drag of the sidebar's edge hid the sidebar, which a drag back out shows again. */
 		let hiddenByDrag = false
@@ -3058,13 +3068,13 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 		}
 
 		const resize = (width: number) => {
-			if (!prefs.sidebarVisible && hiddenByDrag) {
+			if (prefs.sidebarMode !== "Visible" && hiddenByDrag) {
 				hiddenByDrag = false
 				prefs = { ...prefs, sidebarWidth: clampSidebarWidth(width) }
-				toggleSidebar()
+				setSidebarMode("Visible")
 				return
 			}
-			if (!prefs.sidebarVisible) return
+			if (prefs.sidebarMode !== "Visible") return
 			// The edge goes where the pointer is, not where a show it brought back would take it.
 			stopAnimation()
 			// Saved once the drag ends (`endResize`).
@@ -3076,16 +3086,16 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 
 		/** A drag under 82 hides the sidebar, keeping the width it had when the drag began, as Arc's does. */
 		const hideByDrag = (width: number) => {
-			if (!prefs.sidebarVisible) return
+			if (prefs.sidebarMode !== "Visible") return
 			hiddenByDrag = true
 			prefs = { ...prefs, sidebarWidth: clampSidebarWidth(width) }
-			toggleSidebar()
+			setSidebarMode("Hidden")
 		}
 
 		const endResize = () => {
 			// The first time a drag hides the sidebar, a tip says how to get it back; an overlay holds the
 			// toast back, and the tip with it till a drag it can show for.
-			if (hiddenByDrag && !prefs.sidebarVisible && !prefs.sidebarTipShown && overlay === null) {
+			if (hiddenByDrag && prefs.sidebarMode === "Hidden" && !prefs.sidebarTipShown && overlay === null) {
 				// It names Toggle Sidebar's keys as the person bound them, or none if they took them away.
 				const keys = shortcutOf("ToggleSidebar", keyBindings)
 				showToast("HidSidebar", keys === null ? {} : { keys })
@@ -8196,6 +8206,8 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				// Its own window, so it shows over the onboarding as well as over the browser.
 				ShowPrivacyPolicy: () => openLittleArc(PRIVACY_URL),
 				SetAddressBar: ({ place }) => setAddressBar(place),
+				SetSidebarMode: ({ mode }) => setSidebarMode(mode),
+				SetCompactSidebar: ({ compact }) => void changeLayout({ compactSidebar: compact }),
 				SetWindowOpacity: ({ opacity }) => {
 					if (changeLayout({ windowOpacity: clampWindowOpacity(opacity) }))
 						window.setTranslucent(prefs.windowOpacity < 1)
@@ -9543,7 +9555,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 				Match.orElse(() => false),
 			)
 			if (closing) return closeOverlay()
-			if (!prefs.sidebarVisible) toggleSidebar()
+			if (!prefs.sidebarVisible) setSidebarMode("Visible")
 			Match.value(id).pipe(
 				Match.when("EditTheme", () => openOverlay(Overlay.cases.ThemeEditor.make({}))),
 				Match.when("ImportArcThemes", () => void runFork(importArcThemes)),
@@ -9712,7 +9724,7 @@ export class Browser extends Context.Service<Browser>()("bark/Browser", {
 			MakeDefaultBrowser: makeDefaultBrowser,
 			// The sidebar's foot says how the check goes, or has Restart to Update, so it shows.
 			CheckForUpdates: () => {
-				if (!prefs.sidebarVisible) toggleSidebar()
+				if (!prefs.sidebarVisible) setSidebarMode("Visible")
 				updater.check()
 			},
 			// Restarting cancels downloads as quitting does, so it asks about them first.

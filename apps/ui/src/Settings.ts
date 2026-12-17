@@ -76,6 +76,7 @@ import {
 	UpdateStatus,
 	pickableThemes,
 	priorityOf,
+	type SidebarMode,
 	SHORTCUT_PRIORITIES,
 	shortcutChanged,
 	shortcutOf,
@@ -258,6 +259,8 @@ const SettingsMessage = UiSchema.TaggedEnum({
 	ClickedPrivacyPolicy: {},
 	ClickedConfirmQuit: { confirm: Schema.Boolean },
 	ClickedWindowButtonsShown: { shown: Schema.Boolean },
+	ClickedSidebarMode: { mode: Schema.Literals(["Visible", "Minimal", "Hidden"]) },
+	ClickedCompactSidebar: { compact: Schema.Boolean },
 	ClickedDarkenInDarkAppearance: { enabled: Schema.Boolean },
 	ChangedSearchEngine: { name: Schema.String },
 	UpdatedSearchTemplate: { value: Schema.String },
@@ -869,6 +872,40 @@ const General = (h: H, browser: BrowserState, model: SettingsModel) => {
 					SettingsMessage.ClickedAction({ id: "ToggleSidebar" }),
 				),
 			]),
+			Row(
+				h,
+				"Sidebar mode",
+				Match.value(
+					browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden"),
+				).pipe(
+					Match.when("Visible", () => "Full sidebar docked beside the page."),
+					Match.when("Minimal", () => "Compact icon rail that expands on hover."),
+					Match.when("Hidden", () => "Hidden until the pointer rests at the window edge."),
+					Match.exhaustive,
+				),
+				Segmented(
+					h,
+					"Sidebar mode",
+					[
+						{ value: "Visible" as const, label: "Visible" },
+						{ value: "Minimal" as const, label: "Minimal" },
+						{ value: "Hidden" as const, label: "Hidden" },
+					],
+					browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden"),
+					(mode) => SettingsMessage.ClickedSidebarMode({ mode }),
+				),
+			),
+			Row(
+				h,
+				"Compact sidebar",
+				"Hides the profile header and New Tab button, and uses tighter tab rows.",
+				Switch(
+					h,
+					"Compact sidebar",
+					browser.compactSidebar === true,
+					SettingsMessage.ClickedCompactSidebar({ compact: browser.compactSidebar !== true }),
+				),
+			),
 			Row(h, "Sidebar width", "Drag the edge of the sidebar to resize it.", [
 				h.span.class("settings-measure").children(`${browser.sidebarWidth} px`),
 				ActionButton(h, browser, "ResetSidebarWidth", "Reset"),
@@ -2609,6 +2646,12 @@ export const SettingsNoDeps = SettingsDef.make({
 			$.run(send(ShellCommand.cases.SetDarkenInDarkAppearance.make({ enabled }))),
 		ClickedWindowButtonsShown: ($, { shown }) =>
 			$.run(send(ShellCommand.cases.SetWindowButtonsShown.make({ shown }))),
+		ClickedSidebarMode: ($, { mode }) =>
+			$.model.browser?.sidebarMode === mode
+				? $.model
+				: $.run(send(ShellCommand.cases.SetSidebarMode.make({ mode }))),
+		ClickedCompactSidebar: ($, { compact }) =>
+			$.run(send(ShellCommand.cases.SetCompactSidebar.make({ compact }))),
 		ChangedSearchEngine: ($, { name }) => {
 			const browser = $.model.browser
 			if (browser === null || !isEngineName(name)) return $.model

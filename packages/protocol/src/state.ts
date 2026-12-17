@@ -18,7 +18,7 @@ import { LinkPreview } from "./link-preview.ts"
 import { LittleArc, Peek } from "./links.ts"
 import { SidePanel } from "./side-panel.ts"
 import { FolderId, PinnedFolder } from "./folders.ts"
-import { AddressBarPlace } from "./sidebar.ts"
+import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
 import { ModView } from "./mod.ts"
 import { LiveFolder } from "./live-folders.ts"
 import { OpenMenu } from "./menu.ts"
@@ -143,6 +143,10 @@ export const BrowserState = Schema.Struct({
 	extensionInstall: Schema.NullOr(ExtensionInstall),
 	/** Whether the sidebar shows; when it is hidden (Cmd+S) the active tab takes the whole window. */
 	sidebarVisible: Schema.Boolean,
+	/** Which mode the sidebar is in (`Visible`, `Minimal` rail, or `Hidden`); inferred from `sidebarVisible` if absent. */
+	sidebarMode: Schema.optionalKey(SidebarMode),
+	/** Whether the compact sidebar style hides the profile header/New Tab button and tightens rows. */
+	compactSidebar: Schema.optionalKey(Schema.Boolean),
 	/**
 	 * Whether the hidden sidebar is out over the page, brought by the pointer at the window's edge
 	 * (`floating-sidebar.ts`). Never while `sidebarVisible`.

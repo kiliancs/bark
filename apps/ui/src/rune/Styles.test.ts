@@ -1,7 +1,15 @@
 import { expect, it } from "vitest"
 import { backdropOf, PRESET_THEMES } from "@bark/protocol"
-import { backdropPaint, compileStyles, nativeStyle, styleEnvironment, themePaint } from "./Styles.ts"
+import {
+	backdropPaint,
+	compileStyles,
+	nativeStyle,
+	sidebarGeometry,
+	styleEnvironment,
+	themePaint,
+} from "./Styles.ts"
 import { sitePaint } from "../site-paint.ts"
+import { testBrowser } from "../test-shell.ts"
 import { shownWindowOpacity } from "../theme.ts"
 
 it("resolves Bark tokens and caches by both native parent and local style", () => {
@@ -559,3 +567,37 @@ it("marks a pinned extension's button as an anchor, so its popup hangs from wher
 	expect(compute(part("extension-action", "button")).attrs.anchor).toBe("1")
 	expect(compute(part("icon-button", "button")).attrs.anchor).toBeUndefined()
 })
+
+it("sizes Minimal sidebar rail and TopBar offset, and shrinks compact tab rows", () => {
+	const minimalState = {
+		...testBrowser,
+		addressBar: "TopBar" as const,
+		sidebarVisible: false,
+		sidebarMode: "Minimal" as const,
+		windowButtons: "System" as const,
+	}
+	const compute = compileStyles(styleEnvironment(minimalState))
+	const part = (name: string, tag = "div") => ({ tag, attrs: new Map([["class", name]]) })
+
+	const topBar = compute(part("top-bar", "header"))
+	expect(topBar.attrs.left).toBe("56")
+	expect(topBar.attrs["padding-left"]).toBe("24")
+	sidebarGeometry(["top-bar"], topBar.attrs, 260)
+	expect(topBar.attrs.left).toBe("56")
+
+	const railAttrs = { ...compute(part("sidebar minimal", "aside")).attrs }
+	sidebarGeometry(["sidebar", "minimal"], railAttrs, 260)
+	expect(railAttrs.width).toBe("56")
+
+	const floatingAttrs = { ...compute(part("sidebar floating", "aside")).attrs }
+	sidebarGeometry(["sidebar", "floating"], floatingAttrs, 260)
+	expect(floatingAttrs.width).toBe("260")
+
+	expect(compute(part("sidebar-edge")).attrs.hidden).toBe("1")
+
+	const compactSidebar = compute(part("sidebar compact", "aside"))
+	const compactTab = compute(part("tab", "li"), compactSidebar)
+	expect(compactTab.attrs.height).toBe("30")
+	expect(compactTab.attrs.radius).toBe("7")
+})
+

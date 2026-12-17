@@ -8,7 +8,9 @@ import {
 	FLOATING_RADIUS,
 	floatingKeep,
 	hexOfHsl,
+	SIDEBAR_MINIMAL_WIDTH,
 	SIDEBAR_WIDTH,
+	type SidebarMode,
 	CONTENT_INSET,
 	TOP_BAR_HEIGHT,
 } from "@bark/protocol"
@@ -355,13 +357,19 @@ interface Computed {
 }
 // Resize patches only touch the width-dependent boxes. Descent through tab rows would make
 // every pointer move proportional to the number of open tabs.
+const sidebarModeOf = (browser: BrowserState | null): SidebarMode =>
+	browser?.sidebarMode ?? (browser?.sidebarVisible === false ? "Hidden" : "Visible")
+
 export const sidebarGeometry = (
 	classes: readonly string[],
 	attrs: Attributes,
 	width = SIDEBAR_WIDTH,
 	children = 0,
 ) => {
-	if (classes.includes("sidebar")) attrs.width = String(width)
+	if (classes.includes("sidebar"))
+		attrs.width = String(
+			classes.includes("minimal") && !classes.includes("floating") ? SIDEBAR_MINIMAL_WIDTH : width,
+		)
 	else if (classes.includes("top-bar")) attrs.left ??= String(width)
 	else if (classes.includes("sidebar-edge")) attrs.left = String(width - 6)
 	else if (classes.includes("edge-slack")) attrs.width = String(floatingKeep(width))
@@ -372,12 +380,16 @@ export const sidebarGeometry = (
 	return true
 }
 export const styleEnvironment = (browser: BrowserState | null) => {
-	const hidden = browser?.sidebarVisible === false
+	const mode = sidebarModeOf(browser)
+	const hidden = mode === "Hidden"
+	const minimal = mode === "Minimal"
 	return {
 		hidden,
+		minimal,
 		square: browser?.pageSquare === true,
 		top: browser?.addressBar === "TopBar",
 		lights: hidden && browser?.windowButtons === "System",
+		minimalLights: minimal && browser?.windowButtons === "System",
 		light: shownTheme(browser).backdrop.scheme === "Light",
 	}
 }
@@ -497,12 +509,16 @@ const modGlyph = (
 }
 export const compileStyles = ({
 	hidden,
+	minimal = false,
 	top,
 	lights,
+	minimalLights = false,
 	square = false,
 	// The scheme a window has before it knows its theme.
 	light = true,
-}: Omit<ReturnType<typeof styleEnvironment>, "light" | "square"> & {
+}: Omit<ReturnType<typeof styleEnvironment>, "light" | "square" | "minimal" | "minimalLights"> & {
+	readonly minimal?: boolean
+	readonly minimalLights?: boolean
 	readonly light?: boolean
 	readonly square?: boolean
 }) => {
@@ -589,7 +605,7 @@ export const compileStyles = ({
 		}
 		if (has("copied") || (has("active") && has("address-button"))) recipe.foreground = "accent"
 		if (el.tag === "button" && (has("open") || has("opening"))) recipe.background = "hover"
-		if (has("top-bar")) recipe.inset = [0, 4, 10, lights ? 68 : 4]
+		if (has("top-bar")) recipe.inset = [0, 4, 10, minimalLights ? 24 : lights ? 68 : 4]
 		styleTab(part, recipe)
 		// `.live-folder-key` in a mod's header: the refresh button.
 		if (has("live-folder-key") && inside("mod-header")) {
@@ -707,6 +723,7 @@ export const compileStyles = ({
 		if (has("top-bar")) {
 			attrs.fill = "surface"
 			if (hidden) attrs.left = String(inset)
+			else if (minimal) attrs.left = String(SIDEBAR_MINIMAL_WIDTH)
 			attrs.top = String(CONTENT_INSET)
 			attrs.right = String(inset)
 		}
@@ -788,7 +805,8 @@ export const compileStyles = ({
 			has("address-shine") ||
 			(has("profile-pane") && !has("active")) ||
 			el.attrs.has("inert") ||
-			(hidden && ((has("sidebar") && !has("floating")) || has("sidebar-edge")))
+			(hidden && ((has("sidebar") && !has("floating")) || has("sidebar-edge"))) ||
+			(minimal && has("sidebar-edge"))
 		)
 			attrs.hidden = "1"
 		const result = { attrs, classes, bar, inherited, up: parent, tint }
