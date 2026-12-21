@@ -3,7 +3,9 @@
 ## The sidebar
 
 As in Arc: Favorites (an icon grid) and Pinned tabs sit above the divider and are saved to `sidebar.json`
-in the profile; Today tabs below it are saved there too, open newest first, and go to the Archive when cleared or left unseen. Drag tabs between the three, or
+in the profile; Today tabs below it are saved there too, open newest first (with links opened in a new tab
+from a Today tab opening directly below it), and go to the Archive when cleared or left unseen. Drag tabs
+between the three, or
 right-click one for its menu. A Favorite or Pinned tab can be given its own name with **Rename Tab…** in
 its menu (or by double-clicking a Pinned tab), shown in place of its page's title and saved with it in
 `sidebar.json` (`name`); Enter keeps it, Escape the old one, and an empty name goes back to the page's

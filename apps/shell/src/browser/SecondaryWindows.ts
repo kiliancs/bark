@@ -520,7 +520,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 						Match.when("AsEngine", () => {
 							if (open === undefined || address === undefined) return
 							asEngine(open.profile, address, keys, (target, activate) => {
-								openers.set(openLink(open.profile, target, activate).id, id)
+								openers.set(openLink(open.profile, target, activate, id).id, id)
 							})
 						}),
 						Match.when("Drop", () => undefined),
