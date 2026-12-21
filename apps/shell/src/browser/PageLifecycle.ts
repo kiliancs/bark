@@ -151,7 +151,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			publish,
 		} = runtime
 		const { prefs } = browserPrefs
-		const { window, snapshots, tints, toasts, overlays } = chrome
+		const { window, snapshots, tints, toasts, overlays, overlayView } = chrome
 		const { current, siteEngine, saveSiteEngines } = profileRegistry
 		const {
 			tabs,
@@ -936,7 +936,14 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 							hooks.dismissExtensionPopup()
 							focusPane(open.id)
 						}),
-					Focused: () => Effect.sync(() => focusPane(open.id)),
+					Focused: () =>
+						Effect.sync(() => {
+							// The palette covers the window, so no press reached the page: a tab just opened
+							// took the keyboard as its page came up (⌘T, Enter, then ⌘T again before it
+							// loaded). The palette's field keeps it.
+							if (Overlay.guards.Palette(overlays.current())) return overlayView.page.focus()
+							focusPane(open.id)
+						}),
 					RequestBlocked: () =>
 						Effect.sync(() => {
 							hooks.incrementBlockedCount(open.id)
