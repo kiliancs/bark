@@ -201,7 +201,8 @@ export const savedLayout = {
 					searchEngine: searchEngineOf(layout.searchEngine),
 					siteSearches: keptSiteSearches(layout.siteSearches ?? []),
 					searchSuggestions:
-						layout.searchSuggestions !== undefined && isSearchSuggestions(layout.searchSuggestions)
+						layout.searchSuggestions !== undefined &&
+						isSearchSuggestions(layout.searchSuggestions)
 							? layout.searchSuggestions
 							: ("Ask" as const),
 					windowButtonsShown: layout.windowButtonsShown ?? true,

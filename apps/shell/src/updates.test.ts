@@ -159,9 +159,7 @@ describe("feedUrlOf", () => {
 
 	it("reads the feed under the name it always had", () => {
 		// The Barks already installed read this one.
-		expect(feedUrlOf({})).toBe(
-			"https://github.com/kiliancs/bark/releases/latest/download/RELEASES.json",
-		)
+		expect(feedUrlOf({})).toBe("https://github.com/kiliancs/bark/releases/latest/download/RELEASES.json")
 	})
 
 	it("takes a feed from the environment only when it is on this machine", () => {

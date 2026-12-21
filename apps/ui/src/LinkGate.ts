@@ -64,9 +64,7 @@ class WaitBeforeArming extends Command.Service<WaitBeforeArming>()("linkGate/Wai
 }) {
 	static readonly layer = this.toLayer(
 		Effect.succeed(({ id }) =>
-			Effect.sleep("500 millis").pipe(
-				Effect.as(LinkGateMessage.CompletedWaitBeforeArming({ id })),
-			),
+			Effect.sleep("500 millis").pipe(Effect.as(LinkGateMessage.CompletedWaitBeforeArming({ id }))),
 		),
 	)
 }
@@ -280,9 +278,7 @@ const LinkGateNoDeps = LinkGateDef.make({
 		h
 			.extension(LinkGateOverlay, viewProps(model))
 			.on("dismiss", () => LinkGateMessage.PressedOutside())
-			.on("selectProfile", ({ id }) =>
-				LinkGateMessage.SelectedProfile({ id: ProfileId.make(id) }),
-			)
+			.on("selectProfile", ({ id }) => LinkGateMessage.SelectedProfile({ id: ProfileId.make(id) }))
 			.on("selectTarget", ({ target }) => LinkGateMessage.SelectedTarget({ target }))
 			.on("selectRemember", ({ remember }) => LinkGateMessage.SelectedRemember({ remember }))
 			.on("open", () => LinkGateMessage.ClickedOpen())

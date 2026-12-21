@@ -209,35 +209,40 @@ const COUNTED = {
 	ReorderRoutingRules: true,
 	SetExternalLinkPolicy: true,
 	AnswerPendingLink: true,
+	SetSidebarMode: true,
+	SetCompactSidebar: true,
 } satisfies Record<ShellCommand["_tag"], boolean>
 
 /** The fixed words a command carries that say what was chosen; nothing the user typed or a page's. */
-const commandDetail = Match.type<ShellCommand>().pipe(
-	Match.tag("MoveTab", ({ zone }) => ({ zone })),
-	Match.tag("OpenPalette", ({ mode }) => ({ mode })),
-	Match.tag("SetSitePermission", ({ permission, setting }) => ({ permission, setting })),
-	Match.tag("AnswerPermissionPrompt", ({ answer }) => ({ answer })),
-	Match.tag("ControlMedia", ({ action }) => ({ action })),
-	Match.tag("ZoomSite", ({ direction }) => ({ direction })),
-	Match.tag("SetThemeMode", ({ mode }) => ({ mode })),
-	Match.tag("SetArchiveAfter", ({ after }) => ({ after })),
-	Match.tag("SetLittleArcArchiveAfter", ({ after }) => ({ after })),
-	Match.tag("SetMemorySaver", ({ mode }) => ({ mode })),
-	Match.tag("SetAutoplayPolicy", ({ policy }) => ({ setting: policy })),
-	// Only the chosen policy word, never the site's origin.
-	Match.tag("SetSiteAutoplay", ({ policy }) => ({ setting: policy ?? "Default" })),
-	Match.tag("SetPopupPolicy", ({ policy }) => ({ setting: policy })),
-	Match.tag("SetSitePopups", ({ policy }) => ({ setting: policy ?? "Default" })),
-	Match.tag("SetShortcutPriority", ({ id, priority }) => ({ action: id, priority })),
-	Match.tag("SplitWithTab", ({ side }) => ({ side })),
-	// The engine's name only: a custom one's template is the user's own.
-	Match.tag("SetSearchEngine", ({ engine }) => ({ engine: engine._tag })),
-	Match.tag("SetSearchSuggestions", ({ mode }) => ({ mode })),
-	Match.tag("ClearBrowsingData", ({ data }) => ({ range: data.range })),
-	Match.tag("SetAppIcon", ({ icon }) => ({ icon })),
-	Match.tag("ShowAppMenu", ({ menu }) => ({ menu: menu ?? "All" })),
-	Match.orElse(() => ({})),
-)
+const commandDetail = Match.type<ShellCommand>()
+	.pipe(
+		Match.tag("MoveTab", ({ zone }) => ({ zone })),
+		Match.tag("OpenPalette", ({ mode }) => ({ mode })),
+		Match.tag("SetSitePermission", ({ permission, setting }) => ({ permission, setting })),
+		Match.tag("AnswerPermissionPrompt", ({ answer }) => ({ answer })),
+		Match.tag("ControlMedia", ({ action }) => ({ action })),
+		Match.tag("ZoomSite", ({ direction }) => ({ direction })),
+		Match.tag("SetThemeMode", ({ mode }) => ({ mode })),
+		Match.tag("SetArchiveAfter", ({ after }) => ({ after })),
+		Match.tag("SetLittleArcArchiveAfter", ({ after }) => ({ after })),
+		Match.tag("SetMemorySaver", ({ mode }) => ({ mode })),
+		Match.tag("SetAutoplayPolicy", ({ policy }) => ({ setting: policy })),
+		// Only the chosen policy word, never the site's origin.
+		Match.tag("SetSiteAutoplay", ({ policy }) => ({ setting: policy ?? "Default" })),
+		Match.tag("SetPopupPolicy", ({ policy }) => ({ setting: policy })),
+		Match.tag("SetSitePopups", ({ policy }) => ({ setting: policy ?? "Default" })),
+	)
+	.pipe(
+		Match.tag("SetShortcutPriority", ({ id, priority }) => ({ action: id, priority })),
+		Match.tag("SplitWithTab", ({ side }) => ({ side })),
+		// The engine's name only: a custom one's template is the user's own.
+		Match.tag("SetSearchEngine", ({ engine }) => ({ engine: engine._tag })),
+		Match.tag("SetSearchSuggestions", ({ mode }) => ({ mode })),
+		Match.tag("ClearBrowsingData", ({ data }) => ({ range: data.range })),
+		Match.tag("SetAppIcon", ({ icon }) => ({ icon })),
+		Match.tag("ShowAppMenu", ({ menu }) => ({ menu: menu ?? "All" })),
+		Match.orElse(() => ({})),
+	)
 
 /** The event for a command the UI sent, or nothing for one not worth counting. */
 export const commandUsage = (command: ShellCommand): Option.Option<Usage> =>

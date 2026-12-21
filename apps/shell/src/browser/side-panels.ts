@@ -8,7 +8,7 @@ import {
 	type Page,
 	type PageEvent,
 	SidePanelRequest,
-	type UserActivation,
+	type OpenActivation,
 	type View,
 } from "@bark/engine"
 import { Effect, type Fiber, Match } from "effect"
@@ -32,7 +32,7 @@ export interface SidePanelsOptions {
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 	) => boolean
 	/** Hears a person's presses on the page, and opens its link clicks with `open`. */

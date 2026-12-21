@@ -100,7 +100,9 @@ export const UnifiedBar = (h: H, model: AppModel) => {
 							.extension(ChromeBarGroup, { kind: "addressTrailing" })
 							.key("trailing")
 							.children(
-								tab !== undefined && blockedPopups > 0 && PopupBlockedButton(h, blockedPopups),
+								tab !== undefined &&
+									blockedPopups > 0 &&
+									PopupBlockedButton(h, blockedPopups),
 								tab !== undefined && CopyLinkButton(h, model.copiedLink, true),
 								ReloadButton(h, model, "address"),
 							),

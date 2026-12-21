@@ -42,11 +42,7 @@ import {
 	type SavedProfile,
 } from "../browser-model.ts"
 import { makeModHost, savedMods, type SavedMod } from "../mods.ts"
-import {
-	AUTOPLAY_OVERRIDES_FILE,
-	autoplayOverridesReadable,
-	decodeAutoplayOverrides,
-} from "../autoplay.ts"
+import { AUTOPLAY_OVERRIDES_FILE, autoplayOverridesReadable, decodeAutoplayOverrides } from "../autoplay.ts"
 import { decodeDecisions, decisionsReadable } from "../permissions.ts"
 import { decodePopupOverrides, POPUP_OVERRIDES_FILE, popupOverridesReadable } from "../popups.ts"
 import { makeFaviconMemory } from "../favicon-memory.ts"
