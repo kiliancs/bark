@@ -255,6 +255,30 @@ export const placeInZone = (
 	return { zone: placed.zone, index: inZone.indexOf(placed) }
 }
 
+/**
+ * Where a tab opened from `from` goes in Today: directly below `from` when it is in Today (after any
+ * `siblings` in the same split or group so neither is broken apart), or at the top of Today otherwise
+ * (when `from` is a Favorite, a Pinned tab, or unknown).
+ */
+export const todayIndexAfter = (
+	order: ReadonlyArray<Placed>,
+	from: TabId,
+	siblings: ReadonlyArray<TabId> = [],
+): number => {
+	const today = sidebarOrder(order).filter((each) => each.zone === "Today")
+	const index = today.findIndex((each) => each.id === from)
+	if (index === -1) return 0
+	const last = siblings.reduce(
+		(max, id) =>
+			Math.max(
+				max,
+				today.findIndex((each) => each.id === id),
+			),
+		index,
+	)
+	return last + 1
+}
+
 /** The closed tabs with `closed` on top, the one ⇧⌘T brings back next. */
 export const withClosed = <T>(stack: ReadonlyArray<T>, closed: T): Array<T> =>
 	[...stack, closed].slice(-MAX_CLOSED_TABS)

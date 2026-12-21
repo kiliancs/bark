@@ -771,7 +771,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 						hooks.openPeek(owner, target, open.id)
 						return "Deny"
 					}
-					const opened = openLink(owner, target, disposition !== "BackgroundTab")
+					const opened = openLink(owner, target, disposition !== "BackgroundTab", open.id)
 					openers.set(opened.id, open.id)
 					return "Deny"
 				},
