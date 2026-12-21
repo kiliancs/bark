@@ -10,7 +10,7 @@ import type {
 	PageEvent,
 	PressKeys,
 	UiHostDefinition,
-	UserActivation,
+	OpenActivation,
 	View,
 	WindowHostDefinition,
 	WindowOptions,
@@ -122,7 +122,7 @@ export interface LittleArcsOptions {
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 	) => boolean
 	readonly routeInApp?: (url: string, owner: Profile) => Profile | null

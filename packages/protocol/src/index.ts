@@ -527,5 +527,3 @@ export {
 	RuleScope,
 	UrlPattern,
 } from "./routing.ts"
-
-

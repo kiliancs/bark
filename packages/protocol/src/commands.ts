@@ -18,13 +18,7 @@ import { ChromiumSelection } from "./chromium.ts"
 import { BoostChange, BoostId } from "./boost.ts"
 import { DownloadId } from "./downloads.ts"
 import { LittleArcId, LittleArcNavigation } from "./links.ts"
-import {
-	ExternalLinkPolicy,
-	LinkDecision,
-	PendingLinkId,
-	RoutingRule,
-	RoutingRuleId,
-} from "./routing.ts"
+import { ExternalLinkPolicy, LinkDecision, PendingLinkId, RoutingRule, RoutingRuleId } from "./routing.ts"
 import { FolderId } from "./folders.ts"
 import { AddressBarPlace, SidebarMode } from "./sidebar.ts"
 import { MOD_STATE_LIMIT } from "./mod-state.ts"

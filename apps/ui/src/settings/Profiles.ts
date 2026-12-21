@@ -321,7 +321,9 @@ const RoutingGroup = (h: H, browser: BrowserState, model: ProfilesModel) => {
 								{ value: "InApp", label: "In-app only" },
 							])
 							.value(draft.scope)
-							.on("change", ({ value }) => ProfilesMessage.ChangedRuleDraftScope({ scope: value })),
+							.on("change", ({ value }) =>
+								ProfilesMessage.ChangedRuleDraftScope({ scope: value }),
+							),
 						h.select
 							.label("Routing rule action")
 							.options([
@@ -330,7 +332,9 @@ const RoutingGroup = (h: H, browser: BrowserState, model: ProfilesModel) => {
 								{ value: "Block", label: "Block" },
 							])
 							.value(draft.actionKind)
-							.on("change", ({ value }) => ProfilesMessage.ChangedRuleDraftAction({ action: value })),
+							.on("change", ({ value }) =>
+								ProfilesMessage.ChangedRuleDraftAction({ action: value }),
+							),
 						draft.actionKind !== "Block" &&
 							h.select
 								.label("Routing rule profile")
@@ -361,29 +365,31 @@ const RoutingGroup = (h: H, browser: BrowserState, model: ProfilesModel) => {
 			h,
 			"Test a URL",
 			"Check which rule matches an address.",
-			h.stack.density("tight").children(
-				h.textField
-					.label("Test URL against routing rules")
-					.placeholder("https://github.com/org/repo")
-					.value(model.ruleTestUrl)
-					.on("change", ProfilesMessage.ChangedRuleTestUrl),
-				normalizedTestUrl !== "" &&
-					h.text
-						.tone("muted")
-						.children(
-							Option.isSome(inAppMatch)
-								? `In-app: ${describeRuleAction(inAppMatch.value, browser)}`
-								: "In-app: Stay in current profile",
-						),
-				normalizedTestUrl !== "" &&
-					h.text
-						.tone("muted")
-						.children(
-							Option.isSome(externalMatch)
-								? `External: ${describeRuleAction(externalMatch.value, browser)}`
-								: `External: ${policy}`,
-						),
-			),
+			h.stack
+				.density("tight")
+				.children(
+					h.textField
+						.label("Test URL against routing rules")
+						.placeholder("https://github.com/org/repo")
+						.value(model.ruleTestUrl)
+						.on("change", ProfilesMessage.ChangedRuleTestUrl),
+					normalizedTestUrl !== "" &&
+						h.text
+							.tone("muted")
+							.children(
+								Option.isSome(inAppMatch)
+									? `In-app: ${describeRuleAction(inAppMatch.value, browser)}`
+									: "In-app: Stay in current profile",
+							),
+					normalizedTestUrl !== "" &&
+						h.text
+							.tone("muted")
+							.children(
+								Option.isSome(externalMatch)
+									? `External: ${describeRuleAction(externalMatch.value, browser)}`
+									: `External: ${policy}`,
+							),
+				),
 		),
 	])
 }
@@ -520,7 +526,12 @@ export const ProfilesSettings = ProfilesDef.make({
 				Match.when("OpenInProfile", () =>
 					RouteAction.cases.OpenInProfile.make({ profileId, target: draft.target }),
 				),
-				Match.when("Prompt", () => RouteAction.cases.Prompt.make({ suggestedProfileId: profileId })),
+				Match.when("Prompt", () =>
+					RouteAction.cases.Prompt.make({
+						suggestedProfileId: profileId,
+						defaultTarget: draft.target,
+					}),
+				),
 				Match.when("Block", () => RouteAction.cases.Block.make({})),
 				Match.exhaustive,
 			)
