@@ -16,7 +16,8 @@ import {
 	type PageMenu,
 	type PressKeys,
 	type StorageTransfer,
-	type UserActivation,
+	type OpenActivation,
+	type OpenDisposition,
 	type View,
 } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
@@ -100,11 +101,11 @@ interface PageLifecycleHooks {
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 		tabId?: TabId,
 		target?: string,
-		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+		disposition?: OpenDisposition,
 	) => boolean
 	readonly clearBlockedPopups?: (tabId: TabId) => void
 	readonly routeInApp?: (url: string, owner: Profile) => Profile | null
@@ -145,11 +146,11 @@ interface MutablePageHooks {
 	evaluatePopup: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 		tabId?: TabId,
 		target?: string,
-		disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+		disposition?: OpenDisposition,
 	) => boolean
 	clearBlockedPopups: (tabId: TabId) => void
 	routeInApp: (url: string, owner: Profile) => Profile | null

@@ -965,7 +965,10 @@ const MINIMAL_ZONES: ReadonlyArray<TabZone> = ["Favorite", "Pinned", "Today"]
 
 /** Whether the pointer at the window's edge or minimal rail can bring the floating sidebar out (`EdgeZones`). */
 const edgeListens = (browser: BrowserState | null): browser is BrowserState =>
-	browser !== null && sidebarModeOf(browser) !== "Visible" && browser.sidebarFloats && !browser.pageFullScreen
+	browser !== null &&
+	sidebarModeOf(browser) !== "Visible" &&
+	browser.sidebarFloats &&
+	!browser.pageFullScreen
 
 /** Where the pointer brings the hidden sidebar out, and keeps it out (`floating-sidebar.ts`). */
 const EdgeZones = (h: H, model: AppModel) => {
@@ -992,9 +995,15 @@ const EdgeZones = (h: H, model: AppModel) => {
 const MinimalRail = (h: H, browser: BrowserState | null, activeProfile: Profile | undefined) => {
 	const profiles = browser?.profiles ?? []
 	const tabs = browser?.tabs ?? []
+	const byId = new Map(tabs.map((tab) => [tab.id, tab]))
 	const profileTabs = activeProfile
 		? MINIMAL_ZONES.flatMap((zone) =>
-				tabs.filter((tab) => tab.profile === activeProfile.id && tab.zone === zone),
+				activeProfile.tabs
+					.filter((placed) => placed.zone === zone)
+					.flatMap((placed) => {
+						const tab = byId.get(placed.id)
+						return tab !== undefined ? [tab] : []
+					}),
 			)
 		: []
 	const activeId = activeProfile?.activeTabId ?? null
@@ -1016,11 +1025,9 @@ const MinimalRail = (h: H, browser: BrowserState | null, activeProfile: Profile 
 			})),
 		})
 		.key("minimal-rail")
-		.on("selectTab", ({ id }) =>
-			AppMessage.ClickedTab({ id: TabId.make(id), additive: false, range: false }),
-		)
+		.on("selectTab", ({ id }) => AppMessage.ClickedTab({ id: TabId.make(id) }))
 		.on("newTab", () => AppMessage.ClickedNewTab())
-		.on("selectProfile", ({ id }) => AppMessage.ClickedProfile({ id: ProfileId.make(id) }))
+		.on("selectProfile", ({ id }) => AppMessage.SwipedToProfile({ id: ProfileId.make(id) }))
 }
 
 const Sidebar = (h: H, model: AppModel) => {
@@ -1078,7 +1085,9 @@ const Sidebar = (h: H, model: AppModel) => {
 									hasNav: addressInSidebar,
 								})
 								.key("titlebar")
-								.on("windowButton", ({ button }) => AppMessage.ClickedWindowButton({ button }))
+								.on("windowButton", ({ button }) =>
+									AppMessage.ClickedWindowButton({ button }),
+								)
 								.children(
 									addressInSidebar &&
 										(narrow
@@ -1093,11 +1102,16 @@ const Sidebar = (h: H, model: AppModel) => {
 							.on("dropEdge", ({ data }) =>
 								droppedOn(
 									data,
-									DropSlot.cases.Zone.make({ zone: "Today", index: Number.MAX_SAFE_INTEGER }),
+									DropSlot.cases.Zone.make({
+										zone: "Today",
+										index: Number.MAX_SAFE_INTEGER,
+									}),
 								),
 							)
 							.children(
-								profiles.map((each, index) => ProfilePane(h, model, each, index - activeIndex)),
+								profiles.map((each, index) =>
+									ProfilePane(h, model, each, index - activeIndex),
+								),
 							),
 						AgentBar(h, model),
 						browser !== null &&

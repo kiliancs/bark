@@ -9,7 +9,7 @@ import {
 	type Page,
 	type PressKeys,
 	UiHost,
-	type UserActivation,
+	type OpenActivation,
 	WindowEvent,
 	WindowHost,
 	type WindowOptions,
@@ -40,7 +40,13 @@ import {
 } from "@bark/protocol"
 import { Context, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { randomUUID } from "node:crypto"
-import { type ModWindowPanel, type LittleArcWindow, live, type Profile } from "../browser-model.ts"
+import {
+	type ModWindowPanel,
+	type LittleArcWindow,
+	live,
+	type OpenTab,
+	type Profile,
+} from "../browser-model.ts"
 import { peekBounds, splitBounds } from "../layout.ts"
 import { LinkGate } from "../link-gate.ts"
 import { LinkRouter } from "../link-router.ts"
@@ -78,7 +84,7 @@ interface SecondaryWindowsHooks {
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 	) => boolean
 	readonly syncPrompt?: () => void
@@ -96,7 +102,7 @@ interface MutableSecondaryHooks {
 	evaluatePopup: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 	) => boolean
 	syncPrompt: () => void
@@ -275,7 +281,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			closeOverlay: overlays.close,
 			closeIfShowing: overlays.closeIfShowing,
 			darken: (owner, contents) => hooks.darken(owner, contents),
-			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
+			syncAutoplayOnNavigated: (owner, contents, url) =>
+				hooks.syncAutoplayOnNavigated(owner, contents, url),
 			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
 				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			loadCarrying,
@@ -348,7 +355,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			promptsMoved: (id, tab) => hooks.littlePromptsMoved(id, tab),
 			promptDismissed: (id) => hooks.littlePromptDismissed(id),
 			framesLeft: (id) => hooks.littleFramesLeft(id),
-			syncAutoplayOnNavigated: (owner, contents, url) => hooks.syncAutoplayOnNavigated(owner, contents, url),
+			syncAutoplayOnNavigated: (owner, contents, url) =>
+				hooks.syncAutoplayOnNavigated(owner, contents, url),
 			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
 				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			routeInApp,
@@ -549,7 +557,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 						void pagePointed.set(page, top === true ? (webAddress(url)?.href ?? "") : ""),
 					Gesture: () => undefined,
 					NavigateHistory: ({ direction }) => {
-						const inPeek = Overlay.guards.Peek(overlays.current()) && peekCard.current()?.view.page === page
+						const inPeek =
+							Overlay.guards.Peek(overlays.current()) && peekCard.current()?.view.page === page
 						const inLittleArc = [...littleArcs.values()].some(
 							(little) => little.view.page === page,
 						)
@@ -749,7 +758,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 							Effect.sync(() =>
 								openRouted(url, routableProfile(profileId) ?? publicProfile(), target),
 							),
-						OpenActive: ({ target }) => Effect.sync(() => openRouted(url, publicProfile(), target)),
+						OpenActive: ({ target }) =>
+							Effect.sync(() => openRouted(url, publicProfile(), target)),
 						Prompt: ({ matchedRuleId, suggestedProfileId, defaultTarget }) =>
 							Effect.gen(function* () {
 								const answer = yield* linkGate.request({

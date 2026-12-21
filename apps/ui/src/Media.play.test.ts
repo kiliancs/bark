@@ -379,4 +379,3 @@ it("marks cross-profile media players at rest while keeping playback controls fu
 			yield* app.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
 		}),
 	))
-

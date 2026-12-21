@@ -571,9 +571,7 @@ const General = (h: H, browser: BrowserState, model: GeneralModel): Array<Child>
 			TsRow(
 				h,
 				"Sidebar mode",
-				Match.value(
-					browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden"),
-				).pipe(
+				Match.value(browser.sidebarMode ?? (browser.sidebarVisible ? "Visible" : "Hidden")).pipe(
 					Match.when("Visible", () => "Full sidebar docked beside the page."),
 					Match.when("Minimal", () => "Compact icon rail that expands on hover."),
 					Match.when("Hidden", () => "Hidden until the pointer rests at the window edge."),

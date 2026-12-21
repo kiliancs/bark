@@ -849,7 +849,7 @@ export const runModel = ({ flush, steps: actions }: Run) => {
 
 					// Every address the shell sends an engine is one the engine can parse.
 					for (const [, command] of sent.slice(sentBefore))
-						if (command.op === "navigate" && !URL.canParse(command.url))
+						if (command.op === "navigate" && URL.parse(command.url) === null)
 							fail(
 								"The shell sent page " +
 									command.id +

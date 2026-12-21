@@ -108,16 +108,14 @@ const LAYOUT: ReadonlyArray<{ readonly title: string; readonly entries: Readonly
 	},
 ]
 
-const rowOf = (
-	id: ActionId,
-	bindings: KeyBindings,
-	altKeys?: ReadonlyArray<string>,
-): ShortcutRow => ({
-	title: actionOf(id).title.replace(/…$/, ""),
-	keys: Array.from(shortcutOf(id, bindings) ?? ""),
-	...(altKeys === undefined ? {} : { altKeys }),
-	action: id,
-})
+const rowOf = (id: ActionId, bindings: KeyBindings, altKeys?: ReadonlyArray<string>): ShortcutRow => {
+	const base: ShortcutRow = {
+		title: actionOf(id).title.replace(/…$/, ""),
+		keys: Array.from(shortcutOf(id, bindings) ?? ""),
+		action: id,
+	}
+	return altKeys === undefined ? base : { ...base, altKeys }
+}
 
 /**
  * Every section's rows with the user's keys. `all` keeps the actions that have none, which Settings can give keys

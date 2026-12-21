@@ -387,7 +387,13 @@ export const styleTab = ({ tag, has, inside, closest }: Part, recipe: Recipe) =>
 	if (has("tab-title") && closest("live-folder-item", 2)?.includes("draft")) recipe.foreground = "muted"
 	if (has("pinned-folder-header") && has("drop-into")) delete recipe.hover
 	if (has("minimal-rail")) {
-		Object.assign(recipe, { layout: "column", expand: true, align: "center", gap: 6, inset: [8, 0, 4, 0] })
+		Object.assign(recipe, {
+			layout: "column",
+			expand: true,
+			align: "center",
+			gap: 6,
+			inset: [8, 0, 4, 0],
+		})
 	}
 	if (has("minimal-traffic-gap")) recipe.height = 32
 	if (has("minimal-rail-tabs")) {

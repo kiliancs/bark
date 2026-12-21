@@ -741,14 +741,12 @@ const SiteControlsNoDeps = SiteControlsDef.make({
 			})
 			.on("setAutoplay", ({ policy }) => {
 				const parsed =
-					policy === null
-						? null
-						: AUTOPLAY_POLICIES.find((each) => each === policy) ?? null
+					policy === null ? null : (AUTOPLAY_POLICIES.find((each) => each === policy) ?? null)
 				return SiteControlsMessage.ClickedSiteAutoplay({ policy: parsed })
 			})
 			.on("setPopups", ({ policy }) => {
 				const parsed =
-					policy === null ? null : POPUP_POLICIES.find((each) => each === policy) ?? null
+					policy === null ? null : (POPUP_POLICIES.find((each) => each === policy) ?? null)
 				return SiteControlsMessage.ClickedSitePopups({ policy: parsed })
 			})
 			.on("zoomOut", () => SiteControlsMessage.ClickedZoomOut())
