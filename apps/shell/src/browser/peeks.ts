@@ -14,7 +14,7 @@ export interface PeeksOptions {
 	readonly tabs: ReadonlyMap<TabId, OpenTab>
 	readonly tabEngines: TabEngines
 	readonly publish: () => void
-	readonly openLink: (owner: Profile, url: string, activate: boolean) => OpenTab
+	readonly openLink: (owner: Profile, url: string, activate: boolean, from?: TabId) => OpenTab
 	/** The tab `tab` was opened from, which closing it goes back to. */
 	readonly openedFrom: (tab: TabId, opener: TabId) => void
 	/** The tab a real window a page opened (`popup`, its page's id) came from. */
@@ -85,7 +85,7 @@ export const makePeeks = (options: PeeksOptions) => {
 		const contents = view.page
 		const current = () => peek?.view === view
 		const openFromPeek = (target: string, activate: boolean) => {
-			const opened = openLink(owner, target, activate)
+			const opened = openLink(owner, target, activate, opener)
 			openedFrom(opened.id, opener)
 		}
 		hearLinks(contents, owner, (target, activate) => {
