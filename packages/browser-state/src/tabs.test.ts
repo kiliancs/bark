@@ -12,6 +12,7 @@ import {
 	placeInZone,
 	SavedTabs,
 	sidebarOrder,
+	todayIndexAfter,
 	trimHistory,
 	withClosed,
 	withoutTab,
@@ -205,6 +206,33 @@ describe("placeInZone", () => {
 			withZone,
 		)
 		expect(ids(back)).toEqual(ids(sidebarOrder(start)))
+	})
+})
+
+describe("todayIndexAfter", () => {
+	const order = [
+		tab("f", "Favorite"),
+		tab("p", "Pinned"),
+		tab("a", "Today"),
+		tab("b", "Today"),
+		tab("c", "Today"),
+	]
+
+	it("places a new tab directly below a Today tab", () => {
+		expect(todayIndexAfter(order, TabId.make("a"))).toBe(1)
+		expect(todayIndexAfter(order, TabId.make("b"))).toBe(2)
+		expect(todayIndexAfter(order, TabId.make("c"))).toBe(3)
+	})
+
+	it("places a new tab after the rest of the opener's split or group", () => {
+		expect(todayIndexAfter(order, TabId.make("a"), [TabId.make("a"), TabId.make("b")])).toBe(2)
+		expect(todayIndexAfter(order, TabId.make("b"), [TabId.make("a"), TabId.make("b")])).toBe(2)
+	})
+
+	it("falls back to the top of Today for Favorite, Pinned, or unknown tabs", () => {
+		expect(todayIndexAfter(order, TabId.make("f"))).toBe(0)
+		expect(todayIndexAfter(order, TabId.make("p"))).toBe(0)
+		expect(todayIndexAfter(order, TabId.make("missing"))).toBe(0)
 	})
 })
 
