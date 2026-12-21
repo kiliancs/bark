@@ -88,7 +88,11 @@ it("prompts via LinkGate for external links and routes OpenTab by saved rule", (
 						},
 					}),
 				)
-				yield* Effect.sleep("50 millis")
+				yield* waitUntil(
+					() =>
+						browser.state().routingRules?.some((rule) => rule.pattern.host === "spam.example") ===
+						true,
+				)
 				inbox.deliver("https://spam.example/track")
 				yield* Effect.yieldNow
 				expect(browser.state().pendingLink).toBeNull()

@@ -93,9 +93,8 @@ export const siteOf = (url: string) => {
  */
 export const nowPlayingOf = (tab: MediaTab, artwork: (src: string) => string | null): NowPlaying => {
 	const { media } = tab
-	return {
+	const base: NowPlaying = {
 		tabId: tab.id,
-		...(tab.profileId === undefined ? {} : { profileId: tab.profileId }),
 		title: (media === null || media.title === "" ? tab.title : media.title).slice(0, MAX_TEXT),
 		artist: (media?.artist ?? "").slice(0, MAX_TEXT),
 		site: siteOf(tab.url),
@@ -111,4 +110,5 @@ export const nowPlayingOf = (tab: MediaTab, artwork: (src: string) => string | n
 		rate: media?.rate ?? 1,
 		video: media?.video === true,
 	}
+	return tab.profileId === undefined ? base : { ...base, profileId: tab.profileId }
 }

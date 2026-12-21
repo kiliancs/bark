@@ -146,16 +146,14 @@ export const appMenuOf = (
 			const icon = iconOf(id, version)
 			return { kind: "extension", id, title: name, ...(icon !== undefined && { icon }) }
 		})
-	const newTabInProfile = state.profiles.slice(0, PROFILE_SHORTCUTS).map(
-		(each, index): NativeMenuItem => ({
-			kind: "select",
-			target: "newTabInProfile",
-			index,
-			title: each.name,
-			shortcut: `⌃⌥${index + 1}`,
-			checked: false,
-		}),
-	)
+	const newTabInProfile = state.profiles.slice(0, PROFILE_SHORTCUTS).map((each, index): NativeMenuItem => ({
+		kind: "select",
+		target: "newTabInProfile",
+		index,
+		title: each.name,
+		shortcut: `⌃⌥${index + 1}`,
+		checked: false,
+	}))
 	const menus: ReadonlyArray<NativeMenu> = [
 		{
 			title: "Kark",

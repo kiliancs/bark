@@ -4,7 +4,7 @@
  * `downloadBucket`, zoom/mute/clear/share/capture, and `siteOf`/`nowPlaying`.
  */
 import { shownIdsOf } from "@bark/browser-state"
-import type { Frame, Page, UserActivation } from "@bark/engine"
+import type { Frame, OpenActivation, OpenDisposition, Page } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import {
 	type AutoplayOverride,
@@ -93,8 +93,17 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		const { prefs, changeLayout, appearance } = browserPrefs
 		const { window, overlayView, iconUrl, toasts, overlays, menus } = chrome
 		const { profiles, current, privateTo } = profileRegistry
-		const { tabs, openers, openLink, tabIdOf, pageOf, ownerOf, shownTab, active, drivenOrOpenedByDriven } =
-			tabStore
+		const {
+			tabs,
+			openers,
+			openLink,
+			tabIdOf,
+			pageOf,
+			ownerOf,
+			shownTab,
+			active,
+			drivenOrOpenedByDriven,
+		} = tabStore
 		const { engineAsks } = pageLifecycle
 		const { floatingVideos, peekCard, littleArcs, pagePlaying, openPages } = secondaryWindows
 
@@ -295,11 +304,11 @@ export class SiteControls extends Context.Service<SiteControls>()("bark/browser/
 		const evaluatePopup = (
 			owner: Profile,
 			pageUrl: string,
-			activation: UserActivation,
+			activation: OpenActivation,
 			isVisible: boolean,
 			tabId?: TabId,
 			target?: string,
-			disposition?: "ForegroundTab" | "BackgroundTab" | "NewWindow",
+			disposition?: OpenDisposition,
 		): boolean => {
 			const verdict = popupBlocker.evaluate({
 				globalPolicy: prefs().popupPolicy,
