@@ -474,7 +474,7 @@ it("locks update choices during a manual check and allows retry after failure", 
 				update: { ...about.update, manual: true, status: { _tag: "UpToDate" } },
 			})
 			yield* play.expect(Locator.text(message)).toBeAbsent()
-			yield* play.expect(Locator.text("Bark is up to date.")).toExist()
+			yield* play.expect(Locator.text("Kark is up to date.")).toExist()
 			yield* play.click(beta)
 			expect(shell.sent).toEqual([
 				{ _tag: "RunAction", id: "CheckForUpdates" },
@@ -496,7 +496,7 @@ it("keeps a downloaded update available in About after changing channels", () =>
 			yield* shell.state(ready)
 			yield* play.expect(button("Check now")).toBeAbsent()
 			yield* play
-				.expect(Locator.text("Bark 2.0.0 is ready, and installs when Bark restarts."))
+				.expect(Locator.text("Kark 2.0.0 is ready, and installs when Kark restarts."))
 				.toExist()
 			yield* play.click(HtmlLocator.role("switch", { name: "Beta updates" }))
 			yield* shell.state({ ...ready, betaUpdates: true })

@@ -3,7 +3,7 @@
  * outside it or another overlay closes it; Open in Tab keeps its page as a Today tab. The page in Peek is
  * this module's until it becomes a tab's.
  */
-import type { ContextMenuRequest, Page, PageEvent, UserActivation, View } from "@bark/engine"
+import type { ContextMenuRequest, Page, PageEvent, OpenActivation, View } from "@bark/engine"
 import { Overlay, PageProblem, type TabId, type TabZone } from "@bark/protocol"
 import { Effect, type Fiber, Match } from "effect"
 import { live, type OpenTab, type PeekPage, type Profile, type SleepingTab } from "../browser-model.ts"
@@ -40,7 +40,7 @@ export interface PeeksOptions {
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
-		activation: UserActivation,
+		activation: OpenActivation,
 		isVisible: boolean,
 	) => boolean
 	/** Loads the page once `carry` has synced its site's cookies (`loadCarrying`). */

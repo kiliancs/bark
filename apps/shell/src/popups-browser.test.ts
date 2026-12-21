@@ -42,9 +42,7 @@ it("blocks unactivated pop-ups, drops duplicates, and persists site/global polic
 
 				// Activated link open succeeds.
 				const report = "https://app.example/report"
-				expect(handlers?.openWindow?.(report, "ForegroundTab", OpenActivation.Active())).toBe(
-					"Deny",
-				)
+				expect(handlers?.openWindow?.(report, "ForegroundTab", OpenActivation.Active())).toBe("Deny")
 				yield* Effect.yieldNow
 				expect(browser.state().tabs.some((tab) => tab.url === report)).toBe(true)
 

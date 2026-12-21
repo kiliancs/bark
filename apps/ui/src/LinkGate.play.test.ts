@@ -1,10 +1,4 @@
-import {
-	DEFAULT_PROFILE_ID,
-	PendingLinkId,
-	ProfileId,
-	RouteAction,
-	RoutingRuleId,
-} from "@bark/protocol"
+import { DEFAULT_PROFILE_ID, PendingLinkId, ProfileId, RouteAction, RoutingRuleId } from "@bark/protocol"
 import { HtmlLocator } from "@effect/ui/html/testing"
 import { Locator } from "@effect/ui/testing"
 import { Effect } from "effect"
@@ -22,14 +16,12 @@ const twoProfiles = {
 	profiles: [
 		{ ...testBrowser.profiles[0]!, name: "Personal" },
 		{
+			...testBrowser.profiles[0]!,
 			id: workId,
 			name: "Work",
 			private: false,
-			icon: "Briefcase" as const,
-			themeId: testBrowser.profiles[0]!.themeId,
 			tabs: [],
 			activeTabId: null,
-			order: [],
 		},
 	],
 }
