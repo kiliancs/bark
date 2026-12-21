@@ -172,11 +172,13 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 		const fileRef = yield* Ref.make<string | null>(null)
 
 		const persist = (next: RoutingState) =>
-			Effect.gen(function* () {
-				const file = yield* Ref.get(fileRef)
-				if (file === null) return
-				yield* storage.save(file, encodeSavedRouting(next))
-			})
+			Effect.uninterruptible(
+				Effect.gen(function* () {
+					const file = yield* Ref.get(fileRef)
+					if (file === null) return
+					yield* storage.save(file, encodeSavedRouting(next))
+				}),
+			)
 
 		const load = (userData: string) =>
 			Effect.gen(function* () {
@@ -200,14 +202,14 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 			Effect.gen(function* () {
 				const rule = sanitizeRule(rawRule)
 				if (rule.pattern.host === "") return
-				const next = yield* Ref.updateAndGet(stateRef, (state) => {
-					const exists = state.rules.some((each) => each.id === rule.id)
-					const rules = exists
-						? state.rules.map((each) => (each.id === rule.id ? rule : each))
-						: [...state.rules, rule]
-					return { ...state, rules }
-				})
+				const state = yield* Ref.get(stateRef)
+				const exists = state.rules.some((each) => each.id === rule.id)
+				const rules = exists
+					? state.rules.map((each) => (each.id === rule.id ? rule : each))
+					: [...state.rules, rule]
+				const next: RoutingState = { ...state, rules }
 				yield* persist(next)
+				yield* Ref.set(stateRef, next)
 			})
 
 		const remove = (id: RoutingRuleId) =>
