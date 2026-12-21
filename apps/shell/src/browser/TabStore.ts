@@ -5,7 +5,7 @@
  */
 import { shownIdsOf } from "@bark/browser-state"
 import { findFolder, parentOf, tabsOf as pinnedTabsOf } from "@bark/browser-state/pinned"
-import { placeInZone } from "@bark/browser-state/tabs"
+import { placeInZone, todayIndexAfter } from "@bark/browser-state/tabs"
 import type { EngineName, Page, PageId, View } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import {
@@ -645,8 +645,9 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 			activate: boolean,
 			zone: TabZone,
 			target?: EngineName,
+			index?: number,
 		): OpenTab => {
-			const open = addTab(owner, zone, { url })
+			const open = addTab(owner, zone, { url }, index)
 			if (target !== undefined) open.engine = target
 			sessionTabs.add(open.id)
 			if (activate || (owner.activeTabId === null && owner === current())) select(open.id)
@@ -658,11 +659,16 @@ export class TabStore extends Context.Service<TabStore>()("bark/browser/TabStore
 			return open
 		}
 
-		const openLink = (owner: Profile, url: string, activate: boolean): OpenTab => {
-			const open = openTab(owner, url, activate, "Today")
-			const from = owner.activeTabId
-			if (!activate && owner === current() && from !== null && from !== open.id) {
-				openedBehind = { id: open.id, under: owner, from }
+		const openLink = (owner: Profile, url: string, activate: boolean, from?: TabId): OpenTab => {
+			const anchor = from ?? owner.activeTabId
+			const siblings =
+				anchor === null
+					? []
+					: [...(splitWith(anchor)?.tabs ?? []), ...(groups.groupOf(anchor)?.tabs ?? [])]
+			const index = anchor === null ? undefined : todayIndexAfter(owner.order, anchor, siblings)
+			const open = openTab(owner, url, activate, "Today", undefined, index)
+			if (!activate && owner === current() && anchor !== null && anchor !== open.id) {
+				openedBehind = { id: open.id, under: owner, from: anchor }
 				publish()
 			}
 			return open
