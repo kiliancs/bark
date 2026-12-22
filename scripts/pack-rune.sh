@@ -214,7 +214,7 @@ cp $DIST/{bark-shell,widget.js,shot-stage.js,widget,haptics,intro.mp3,welcome.mp
 cp $SECURITY_KEY $C/Resources/app/bark-security-key
 cp -R $DIST/dock-icons $C/Resources/dock-icons
 cp $WORK/cli/bark $C/Resources/bark
-! cmp -s $C/MacOS/Kark $C/Resources/bark || { echo "the launcher is the command line tool" >&2; exit 1; }
+! cmp -s $C/MacOS/Bark $C/Resources/bark || { echo "the launcher is the command line tool" >&2; exit 1; }
 cp $WORK/icon/Bark.icns $WORK/icon/Assets.car $C/Resources/
 cp apps/shell/src/blocking/NOTICE.md $C/Resources/NOTICE-blocking.md
 # Nothing in the app may name a file on the Mac that built it. (The helpers are one file, checked once:
@@ -230,7 +230,7 @@ done
 
 plist() { /usr/libexec/PlistBuddy -c "$1" $C/Info.plist >/dev/null }
 plist "Add :CFBundleDevelopmentRegion string en"
-plist "Add :CFBundleExecutable string Kark"
+plist "Add :CFBundleExecutable string Bark"
 plist "Add :CFBundleIdentifier string dev.bark.browser"
 plist "Add :CFBundleInfoDictionaryVersion string 6.0"
 plist "Add :CFBundleName string Kark"
