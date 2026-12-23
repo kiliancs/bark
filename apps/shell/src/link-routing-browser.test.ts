@@ -18,7 +18,7 @@ it("prompts via LinkGate for external links and routes OpenTab by saved rule", (
 		(browser) =>
 			Effect.gen(function* () {
 				expect(browser.state().externalLinkPolicy).toBe("LittleArcActiveProfile")
-				expect(browser.state().routingRules).toEqual([])
+				expect(browser.state().routingRules?.map((rule) => rule.id)).toEqual(["google-meet"])
 
 				// Add a second public profile ("Work").
 				browser.runUserAction("NewProfile", "Ui")
@@ -63,7 +63,7 @@ it("prompts via LinkGate for external links and routes OpenTab by saved rule", (
 				expect(browser.state().activeProfileId).toBe(work.id)
 				const initialUrl = "https://github.com/opengov/bark"
 				expect(browser.state().tabs.some((tab) => tab.url === initialUrl)).toBe(true)
-				expect(browser.state().routingRules).toHaveLength(1)
+				expect(browser.state().routingRules).toHaveLength(2)
 
 				// Switch back to personal profile and open a matching URL -> routes to Work.
 				browser.run(ShellCommand.cases.SelectProfile.make({ id: personal.id }))
@@ -103,6 +103,7 @@ it("prompts via LinkGate for external links and routes OpenTab by saved rule", (
 				Effect.sync(() => {
 					expect(browser.state().externalLinkPolicy).toBe("Prompt")
 					expect(browser.state().routingRules?.map((rule) => rule.pattern.host)).toEqual([
+						"meet.google.com",
 						"github.com",
 						"spam.example",
 					])
