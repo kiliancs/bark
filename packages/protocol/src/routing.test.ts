@@ -1,14 +1,21 @@
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import {
+	baseHostOf,
+	formatPattern,
+	fromLinkRoute,
+	matchesPattern,
 	matchRoutingRule,
 	normalizeHost,
 	normalizePathPrefix,
+	parsePatternText,
 	patternFromUrl,
 	ProfileId,
 	RouteAction,
 	type RoutingRule,
 	RoutingRuleId,
+	toLinkRoute,
+	wildcardPatternFromUrl,
 } from "./index.ts"
 
 const workProfile = ProfileId.make("work")
@@ -105,5 +112,58 @@ describe("matchRoutingRule", () => {
 		expect(Option.getOrThrow(matchRoutingRule(rules, "https://github.com/opengov", "External")).id).toBe(
 			RoutingRuleId.make("external-only"),
 		)
+	})
+
+	it("shares www, default port, trailing dot, and punycode normalization with link routes", () => {
+		expect(
+			matchesPattern(
+				{ host: "www.example.com:443", includeSubdomains: false, pathPrefix: null },
+				"https://example.com./page",
+			),
+		).not.toBeNull()
+		expect(
+			matchesPattern(
+				{ host: "münchen.de", includeSubdomains: false, pathPrefix: null },
+				"https://xn--mnchen-3ya.de/info",
+			),
+		).not.toBeNull()
+	})
+})
+
+describe("unified pattern helpers and LinkRoute conversion", () => {
+	it("parses and formats wildcard and path patterns", () => {
+		const wildcard = parsePatternText("*.example.com")
+		expect(wildcard).toEqual({ host: "example.com", includeSubdomains: true, pathPrefix: null })
+		expect(formatPattern(wildcard!)).toBe("*.example.com")
+
+		const withPath = parsePatternText("https://www.example.com/some-company/")
+		expect(withPath).toEqual({
+			host: "example.com",
+			includeSubdomains: false,
+			pathPrefix: "/some-company",
+		})
+		expect(formatPattern(withPath!)).toBe("example.com/some-company")
+		expect(baseHostOf("app.docs.example.com")).toBe("example.com")
+		expect(wildcardPatternFromUrl("https://app.example.com/some-company/team")).toEqual({
+			host: "example.com",
+			includeSubdomains: true,
+			pathPrefix: null,
+		})
+	})
+
+	it("round-trips Air Traffic Control LinkRoute entries through RoutingRule", () => {
+		const meet = fromLinkRoute({
+			id: "google-meet",
+			match: "Contains",
+			text: "meet.google.com",
+			destination: { _tag: "MostRecent" },
+		})
+		expect(meet.action).toEqual({ _tag: "OpenInMostRecent", target: "Tab" })
+		expect(toLinkRoute(meet)).toEqual({
+			id: "google-meet",
+			match: "Contains",
+			text: "meet.google.com",
+			destination: { _tag: "MostRecent" },
+		})
 	})
 })
