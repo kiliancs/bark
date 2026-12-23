@@ -211,6 +211,8 @@ const describeRuleAction = (rule: RoutingRule, browser: BrowserState): string =>
 				const name = browser.profiles.find((each) => each.id === profileId)?.name ?? "Profile"
 				return `Open in ${name} (${target === "LittleArc" ? "Little Arc" : "Tab"})`
 			},
+			OpenInMostRecent: ({ target }) =>
+				`Open in most recent profile (${target === "LittleArc" ? "Little Arc" : "Tab"})`,
 			Prompt: ({ suggestedProfileId }) => {
 				const name =
 					suggestedProfileId === null
@@ -224,6 +226,10 @@ const describeRuleAction = (rule: RoutingRule, browser: BrowserState): string =>
 	)
 
 const describeRulePattern = (rule: RoutingRule): string => {
+	if (rule.match === "Contains" || rule.match === "Equals") {
+		const prefix = rule.match === "Contains" ? "Contains" : "Is equal to"
+		return `${prefix} “${rule.text ?? rule.pattern.host}”`
+	}
 	const host = rule.pattern.includeSubdomains ? `*.${rule.pattern.host}` : rule.pattern.host
 	return rule.pattern.pathPrefix === null ? host : `${host}${rule.pattern.pathPrefix}`
 }

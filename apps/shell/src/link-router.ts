@@ -6,6 +6,8 @@
 import {
 	DEFAULT_EXTERNAL_LINK_POLICY,
 	ExternalLinkPolicy,
+	fromLinkRoute,
+	type LinkRouting,
 	matchRoutingRule,
 	normalizeHost,
 	normalizePathPrefix,
@@ -13,6 +15,7 @@ import {
 	type ProfileId,
 	RoutingRule,
 	type RoutingRuleId,
+	toLinkRoute,
 } from "@bark/protocol"
 import { Context, Data, Effect, Layer, Match, Option, Ref, Schema } from "effect"
 import { join } from "node:path"
@@ -78,6 +81,22 @@ export const readRouting = (text: string | undefined): RoutingState => {
 	return { rules, externalPolicy }
 }
 
+/** Converts legacy Air Traffic Control `LinkRouting` into unified `RoutingState`. */
+export const migrateLinkRouting = (legacy: LinkRouting): RoutingState => ({
+	rules: legacy.routes.map(fromLinkRoute),
+	externalPolicy: legacy.fallback._tag === "LittleArc" ? "LittleArcActiveProfile" : "TabActiveProfile",
+})
+
+/** Projects unified `RoutingState` back to legacy `LinkRouting` shape for `BrowserState` compatibility. */
+export const toLegacyLinkRouting = (state: RoutingState): LinkRouting => ({
+	routes: state.rules.flatMap((rule) => {
+		const converted = toLinkRoute(rule)
+		return converted === null ? [] : [converted]
+	}),
+	fallback:
+		state.externalPolicy === "LittleArcActiveProfile" ? { _tag: "LittleArc" } : { _tag: "MostRecent" },
+})
+
 /** Result of evaluating in-app routing rules for a URL in a given profile. */
 export type InAppDecision = Data.TaggedEnum<{
 	readonly Stay: {}
@@ -108,15 +127,22 @@ const sanitizeRule = (rule: RoutingRule): RoutingRule => ({
 	},
 })
 
+export type InAppContext = "Navigation" | "OpenTab" | "Redirect"
+
 export const evaluateInApp = (
 	state: RoutingState,
 	url: string,
 	currentProfileId: ProfileId,
 	isPrivate: boolean,
+	kind: InAppContext = "Navigation",
 ): InAppDecision => {
 	// Never silently route out of a Private profile into a persistent profile.
 	if (isPrivate) return InAppDecision.Stay()
-	const matched = matchRoutingRule(state.rules, url, "InApp")
+	const rules =
+		kind === "Navigation"
+			? state.rules.filter((rule) => rule.match !== "Contains" && rule.match !== "Equals")
+			: state.rules
+	const matched = matchRoutingRule(rules, url, "InApp")
 	if (Option.isNone(matched)) return InAppDecision.Stay()
 	return Match.value(matched.value.action).pipe(
 		Match.tags({
@@ -124,6 +150,7 @@ export const evaluateInApp = (
 				profileId === currentProfileId
 					? InAppDecision.Stay()
 					: InAppDecision.RouteToProfile({ profileId }),
+			OpenInMostRecent: () => InAppDecision.Stay(),
 			Prompt: () => InAppDecision.Stay(),
 			Block: () => InAppDecision.Stay(),
 		}),
@@ -139,6 +166,7 @@ export const evaluateExternal = (state: RoutingState, url: string): ExternalDeci
 			Match.tags({
 				OpenInProfile: ({ profileId, target }) =>
 					ExternalDecision.OpenInProfile({ profileId, target }),
+				OpenInMostRecent: ({ target }) => ExternalDecision.OpenActive({ target }),
 				Prompt: ({ suggestedProfileId, defaultTarget }) =>
 					ExternalDecision.Prompt({
 						matchedRuleId: rule.id,
@@ -180,20 +208,30 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 				}),
 			)
 
-		const load = (userData: string) =>
+		const load = (userData: string, legacy?: LinkRouting) =>
 			Effect.gen(function* () {
 				const file = join(userData, ROUTING_FILE)
 				yield* Ref.set(fileRef, file)
 				const text = yield* storage.load(file, readableRouting)
-				const loaded = readRouting(text)
+				const loaded =
+					text === undefined && legacy !== undefined
+						? migrateLinkRouting(legacy)
+						: readRouting(text)
 				yield* Ref.set(stateRef, loaded)
+				if (text === undefined && legacy !== undefined) {
+					yield* persist(loaded)
+				}
 				return loaded
 			})
 
 		const snapshot = (): RoutingState => runSync(Ref.get(stateRef))
 
-		const decideInApp = (url: string, currentProfileId: ProfileId, isPrivate: boolean): InAppDecision =>
-			evaluateInApp(snapshot(), url, currentProfileId, isPrivate)
+		const decideInApp = (
+			url: string,
+			currentProfileId: ProfileId,
+			isPrivate: boolean,
+			kind: InAppContext = "Navigation",
+		): InAppDecision => evaluateInApp(snapshot(), url, currentProfileId, isPrivate, kind)
 
 		const decideExternal = (url: string): Effect.Effect<ExternalDecision> =>
 			Ref.get(stateRef).pipe(Effect.map((state) => evaluateExternal(state, url)))
@@ -201,15 +239,15 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 		const upsert = (rawRule: RoutingRule) =>
 			Effect.gen(function* () {
 				const rule = sanitizeRule(rawRule)
-				if (rule.pattern.host === "") return
+				if (rule.pattern.host === "" && (rule.text === undefined || rule.text.trim() === "")) return
 				const state = yield* Ref.get(stateRef)
 				const exists = state.rules.some((each) => each.id === rule.id)
 				const rules = exists
 					? state.rules.map((each) => (each.id === rule.id ? rule : each))
 					: [...state.rules, rule]
 				const next: RoutingState = { ...state, rules }
-				yield* persist(next)
 				yield* Ref.set(stateRef, next)
+				yield* persist(next)
 			})
 
 		const remove = (id: RoutingRuleId) =>
@@ -218,6 +256,20 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 					...state,
 					rules: state.rules.filter((each) => each.id !== id),
 				}))
+				yield* persist(next)
+			})
+
+		const move = (id: RoutingRuleId, up: boolean) =>
+			Effect.gen(function* () {
+				const next = yield* Ref.updateAndGet(stateRef, (state) => {
+					const rules = [...state.rules]
+					const from = rules.findIndex((rule) => rule.id === id)
+					const to = from + (up ? -1 : 1)
+					if (from === -1 || to < 0 || to >= rules.length) return state
+					const [moved] = rules.splice(from, 1)
+					if (moved !== undefined) rules.splice(to, 0, moved)
+					return { ...state, rules }
+				})
 				yield* persist(next)
 			})
 
@@ -252,6 +304,7 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 					const updated = Match.value(rule.action).pipe(
 						Match.tags({
 							OpenInProfile: (action) => (action.profileId === profileId ? null : rule),
+							OpenInMostRecent: () => rule,
 							Prompt: (action) =>
 								action.suggestedProfileId === profileId
 									? {
@@ -276,13 +329,17 @@ export class LinkRouter extends Context.Service<LinkRouter>()("bark/LinkRouter",
 				yield* persist(next)
 			})
 
+		const derivedLinkRouting = (): LinkRouting => toLegacyLinkRouting(snapshot())
+
 		return {
 			load,
 			snapshot,
+			derivedLinkRouting,
 			decideInApp,
 			decideExternal,
 			upsert,
 			remove,
+			move,
 			reorder,
 			setExternalPolicy,
 			pruneProfile,
