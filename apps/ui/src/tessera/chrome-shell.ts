@@ -608,6 +608,7 @@ export const chromeShellExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 							const btn = kit.el("button", {
 								type: "button",
 								class: tab.active ? "minimal-tab active" : "minimal-tab",
+								"data-select-tab": tab.id,
 								"aria-label": tab.title,
 								title: tab.title,
 							})
@@ -647,6 +648,7 @@ export const chromeShellExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 							const btn = kit.el("button", {
 								type: "button",
 								class: profile.active ? "minimal-tab active" : "minimal-tab",
+								"data-select-profile": profile.id,
 								"aria-label": profile.name,
 								title: profile.name,
 							})

@@ -436,7 +436,7 @@ export const dressTab = (part: Part, attrs: Attributes) => {
 	// While a tab is held over a collapsed name, the chevron shows.
 	if (has("profile-chevron") && closest("profile-header", 1)?.includes("drop-pin")) delete attrs.reveal
 	if (has("tab-group-name") || has("live-folder-name")) attrs.shrink = "1"
-	if (has("minimal-rail-tabs")) Object.assign(attrs, { scroll: "1", grow: "1" })
+	if (has("minimal-rail-tabs")) Object.assign(attrs, { scroll: "1", grow: "1", width: "100%" })
 	if (has("minimal-divider")) attrs.fill = ink("line")
 
 	// The open row of the profile on screen, and the list that shows it: when another row becomes
