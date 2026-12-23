@@ -33,6 +33,7 @@ it("shows Minimal rail, expands on hover, and hides header and New Tab when comp
 	withBrowserPlay(({ app }, browser) =>
 		Effect.gen(function* () {
 			browser.openTab("https://example.com/", true, "Today")
+			browser.openTab("https://pinned.example/", false, "Pinned")
 			yield* publish
 
 			browser.run({ _tag: "SetSidebarMode", mode: "Minimal" })
@@ -41,9 +42,16 @@ it("shows Minimal rail, expands on hover, and hides header and New Tab when comp
 
 			expect(browser.state().sidebarMode).toBe("Minimal")
 			expect(browser.state().sidebarVisible).toBe(false)
-			// Minimal rail renders the active profile's tab icon and New Tab button.
+			// Minimal rail renders the active profile's tabs, New Tab button, and profile button.
+			yield* app.expect(button("example.com")).toExist()
+			yield* app.expect(button("pinned.example")).toExist()
 			yield* app.expect(button("Personal")).toExist()
 			yield* app.expect(button("New Tab")).toExist()
+
+			// Clicking a tab icon in the Minimal rail optimistically activates it and carries data-select-tab for Rune.
+			yield* app.expect(button("pinned.example")).toHaveAttribute("data-select-tab")
+			yield* app.click(button("pinned.example"))
+			yield* app.expect(button("pinned.example")).toHaveAttribute("class", "minimal-tab active")
 
 			// Hovering over the Minimal rail reveals the full floating sidebar.
 			yield* app.fire(sidebar, "mouseenter", { x: 20, y: 200 })

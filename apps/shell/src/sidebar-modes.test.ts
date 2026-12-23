@@ -18,7 +18,22 @@ it("supports Visible, Minimal, and Hidden modes, compact layout, ToggleSidebar, 
 				expect(browser.state().sidebarVisible).toBe(false)
 				expect(sidebarLeftOf("Minimal", 260)).toBe(56)
 
-				// Toggling sidebar from Minimal shows Visible; toggling again cycles Visible <-> Hidden.
+				// Toggling sidebar from Minimal shows Visible; toggling again returns to Minimal.
+				browser.runUserAction("ToggleSidebar", "Ui")
+				yield* Effect.yieldNow
+				expect(browser.state().sidebarMode).toBe("Visible")
+				expect(browser.state().sidebarVisible).toBe(true)
+
+				browser.runUserAction("ToggleSidebar", "Ui")
+				yield* Effect.yieldNow
+				expect(browser.state().sidebarMode).toBe("Minimal")
+				expect(browser.state().sidebarVisible).toBe(false)
+
+				// Selecting Hidden makes ToggleSidebar cycle Visible <-> Hidden again.
+				browser.run(ShellCommand.cases.SetSidebarMode.make({ mode: "Hidden" }))
+				yield* Effect.yieldNow
+				expect(browser.state().sidebarMode).toBe("Hidden")
+
 				browser.runUserAction("ToggleSidebar", "Ui")
 				yield* Effect.yieldNow
 				expect(browser.state().sidebarMode).toBe("Visible")
@@ -28,11 +43,6 @@ it("supports Visible, Minimal, and Hidden modes, compact layout, ToggleSidebar, 
 				yield* Effect.yieldNow
 				expect(browser.state().sidebarMode).toBe("Hidden")
 				expect(browser.state().sidebarVisible).toBe(false)
-
-				browser.runUserAction("ToggleSidebar", "Ui")
-				yield* Effect.yieldNow
-				expect(browser.state().sidebarMode).toBe("Visible")
-				expect(browser.state().sidebarVisible).toBe(true)
 
 				// Minimal and compact mode are saved across restart.
 				browser.run(ShellCommand.cases.SetSidebarMode.make({ mode: "Minimal" }))
@@ -44,10 +54,17 @@ it("supports Visible, Minimal, and Hidden modes, compact layout, ToggleSidebar, 
 		{
 			runtime: memoryBrowser(),
 			afterRestart: (browser) =>
-				Effect.sync(() => {
+				Effect.gen(function* () {
 					expect(browser.state().sidebarMode).toBe("Minimal")
 					expect(browser.state().sidebarVisible).toBe(false)
 					expect(browser.state().compactSidebar).toBe(true)
+					// After restarting in Minimal mode, ⌘S still toggles Visible <-> Minimal.
+					browser.runUserAction("ToggleSidebar", "Ui")
+					yield* Effect.yieldNow
+					expect(browser.state().sidebarMode).toBe("Visible")
+					browser.runUserAction("ToggleSidebar", "Ui")
+					yield* Effect.yieldNow
+					expect(browser.state().sidebarMode).toBe("Minimal")
 				}),
 		},
 	))

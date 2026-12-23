@@ -685,6 +685,11 @@ it("sizes Minimal sidebar rail and TopBar offset, and shrinks compact tab rows",
 	expect(floatingAttrs.width).toBe("260")
 
 	expect(compute(part("sidebar-edge")).attrs.hidden).toBe("1")
+	expect(compute(part("minimal-rail-tabs")).attrs).toMatchObject({
+		scroll: "1",
+		grow: "1",
+		width: "100%",
+	})
 
 	const compactSidebar = compute(part("sidebar compact", "aside"))
 	const compactTab = compute(part("tab", "li"), compactSidebar)
