@@ -87,6 +87,10 @@ export const makeSidebar = ({
 	/** Whether this drag of the sidebar's edge hid the sidebar, which a drag back out shows again. */
 	let hiddenByDrag = false
 
+	/** Preferred collapsed mode for ⌘S (`ToggleSidebar`): remembers `Minimal` when chosen, else `Hidden`. */
+	let collapsedMode: Exclude<SidebarMode, "Visible"> =
+		prefs.get().sidebarMode === "Minimal" ? "Minimal" : "Hidden"
+
 	const stop = () => {
 		finish = undefined
 		const slid = sliding
@@ -121,6 +125,7 @@ export const makeSidebar = ({
 	}
 
 	const setMode = (mode: SidebarMode) => {
+		if (mode !== "Visible") collapsedMode = mode
 		closeFolderPreview()
 		// ⌘S over the floating sidebar keeps it, beside the page, as Arc does.
 		dockFloating()
@@ -129,7 +134,7 @@ export const makeSidebar = ({
 		slideTo(restTabLeft())
 	}
 
-	const toggle = () => setMode(prefs.get().sidebarMode === "Visible" ? "Hidden" : "Visible")
+	const toggle = () => setMode(prefs.get().sidebarMode === "Visible" ? collapsedMode : "Visible")
 
 	const setWidth = (width: number) =>
 		prefs.update((was) => ({ ...was, sidebarWidth: clampSidebarWidth(width) }))
