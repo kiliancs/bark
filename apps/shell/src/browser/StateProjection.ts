@@ -92,7 +92,7 @@ export class StateProjection extends Context.Service<StateProjection>()("bark/br
 			usageSharing: telemetry.enabled(),
 			usageAsked: telemetry.asked(),
 			windowTranslucency: window.translucency(),
-			linkRouting: linkRouting.current(),
+			linkRouting: secondaryWindows.linkRouter.derivedLinkRouting(),
 			routingRules: secondaryWindows.linkRouter.snapshot().rules,
 			externalLinkPolicy: secondaryWindows.linkRouter.snapshot().externalPolicy,
 			pendingLink: secondaryWindows.linkGate.current(),

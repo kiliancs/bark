@@ -124,7 +124,7 @@ const punycode = (label: string) => {
  * The host as the engine hands it over, an international one in punycode (`münchen.de` is
  * `xn--mnchen-3ya.de`), so a route typed either way matches.
  */
-const asciiHost = (host: string) =>
+export const asciiHost = (host: string) =>
 	host
 		// The ideographic full stops a Japanese or Chinese keyboard types between labels are dots too.
 		.split(/[.\u3002\uff0e\uff61]/)
@@ -136,23 +136,31 @@ const asciiHost = (host: string) =>
 		.join(".")
 
 /**
+ * Normalizes a host component: lowercased, userinfo removed, default `:80`/`:443` stripped,
+ * leading `www.` and trailing dots removed, and IDN labels converted to punycode.
+ */
+export const normalizeRouteHost = (authority: string) => {
+	const raw = authority.slice(authority.lastIndexOf("@") + 1).replace(DEFAULT_PORT, "")
+	return asciiHost((raw.startsWith("www.") ? raw.slice(4) : raw).replace(/\.+$/, ""))
+}
+
+/**
  * Both sides as Arc compares them, lower case, without the scheme or a leading `www.`, and as the address
  * is: without a user name and password (`meet.google.com@evil.example` is `evil.example`'s), a default
  * port or a trailing dot on the host, and with an international host in punycode.
  */
-const normalized = (url: string) => {
+export const normalizeRouteUrl = (url: string) => {
 	const lower = url.trim().toLowerCase()
 	const scheme = SCHEME.exec(lower)
 	const rest = scheme === null ? lower : lower.slice(scheme[0].length)
 	const end = rest.search(/[/?#]/)
 	const authority = end === -1 ? rest : rest.slice(0, end)
 	const path = end === -1 ? "" : rest.slice(end)
-	const host = authority.slice(authority.lastIndexOf("@") + 1).replace(DEFAULT_PORT, "")
-	return asciiHost((host.startsWith("www.") ? host.slice(4) : host).replace(/\.+$/, "")) + path
+	return normalizeRouteHost(authority) + path
 }
 
 /** Host and path only: no query, no fragment, no trailing slashes. */
-const pageOf = (normal: string) => {
+export const pageOfRouteUrl = (normal: string) => {
 	const end = normal.search(/[?#]/)
 	return (end === -1 ? normal : normal.slice(0, end)).replace(/\/+$/, "")
 }
@@ -164,10 +172,10 @@ const pageOf = (normal: string) => {
  * `example.com/a/b`. A route with no text matches nothing.
  */
 export const linkRouteMatches = (route: Pick<LinkRoute, "match" | "text">, url: string) => {
-	const want = normalized(route.text)
+	const want = normalizeRouteUrl(route.text)
 	if (want === "") return false
-	const have = normalized(url)
-	return route.match === "Contains" ? have.includes(want) : pageOf(have) === pageOf(want)
+	const have = normalizeRouteUrl(url)
+	return route.match === "Contains" ? have.includes(want) : pageOfRouteUrl(have) === pageOfRouteUrl(want)
 }
 
 /** The first route that matches `url`, or `undefined`. Only web addresses are routed. */
@@ -238,5 +246,5 @@ export const stillRedirecting = (watch: LinkRedirectWatch, now: number) =>
  */
 export const keptLinkRouteText = (text: string) => {
 	const trimmed = text.trim()
-	return trimmed.length > MAX_LINK_ROUTE_TEXT || normalized(trimmed) === "" ? null : trimmed
+	return trimmed.length > MAX_LINK_ROUTE_TEXT || normalizeRouteUrl(trimmed) === "" ? null : trimmed
 }
