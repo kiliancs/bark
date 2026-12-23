@@ -974,18 +974,8 @@ const EdgeZones = (h: H, model: AppModel) => {
 const MinimalRail = (h: H, browser: BrowserState | null, activeProfile: Profile | undefined) => {
 	const profiles = browser?.profiles ?? []
 	const tabs = browser?.tabs ?? []
-	const byId = new Map(tabs.map((tab) => [tab.id, tab]))
-	const profileTabs = activeProfile
-		? MINIMAL_ZONES.flatMap((zone) =>
-				activeProfile.tabs
-					.filter((placed) => placed.zone === zone)
-					.flatMap((placed) => {
-						const tab = byId.get(placed.id)
-						return tab !== undefined ? [tab] : []
-					}),
-			)
-		: []
-	const activeId = activeProfile?.activeTabId ?? null
+	const profileTabs = MINIMAL_ZONES.flatMap((zone) => tabs.filter((tab) => tab.zone === zone))
+	const activeId = browser?.activeTabId ?? activeProfile?.activeTabId ?? null
 	return h
 		.extension(MinimalRailView, {
 			trafficGap: browser?.addressBar === "TopBar" && browser?.windowButtons === "System",
