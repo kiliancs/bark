@@ -444,11 +444,11 @@ export function popoverStyle(
 
 	if (has("site-popover") && state) {
 		if (has("link-gate-popover")) {
-			const width = Math.min(380, Math.max(280, w - 16))
+			const width = Math.min(420, Math.max(300, w - 16))
 			const left = Math.max(8, Math.round((w - width) / 2))
-			const top = Math.max(24, Math.round(h / 4))
+			const top = Math.max(24, Math.round(h / 4.5))
 			const maxHeight = Math.max(1, h - top - 16)
-			style({ width, inset: [18, 18, 16, 18], radius: 18 })
+			style({ width, inset: [20, 20, 18, 20], radius: 18 })
 			Object.assign(a, {
 				absolute: "1",
 				left: String(left),
@@ -474,31 +474,75 @@ export function popoverStyle(
 			})
 		}
 	}
-	if (has("link-gate-source")) style({ size: 12, weight: 600, foreground: "muted" })
+	if (has("link-gate-header")) style({ layout: "row", align: "center", gap: 10 })
+	if (has("link-gate-icon"))
+		style({
+			align: "center",
+			justify: "center",
+			width: 34,
+			height: 34,
+			radius: 10,
+			background: "tile",
+			foreground: "text",
+		})
+	if (has("link-gate-head-text")) {
+		style({ gap: 1 })
+		a.grow = "1"
+	}
+	if (has("link-gate-source")) style({ size: 11.5, weight: 550, foreground: "muted" })
+	if (has("link-gate-host")) style({ size: 15, weight: 650, foreground: "text" })
 	if (has("link-gate-url"))
 		style({
-			margin: [6, 0, 12, 0],
-			inset: [8, 10, 8, 10],
+			margin: [10, 0, 14, 0],
+			inset: [8, 11, 8, 11],
 			radius: 10,
 			background: "well",
-			foreground: "text",
-			size: 12,
+			foreground: "muted",
+			size: 11.5,
 			leading: 1.4,
 		})
-	if (has("link-gate-section")) style({ gap: 6, margin: [0, 0, 12, 0] })
-	if (has("link-gate-label")) style({ size: 12, weight: 600, foreground: "muted" })
+	if (has("link-gate-section")) style({ gap: 7, margin: [0, 0, 14, 0] })
+	if (has("link-gate-label")) style({ size: 11.5, weight: 600, foreground: "muted" })
 	if (has("link-gate-profiles") || has("link-gate-toggle")) {
 		style({ layout: "row", align: "center", gap: 6 })
 		a.flexWrap = "1"
+	}
+	if (has("link-gate-segmented"))
+		style({
+			layout: "row",
+			align: "center",
+			gap: 2,
+			inset: [3, 3, 3, 3],
+			radius: 10,
+			background: "well",
+		})
+	if (has("link-gate-seg")) {
+		style({
+			layout: "row",
+			align: "center",
+			justify: "center",
+			height: 28,
+			radius: 7,
+			foreground: "muted",
+			hover: "tile-hover",
+			size: 12,
+			weight: 550,
+		})
+		a.grow = "1"
+		a.pressScale = "0.98"
+		if (has("selected")) {
+			Object.assign(a, { fill: "tile", color: "text" })
+			delete a.hover
+		}
 	}
 	if (has("link-gate-pill")) {
 		style({
 			layout: "row",
 			align: "center",
 			justify: "center",
-			gap: 5,
-			height: 28,
-			inset: [0, 10, 0, 10],
+			gap: 6,
+			height: 29,
+			inset: [0, 11, 0, 11],
 			radius: 8,
 			background: "tile",
 			hover: "tile-hover",
@@ -512,7 +556,7 @@ export function popoverStyle(
 			delete a.hover
 		}
 	}
-	if (has("link-gate-key"))
+	if (has("link-gate-key")) {
 		style({
 			align: "center",
 			justify: "center",
@@ -521,10 +565,35 @@ export function popoverStyle(
 			radius: 4,
 			background: "well",
 			foreground: "muted",
-			size: 10.5,
-			weight: 600,
+			size: 10,
+			weight: 650,
 			numeric: "tabular",
 		})
+		if (has("selected")) Object.assign(a, { fill: "well", color: "on-glyph" })
+	}
+	if (has("link-gate-pattern-wrap")) style({ gap: 5, margin: [2, 0, 0, 0] })
+	if (has("link-gate-input"))
+		style({
+			height: 32,
+			inset: [0, 10, 0, 10],
+			radius: 8,
+			background: "well",
+			foreground: "text",
+			size: 12,
+			weight: 500,
+		})
+	if (has("link-gate-hint"))
+		style({ size: 11, foreground: has("invalid") ? "accent" : "muted", inset: [0, 2, 0, 2] })
+	if (has("link-gate-divider")) style({ height: 1, background: "well", margin: [2, 0, 12, 0] })
+	if (has("link-gate-actions")) style({ layout: "row", align: "center", gap: 8 })
+	if (has("link-gate-block")) {
+		style({ height: 34, radius: 10 })
+		a.grow = "1"
+	}
+	if (has("link-gate-open")) {
+		style({ height: 34, radius: 10 })
+		a.grow = "2"
+	}
 	if (has("site-arrow") && parent && state) {
 		const hang = hangOf(parent, state, w)
 		if (mac || hang.detached) a.hidden = "1"
