@@ -205,8 +205,10 @@ const LinkGateProfileData = Schema.Struct({
 	selected: Schema.Boolean,
 })
 
+const LinkGateRememberChoice = Schema.Literals(["None", "Host", "Subdomains", "HostAndPath", "Custom"])
+
 const LinkGateRememberOptionData = Schema.Struct({
-	value: Schema.Literals(["None", "Host", "HostAndPath"]),
+	value: LinkGateRememberChoice,
 	label: Schema.String,
 	selected: Schema.Boolean,
 })
@@ -217,10 +219,16 @@ export const LinkGateOverlay = UI.extension({
 		open: Schema.Boolean,
 		leaving: Schema.Boolean,
 		sourceLabel: Schema.String,
+		host: Schema.String,
+		pathPreview: Schema.String,
 		url: Schema.String,
 		profiles: Schema.Array(LinkGateProfileData),
 		target: Schema.Literals(["LittleArc", "Tab"]),
 		rememberOptions: Schema.Array(LinkGateRememberOptionData),
+		showPatternInput: Schema.Boolean,
+		rememberPatternText: Schema.String,
+		rememberHint: Schema.String,
+		rememberValid: Schema.Boolean,
 		canOpen: Schema.Boolean,
 		openLabel: Schema.String,
 	}),
@@ -228,7 +236,8 @@ export const LinkGateOverlay = UI.extension({
 		dismiss: Schema.Struct({}),
 		selectProfile: Schema.Struct({ id: Schema.String }),
 		selectTarget: Schema.Struct({ target: Schema.Literals(["LittleArc", "Tab"]) }),
-		selectRemember: Schema.Struct({ remember: Schema.Literals(["None", "Host", "HostAndPath"]) }),
+		selectRemember: Schema.Struct({ remember: LinkGateRememberChoice }),
+		updateRememberPattern: Schema.Struct({ value: Schema.String }),
 		open: Schema.Struct({}),
 		block: Schema.Struct({}),
 	},
@@ -1333,23 +1342,20 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 				const node = kit.el("div", { class: "site-layer" })
 				let backdrop: typeof node | undefined
 				let popover: typeof node | undefined
-				const clear = () => {
-					if (backdrop !== undefined) {
-						kit.remove(backdrop)
-						backdrop = undefined
-					}
-					if (popover !== undefined) {
-						kit.remove(popover)
-						popover = undefined
-					}
-				}
 				return {
 					node,
 					set: (args) => {
 						const decoded = decodeLinkGate(args)
 						if (decoded._tag === "None") return
 						const v = decoded.value
-						clear()
+						if (backdrop !== undefined) {
+							kit.remove(backdrop)
+							backdrop = undefined
+						}
+						if (popover !== undefined) {
+							kit.remove(popover)
+							popover = undefined
+						}
 						if (!v.open) {
 							kit.attr(node, "class", "site-layer")
 							return
@@ -1372,14 +1378,29 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 						})
 						const card = kit.el("div", { class: "prompt-card link-gate-card" })
 
+						// Header: source eyebrow + prominent host + subtle URL path
+						const header = kit.el("div", { class: "link-gate-header" })
+						const iconBox = kit.el("div", { class: "link-gate-icon" })
+						kit.append(
+							iconBox,
+							kit.el("span", { class: "icon icon-link", "aria-hidden": "true" }),
+						)
+						const headText = kit.el("div", { class: "link-gate-head-text" })
 						const src = kit.el("div", { class: "link-gate-source" })
 						kit.append(src, kit.text(v.sourceLabel))
-						kit.append(card, src)
+						const hostEl = kit.el("div", { class: "link-gate-host" })
+						kit.append(hostEl, kit.text(v.host))
+						kit.append(headText, src)
+						kit.append(headText, hostEl)
+						kit.append(header, iconBox)
+						kit.append(header, headText)
+						kit.append(card, header)
 
 						const urlEl = kit.el("p", { class: "link-gate-url", title: v.url })
-						kit.append(urlEl, kit.text(v.url))
+						kit.append(urlEl, kit.text(v.pathPreview))
 						kit.append(card, urlEl)
 
+						// Profile picker
 						const profSec = kit.el("div", { class: "link-gate-section" })
 						const profLabel = kit.el("span", { class: "link-gate-label" })
 						kit.append(profLabel, kit.text("Profile"))
@@ -1392,7 +1413,9 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 								"aria-label": prof.key !== null ? `${prof.key} ${prof.name}` : prof.name,
 							})
 							if (prof.key !== null) {
-								const keySpan = kit.el("span", { class: "link-gate-key" })
+								const keySpan = kit.el("span", {
+									class: prof.selected ? "link-gate-key selected" : "link-gate-key",
+								})
 								kit.append(keySpan, kit.text(prof.key))
 								kit.append(btn, keySpan)
 							}
@@ -1406,18 +1429,19 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 						kit.append(profSec, profRow)
 						kit.append(card, profSec)
 
+						// Open in segmented control
 						const targetSec = kit.el("div", { class: "link-gate-section" })
 						const targetLabel = kit.el("span", { class: "link-gate-label" })
 						kit.append(targetLabel, kit.text("Open in"))
 						kit.append(targetSec, targetLabel)
-						const targetRow = kit.el("div", { class: "link-gate-toggle" })
+						const targetRow = kit.el("div", { class: "link-gate-segmented" })
 						for (const [val, label] of [
 							["LittleArc", "Little Arc"],
 							["Tab", "New Tab"],
 						] as const) {
 							const btn = kit.el("button", {
 								type: "button",
-								class: v.target === val ? "link-gate-pill selected" : "link-gate-pill",
+								class: v.target === val ? "link-gate-seg selected" : "link-gate-seg",
 							})
 							kit.append(btn, kit.text(label))
 							kit.on(btn, { click: (_p, on) => fire("selectTarget", { target: val }, on) })
@@ -1426,10 +1450,11 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 						kit.append(targetSec, targetRow)
 						kit.append(card, targetSec)
 
+						// Remember section with presets + editable pattern field
 						if (v.rememberOptions.length > 0) {
 							const remSec = kit.el("div", { class: "link-gate-section" })
 							const remLabel = kit.el("span", { class: "link-gate-label" })
-							kit.append(remLabel, kit.text("Remember"))
+							kit.append(remLabel, kit.text("Remember this rule"))
 							kit.append(remSec, remLabel)
 							const remRow = kit.el("div", { class: "link-gate-toggle" })
 							for (const opt of v.rememberOptions) {
@@ -1445,16 +1470,47 @@ export const panelExtensions: ReadonlyArray<readonly [string, Drawn]> = [
 								kit.append(remRow, btn)
 							}
 							kit.append(remSec, remRow)
+							if (v.showPatternInput) {
+								const inputWrap = kit.el("div", { class: "link-gate-pattern-wrap" })
+								const patternInput = kit.el("input", {
+									type: "text",
+									class: v.rememberValid ? "link-gate-input" : "link-gate-input invalid",
+									"aria-label": "Remember URL pattern",
+									placeholder: "*.example.com or example.com/team",
+									value: v.rememberPatternText,
+								})
+								kit.on(patternInput, {
+									input: (payload, on) => {
+										const parsed = decodeValue(payload)
+										return parsed._tag === "Some"
+											? fire("updateRememberPattern", { value: parsed.value.value }, on)
+											: false
+									},
+								})
+								kit.append(inputWrap, patternInput)
+								const hint = kit.el("div", {
+									class: v.rememberValid ? "link-gate-hint" : "link-gate-hint invalid",
+								})
+								kit.append(hint, kit.text(v.rememberHint))
+								kit.append(inputWrap, hint)
+								kit.append(remSec, inputWrap)
+							}
 							kit.append(card, remSec)
 						}
 
-						const buttons = kit.el("div", { class: "prompt-buttons two" })
-						const blockBtn = kit.el("button", { type: "button", class: "prompt-button" })
+						// Divider + footer buttons
+						const divider = kit.el("div", { class: "link-gate-divider" })
+						kit.append(card, divider)
+						const buttons = kit.el("div", { class: "link-gate-actions" })
+						const blockBtn = kit.el("button", {
+							type: "button",
+							class: "prompt-button link-gate-block",
+						})
 						kit.append(blockBtn, kit.text("Block"))
 						kit.on(blockBtn, { click: (_p, on) => fire("block", {}, on) })
 						const openBtn = kit.el("button", {
 							type: "button",
-							class: `prompt-button ${NativeClass.primary}`,
+							class: `prompt-button link-gate-open ${NativeClass.primary}`,
 							disabled: v.canOpen ? undefined : "",
 						})
 						kit.append(openBtn, kit.text(v.openLabel))

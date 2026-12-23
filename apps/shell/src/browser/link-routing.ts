@@ -62,7 +62,15 @@ export interface LinkRoutingOptions {
 	/** Opens `url` in Chromium if its site is one Chromium has; whether it did. */
 	readonly routeToChromium: (url: string) => boolean
 	readonly searchEngine: () => Parameters<typeof resolvesToAddress>[1]
-	readonly routeInApp?: (url: string, owner: Profile) => Profile | null
+	readonly routeInApp?: (
+		url: string,
+		owner: Profile,
+		kind?: "Navigation" | "OpenTab" | "Redirect",
+	) => Profile | null
+	readonly onAddRoute?: (route: LinkRouting["routes"][number]) => void
+	readonly onRemoveRoute?: (id: string) => void
+	readonly onMoveRoute?: (id: string, up: boolean) => void
+	readonly onSetFallback?: (destination: LinkDestination) => void
 }
 
 export const makeLinkRouting = (options: LinkRoutingOptions) => {
@@ -147,7 +155,14 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 			watches.delete(open)
 			return false
 		}
-		const target = routedProfile(routing.get().routes, parsedHref(url), open.profile.id, isRoutable)
+		const parsed = parsedHref(url)
+		const ruleTarget = options.routeInApp?.(parsed, open.profile, "Redirect") ?? null
+		const target =
+			ruleTarget !== null
+				? ruleTarget.id
+				: options.onAddRoute !== undefined
+					? null
+					: routedProfile(routing.get().routes, parsed, open.profile.id, isRoutable)
 		const owner = target === null ? undefined : routableProfile(target)
 		if (owner === undefined || open.profile.private) return false
 		watches.delete(open)
@@ -179,11 +194,13 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 		const profile = options.profile()
 		if (profile.private || search || !resolvesToAddress(input, options.searchEngine()))
 			return void options.openTab(profile, url, true, "Today")
-		const ruleRouted = options.routeInApp?.(url, profile) ?? null
+		const ruleRouted = options.routeInApp?.(parsedHref(url), profile, "OpenTab") ?? null
 		if (ruleRouted !== null) return openRoutedTab(ruleRouted, url)
-		const routed = routedProfile(routing.get().routes, parsedHref(url), profile.id, isRoutable)
-		const owner = routed === null ? undefined : routableProfile(routed)
-		if (owner !== undefined) return openRoutedTab(owner, url)
+		if (options.onAddRoute === undefined) {
+			const routed = routedProfile(routing.get().routes, parsedHref(url), profile.id, isRoutable)
+			const owner = routed === null ? undefined : routableProfile(routed)
+			if (owner !== undefined) return openRoutedTab(owner, url)
+		}
 		watch(options.openTab(profile, url, true, "Today"))
 	}
 
@@ -210,7 +227,7 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 			stopWatching(open)
 			const url = options.resolve(input)
 			if (open.profile === options.profile() && options.routeToChromium(url)) return
-			const routed = options.routeInApp?.(url, open.profile) ?? null
+			const routed = options.routeInApp?.(parsedHref(url), open.profile) ?? null
 			if (routed !== null) {
 				options.openTab(routed, url, true, "Today")
 				options.selectProfile(routed)
@@ -224,20 +241,30 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 			const text = keptLinkRouteText(route.text)
 			if (text === null || current.routes.length >= MAX_LINK_ROUTES || !keepsOut(route.destination))
 				return
+			const created = { match: route.match, text, destination: route.destination, id: randomUUID() }
+			if (options.onAddRoute !== undefined) {
+				options.onAddRoute(created)
+				return
+			}
 			change({
 				...current,
-				routes: [
-					...current.routes,
-					{ match: route.match, text, destination: route.destination, id: randomUUID() },
-				],
+				routes: [...current.routes, created],
 			})
 		},
 		RemoveLinkRoute: ({ id }) => {
+			if (options.onRemoveRoute !== undefined) {
+				options.onRemoveRoute(id)
+				return
+			}
 			const current = routing.get()
 			if (current.routes.some((route) => route.id === id))
 				change({ ...current, routes: current.routes.filter((route) => route.id !== id) })
 		},
 		MoveLinkRoute: ({ id, up }) => {
+			if (options.onMoveRoute !== undefined) {
+				options.onMoveRoute(id, up)
+				return
+			}
 			const routes = [...routing.get().routes]
 			const from = routes.findIndex((route) => route.id === id)
 			const to = from + (up ? -1 : 1)
@@ -247,7 +274,12 @@ export const makeLinkRouting = (options: LinkRoutingOptions) => {
 			change({ ...routing.get(), routes })
 		},
 		SetLinkRouteFallback: ({ destination }) => {
-			if (keepsOut(destination)) change({ ...routing.get(), fallback: destination })
+			if (!keepsOut(destination)) return
+			if (options.onSetFallback !== undefined) {
+				options.onSetFallback(destination)
+				return
+			}
+			change({ ...routing.get(), fallback: destination })
 		},
 	}
 

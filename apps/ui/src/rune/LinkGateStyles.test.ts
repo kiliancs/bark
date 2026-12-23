@@ -33,8 +33,10 @@ it("centers the LinkGate popover and styles selected pills", async () => {
 		await waitFor(() => expect(doc.find("link-gate-popover")).toBeDefined())
 		const items = itemsOf(patches)
 		const popover = items.get(doc.find("link-gate-popover")!)!.attrs
-		expect(popover.width).toBe("380")
-		expect(popover.left).toBe("530")
+		expect(popover.width).toBe("420")
+		expect(popover.left).toBe("510")
+		expect(doc.find("link-gate-header")).toBeDefined()
+		expect(doc.find("link-gate-segmented")).toBeDefined()
 		expect(items.get(doc.find("link-gate-pill selected")!)!.attrs).toMatchObject({
 			fill: "on",
 			color: "on-glyph",

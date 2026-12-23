@@ -18,6 +18,8 @@ import {
 import { Desktop } from "@bark/engine/desktop"
 import {
 	answeredKeys,
+	formatPattern,
+	fromLinkRoute,
 	linkClickOf,
 	linkDefaultOf,
 	type LinkKeys,
@@ -26,7 +28,6 @@ import {
 	LinkReport,
 	type LittleArc,
 	type LittleArcId,
-	matchRoutingRule,
 	MAX_SPLIT_TABS,
 	Overlay,
 	type Peek,
@@ -124,8 +125,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 
 		const { engine, userData, routes, tabEngines, clock, runFork, showIn, tearingDown, cell, publish } =
 			runtime
-		yield* linkRouter.load(userData)
 		const { savedRoutes, prefs, resolve, saveLinkRouting } = browserPrefs
+		yield* linkRouter.load(userData, savedRoutes)
 		const { window, ui, iconUrl, toasts, overlays, openedSettingsPage } = chrome
 		const { profiles, current, publicProfile } = profileRegistry
 		const {
@@ -208,8 +209,12 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 
 		const routableProfile = (id: ProfileId) => profiles.find((each) => !each.private && each.id === id)
 
-		const routeInApp = (url: string, owner: Profile): Profile | null =>
-			Match.value(linkRouter.decideInApp(url, owner.id, owner.private)).pipe(
+		const routeInApp = (
+			url: string,
+			owner: Profile,
+			kind: "Navigation" | "OpenTab" | "Redirect" = "Navigation",
+		): Profile | null =>
+			Match.value(linkRouter.decideInApp(url, owner.id, owner.private, kind)).pipe(
 				Match.tags({
 					Stay: () => null,
 					RouteToProfile: ({ profileId }) => {
@@ -426,6 +431,54 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			routeToChromium,
 			searchEngine: () => prefs().searchEngine,
 			routeInApp,
+			onAddRoute: (route) =>
+				void runFork(
+					linkRouter.upsert(fromLinkRoute(route)).pipe(
+						Effect.andThen(
+							Effect.sync(() => {
+								saveLinkRouting(linkRouter.derivedLinkRouting())
+								publish()
+							}),
+						),
+					),
+				),
+			onRemoveRoute: (id) =>
+				void runFork(
+					linkRouter.remove(RoutingRuleId.make(id)).pipe(
+						Effect.andThen(
+							Effect.sync(() => {
+								saveLinkRouting(linkRouter.derivedLinkRouting())
+								publish()
+							}),
+						),
+					),
+				),
+			onMoveRoute: (id, up) =>
+				void runFork(
+					linkRouter.move(RoutingRuleId.make(id), up).pipe(
+						Effect.andThen(
+							Effect.sync(() => {
+								saveLinkRouting(linkRouter.derivedLinkRouting())
+								publish()
+							}),
+						),
+					),
+				),
+			onSetFallback: (destination) =>
+				void runFork(
+					linkRouter
+						.setExternalPolicy(
+							destination._tag === "LittleArc" ? "LittleArcActiveProfile" : "TabActiveProfile",
+						)
+						.pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									saveLinkRouting(linkRouter.derivedLinkRouting())
+									publish()
+								}),
+							),
+						),
+				),
 		})
 
 		const hoveredAddress = (said: string) =>
@@ -733,7 +786,8 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			Match.value(target).pipe(
 				Match.when("LittleArc", () => littleArcWindows.openLittleArc(url, targetProfile)),
 				Match.when("Tab", () => {
-					openTab(targetProfile, url, true, "Today")
+					const opened = openTab(targetProfile, url, true, "Today")
+					linkRouting.watch(opened)
 					selectProfile(targetProfile)
 					showIn(window)
 					window.focus()
@@ -745,12 +799,6 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			Effect.gen(function* () {
 				if (tearingDown()) return
 				const url = parsedHref(rawUrl)
-				const routing = linkRouter.snapshot()
-				const matched = matchRoutingRule(routing.rules, url, "External")
-				if (Option.isNone(matched) && routing.externalPolicy === "LittleArcActiveProfile") {
-					linkRouting.openIncomingLink(rawUrl)
-					return
-				}
 				const decision = yield* linkRouter.decideExternal(url)
 				yield* Match.value(decision).pipe(
 					Match.tags({
@@ -775,10 +823,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 										Approve: ({ profileId, target, rememberPattern }) =>
 											Effect.gen(function* () {
 												if (rememberPattern !== null) {
-													const ruleName =
-														rememberPattern.pathPrefix === null
-															? rememberPattern.host
-															: `${rememberPattern.host}${rememberPattern.pathPrefix}`
+													const ruleName = formatPattern(rememberPattern)
 													yield* linkRouter.upsert({
 														id: RoutingRuleId.make(randomUUID()),
 														enabled: true,
@@ -790,6 +835,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 															target,
 														}),
 													})
+													saveLinkRouting(linkRouter.derivedLinkRouting())
 													publish()
 												}
 												openRouted(
@@ -901,14 +947,48 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				MoveLittleArc: ({ id, profile: target }) => littleArcWindows.moveLittleArc(id, target),
 				ShowPrivacyPolicy: () => littleArcWindows.openLittleArc(PRIVACY_URL),
 				UpsertRoutingRule: ({ rule }) =>
-					void runFork(linkRouter.upsert(rule).pipe(Effect.andThen(Effect.sync(publish)))),
+					void runFork(
+						linkRouter.upsert(rule).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									saveLinkRouting(linkRouter.derivedLinkRouting())
+									publish()
+								}),
+							),
+						),
+					),
 				DeleteRoutingRule: ({ id }) =>
-					void runFork(linkRouter.remove(id).pipe(Effect.andThen(Effect.sync(publish)))),
+					void runFork(
+						linkRouter.remove(id).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									saveLinkRouting(linkRouter.derivedLinkRouting())
+									publish()
+								}),
+							),
+						),
+					),
 				ReorderRoutingRules: ({ ids }) =>
-					void runFork(linkRouter.reorder(ids).pipe(Effect.andThen(Effect.sync(publish)))),
+					void runFork(
+						linkRouter.reorder(ids).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									saveLinkRouting(linkRouter.derivedLinkRouting())
+									publish()
+								}),
+							),
+						),
+					),
 				SetExternalLinkPolicy: ({ policy }) =>
 					void runFork(
-						linkRouter.setExternalPolicy(policy).pipe(Effect.andThen(Effect.sync(publish))),
+						linkRouter.setExternalPolicy(policy).pipe(
+							Effect.andThen(
+								Effect.sync(() => {
+									saveLinkRouting(linkRouter.derivedLinkRouting())
+									publish()
+								}),
+							),
+						),
 					),
 				AnswerPendingLink: ({ id, decision }) => void runFork(linkGate.answer(id, decision)),
 			} satisfies FeatureCommands,

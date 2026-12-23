@@ -93,7 +93,9 @@ it("arms and submits LinkGate approval with remembered rule or denies on Block",
 
 			yield* play.click(button("2 Work"))
 			yield* play.click(button("New Tab"))
+			yield* play.expect(button("*.github.com")).toExist()
 			yield* play.click(button("github.com/opengov"))
+			yield* play.expect(field("Remember URL pattern")).toExist()
 			yield* play.click(button("Open in Work"))
 
 			expect(shell.sent).toEqual([
@@ -118,6 +120,52 @@ it("arms and submits LinkGate approval with remembered rule or denies on Block",
 				_tag: "AnswerPendingLink",
 				id: pendingId,
 				decision: { _tag: "Deny" },
+			})
+		}),
+	))
+
+it("allows picking *.example.com wildcard or editing the custom pattern in LinkGate", () =>
+	run(
+		Effect.gen(function* () {
+			const { play, shell } = yield* mount
+			const pendingId = PendingLinkId.make("link-2")
+			yield* shell.state({
+				...twoProfiles,
+				overlay: { _tag: "LinkGate" },
+				pendingLink: {
+					id: pendingId,
+					url: "https://app.example.com/some-company/dashboard",
+					source: "OpenUrl",
+					matchedRuleId: null,
+					suggestedProfileId: workId,
+					defaultTarget: "LittleArc",
+				},
+			})
+
+			yield* TestClock.adjust("500 millis")
+			yield* play.click(button("*.example.com"))
+			yield* play
+				.expect(Locator.text("Matches example.com and all subdomains (*.example.com)"))
+				.toExist()
+			yield* play.type(field("Remember URL pattern"), "*.example.com/some-company")
+			yield* play
+				.expect(Locator.text("Matches *.example.com paths starting with /some-company"))
+				.toExist()
+			yield* play.click(button("Open in Work"))
+
+			expect(shell.sent.at(-1)).toEqual({
+				_tag: "AnswerPendingLink",
+				id: pendingId,
+				decision: {
+					_tag: "Approve",
+					profileId: workId,
+					target: "LittleArc",
+					rememberPattern: {
+						host: "example.com",
+						includeSubdomains: true,
+						pathPrefix: "/some-company",
+					},
+				},
 			})
 		}),
 	))
