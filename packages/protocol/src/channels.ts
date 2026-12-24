@@ -29,6 +29,8 @@ export const Channel = {
 	link: "bark:link",
 	/** A link a person dropped at a tab's page's edge, to open in Split View (`SplitLink`), from Bark's isolated world. */
 	splitLink: "bark:split-link",
+	/** A page's isolated world checking candidate link URLs, cross-origin stylesheets, or clicked links for `:visited` styling. */
+	visited: "bark:visited",
 	/** The active profile's browsing history (`HistoryUpdate`), to the command palette's view while it is open. */
 	history: "bark:history",
 	/** What the palette learned of the active profile (`PaletteMemory`), to its view while it is open. */
