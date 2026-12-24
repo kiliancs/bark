@@ -83,6 +83,7 @@ interface SecondaryWindowsHooks {
 	readonly littlePromptDismissed?: (id: LittleArcId) => boolean
 	readonly littleFramesLeft?: (id: LittleArcId) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly recordSecondaryVisit?: (owner: Profile, contents: Page, url: string) => void
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
@@ -101,6 +102,7 @@ interface MutableSecondaryHooks {
 	littlePromptDismissed: (id: LittleArcId) => boolean
 	littleFramesLeft: (id: LittleArcId) => void
 	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
+	recordSecondaryVisit: (owner: Profile, contents: Page, url: string) => void
 	evaluatePopup: (
 		owner: Profile,
 		pageUrl: string,
@@ -176,6 +178,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			littlePromptDismissed: () => false,
 			littleFramesLeft: () => {},
 			syncAutoplayOnNavigated: () => {},
+			recordSecondaryVisit: () => {},
 			evaluatePopup: () => false,
 			syncPrompt: () => {},
 		}
@@ -199,6 +202,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			if (next.littlePromptDismissed) hooks.littlePromptDismissed = next.littlePromptDismissed
 			if (next.littleFramesLeft) hooks.littleFramesLeft = next.littleFramesLeft
 			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
+			if (next.recordSecondaryVisit) hooks.recordSecondaryVisit = next.recordSecondaryVisit
 			if (next.evaluatePopup) hooks.evaluatePopup = next.evaluatePopup
 			if (next.syncPrompt) hooks.syncPrompt = next.syncPrompt
 		}
@@ -289,6 +293,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			darken: (owner, contents) => hooks.darken(owner, contents),
 			syncAutoplayOnNavigated: (owner, contents, url) =>
 				hooks.syncAutoplayOnNavigated(owner, contents, url),
+			recordSecondaryVisit: (owner, contents, url) => hooks.recordSecondaryVisit(owner, contents, url),
 			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
 				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			loadCarrying,
@@ -363,6 +368,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			framesLeft: (id) => hooks.littleFramesLeft(id),
 			syncAutoplayOnNavigated: (owner, contents, url) =>
 				hooks.syncAutoplayOnNavigated(owner, contents, url),
+			recordSecondaryVisit: (owner, contents, url) => hooks.recordSecondaryVisit(owner, contents, url),
 			evaluatePopup: (owner, pageUrl, activation, isVisible) =>
 				hooks.evaluatePopup(owner, pageUrl, activation, isVisible),
 			routeInApp,

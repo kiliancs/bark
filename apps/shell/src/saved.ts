@@ -506,3 +506,20 @@ export const savedLinkRouting = {
 	),
 	write: Schema.encodeSync(LinkRoutingJson),
 }
+
+export const VisitedLinkEntry = Schema.Struct({
+	url: Schema.String,
+	lastVisit: Schema.Finite,
+})
+export type VisitedLinkEntry = Schema.Schema.Type<typeof VisitedLinkEntry>
+
+const decodeVisitedLinkEntry = Schema.decodeUnknownOption(VisitedLinkEntry)
+const visitedLinks = listOf(decodeVisitedLinkEntry)
+
+/** Pre-redirect URLs clicked by a profile, newest first, kept separate from `history.json`. */
+export const savedVisitedLinks = {
+	name: "visited-links.json",
+	read: (text: string | undefined): ReadonlyArray<VisitedLinkEntry> => visitedLinks.read(text),
+	readable: visitedLinks.readable,
+	write: Schema.encodeSync(Schema.fromJsonString(Schema.Array(VisitedLinkEntry))),
+}
