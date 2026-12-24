@@ -35,7 +35,14 @@ import type { FaviconMemory } from "./favicon-memory.ts"
 import { POPUP_OVERRIDES_FILE } from "./popups.ts"
 import type { VisitStore } from "./visit-store.ts"
 import type { BrowserAction, SidebarState } from "@bark/browser-state"
-import { type DarkSiteSetting, savedDarkSites, savedLiveFolders, savedPinnedExtensions } from "./saved.ts"
+import {
+	type DarkSiteSetting,
+	savedDarkSites,
+	savedLiveFolders,
+	savedPinnedExtensions,
+	savedVisitedLinks,
+	type VisitedLinkEntry,
+} from "./saved.ts"
 import type { Pin } from "./pinned-page.ts"
 import { noSiteEngines, type SiteEngines } from "./site-engines.ts"
 
@@ -93,6 +100,8 @@ export interface Profile extends SidebarState {
 	readonly journal: VisitStore | undefined
 	/** The pages it visited, newest first, saved to `history.json`. */
 	history: ReadonlyArray<HistoryEntry>
+	/** Pre-redirect URLs it clicked through, newest first, saved to `visited-links.json`. */
+	visitedLinks: ReadonlyArray<VisitedLinkEntry>
 	/** What its palette learned: picks, switches and actions run, saved to `palette.json`. */
 	palette: PaletteMemory
 	/** The icons its pages last showed, by page and site, which a tab keeps while its page loads. */
@@ -124,6 +133,7 @@ export const autoplayOverridesFile = (profile: Profile) => join(profile.dir, AUT
 export const popupOverridesFile = (profile: Profile) => join(profile.dir, POPUP_OVERRIDES_FILE)
 export const boostsFile = (profile: Profile) => join(profile.dir, savedBoosts.name)
 export const darkSitesFile = (profile: Profile) => join(profile.dir, savedDarkSites.name)
+export const visitedLinksFile = (profile: Profile) => join(profile.dir, savedVisitedLinks.name)
 
 /** What a profile saved of its own, read before it starts. */
 export interface SavedProfile {
@@ -134,6 +144,7 @@ export interface SavedProfile {
 	readonly autoplayOverrides: ReadonlyArray<AutoplayOverride>
 	readonly popupOverrides: ReadonlyArray<PopupOverride>
 	readonly history: ReadonlyArray<HistoryEntry>
+	readonly visitedLinks: ReadonlyArray<VisitedLinkEntry>
 	readonly palette: PaletteMemory
 	readonly mods: ReadonlyArray<SavedMod>
 	readonly boosts: ReadonlyArray<Boost>
@@ -149,6 +160,7 @@ export const NOTHING_SAVED: SavedProfile = {
 	autoplayOverrides: [],
 	popupOverrides: [],
 	history: [],
+	visitedLinks: [],
 	palette: EMPTY_PALETTE_MEMORY,
 	boosts: [],
 	darkSites: new Map(),

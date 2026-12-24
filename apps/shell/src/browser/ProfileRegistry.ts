@@ -51,6 +51,7 @@ import { encodeSavedProfiles, profileDir, type ProfileMeta } from "../profiles.t
 import {
 	savedDarkSites,
 	savedHistory,
+	savedVisitedLinks,
 	savedLiveFolders,
 	savedPaletteMemory,
 	savedPinnedExtensions,
@@ -515,6 +516,7 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				liveFolders: saved.liveFolders,
 				journal,
 				history: recentHistory,
+				visitedLinks: saved.visitedLinks,
 				palette: saved.palette,
 				icons: yield* makeFaviconMemory(),
 				pinned: Option.getOrElse(saved.pinned, (): ReadonlySet<string> => new Set()),
@@ -608,6 +610,9 @@ export class ProfileRegistry extends Context.Service<ProfileRegistry>()("bark/br
 				),
 				history: savedHistory.read(
 					yield* storage.load(join(dir, savedHistory.name), savedHistory.readable),
+				),
+				visitedLinks: savedVisitedLinks.read(
+					yield* storage.load(join(dir, savedVisitedLinks.name), savedVisitedLinks.readable),
 				),
 				palette: savedPaletteMemory.read(
 					yield* storage.load(join(dir, savedPaletteMemory.name), savedPaletteMemory.readable),

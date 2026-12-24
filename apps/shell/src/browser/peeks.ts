@@ -37,6 +37,7 @@ export interface PeeksOptions {
 	/** Gives the page `owner`'s sites drawn dark. */
 	readonly darken: (owner: Profile, contents: Page) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly recordSecondaryVisit?: (owner: Profile, contents: Page, url: string) => void
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
@@ -122,6 +123,7 @@ export const makePeeks = (options: PeeksOptions) => {
 						TitleChanged: publish,
 						Navigated: ({ url }) => {
 							options.syncAutoplayOnNavigated?.(owner, contents, url)
+							options.recordSecondaryVisit?.(owner, contents, url)
 							publish()
 						},
 						NavigatedInPage: publish,

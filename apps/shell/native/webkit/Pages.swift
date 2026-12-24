@@ -591,11 +591,17 @@ final class Tab: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
     // View (`split-link-page.ts`), from the main frame alone.
     if message.name == "barkIsolated" {
       guard message.world == isolatedWorld,
-        channel == "link" || (channel == "splitLink" && message.frameInfo.isMainFrame),
+        channel == "link" || channel == "visited"
+          || (channel == "splitLink" && message.frameInfo.isMainFrame),
         let report = body["payload"] as? [String: Any], JSONSerialization.isValidJSONObject(report),
         let data = try? JSONSerialization.data(withJSONObject: report), data.count <= 65536
       else { return }
-      let said = channel == "link" ? "bark:link" : "bark:split-link"
+      let said: String
+      switch channel {
+      case "link": said = "bark:link"
+      case "visited": said = "bark:visited"
+      default: said = "bark:split-link"
+      }
       return engineLine.emit("Message", id, ["channel": said, "payload": report])
     }
     guard message.name == "barkMedia" else { return }
