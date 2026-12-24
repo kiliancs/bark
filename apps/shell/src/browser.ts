@@ -90,6 +90,7 @@ const listenToPages = Effect.fn("Browser.listenToPages")(function* () {
 	const { tabs, tabIdOf, splitView, isShown, select } = yield* TabStore
 	const { engineAsks } = yield* PageLifecycle
 	const { floatingVideos, littleArcs, modWindows, pagePlaying, handleLinkMessage } = yield* SecondaryWindows
+	const { handleVisitedMessage } = yield* BrowserHistory
 	const { resetPage } = yield* StateProjection
 	const { run, shortcuts } = yield* CommandDispatcher
 	const telemetry = yield* Telemetry
@@ -190,6 +191,7 @@ const listenToPages = Effect.fn("Browser.listenToPages")(function* () {
 		handleLinkMessage(page, payload, shortcuts.pageAnsweredUndo),
 	)
 	yield* onMessages(Channel.splitLink, splitView.receiveLink)
+	yield* onMessages(Channel.visited, ({ page, payload }) => handleVisitedMessage(page, payload))
 	yield* onMessages(Channel.backToTab, ({ page }) => {
 		const id = tabIdOf(page)
 		if (id === undefined || !tabs.has(id) || tearingDown()) return

@@ -202,6 +202,7 @@ pub(crate) fn isolated_said(id: i64, said: &str, main_frame: Option<bool>) {
     let channel = match said.get("channel").and_then(Value::as_str) {
         Some("link") => "bark:link",
         Some("splitLink") if main_frame != Some(false) => "bark:split-link",
+        Some("visited") => "bark:visited",
         Some("dark") if main_frame != Some(false) => {
             if let Some(native) = said.pointer("/payload/nativeDark").and_then(Value::as_bool) {
                 set_native_dark(id, native);
