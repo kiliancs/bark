@@ -15,6 +15,7 @@ import { LINK_EDGE_BAND } from "@bark/protocol"
 import { installBackspaceNavigation } from "./backspace-navigation.ts"
 import { installLinks } from "./link-page.ts"
 import { splitLinkScript } from "./split-link-page.ts"
+import { installVisitedLinks } from "./visited-page.ts"
 
 /** Each script of this world, as a call with `post(channel, payload)` in scope. */
 const installers = [
@@ -22,6 +23,7 @@ const installers = [
 	splitLinkScript("post", LINK_EDGE_BAND),
 	`(${installBackspaceNavigation.toString()})` +
 		`(window, document, (direction) => post("link", { _tag: "NavigateHistory", direction }))`,
+	`(${installVisitedLinks.toString()})()(post)`,
 ]
 
 /** The world's scripts, saying what they say through `line`, a function of `(channel, payload)`. */

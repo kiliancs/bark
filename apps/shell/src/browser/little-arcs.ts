@@ -119,6 +119,7 @@ export interface LittleArcsOptions {
 	/** A frame left the Little Arc's page: what it asked is refused. */
 	readonly framesLeft: (id: LittleArcId) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
+	readonly recordSecondaryVisit?: (owner: Profile, contents: Page, url: string) => void
 	readonly evaluatePopup?: (
 		owner: Profile,
 		pageUrl: string,
@@ -379,6 +380,7 @@ export const makeLittleArcs = (options: LittleArcsOptions) => {
 										// What the last page asked is not this one's to answer.
 										promptsLeft(id)
 										options.syncAutoplayOnNavigated?.(owner, contents, url)
+										options.recordSecondaryVisit?.(owner, contents, url)
 										publish()
 									}),
 								NavigatedInPage: () => Effect.sync(publish),

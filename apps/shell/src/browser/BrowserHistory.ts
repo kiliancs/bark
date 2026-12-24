@@ -1,4 +1,5 @@
 /** Visit journal, palette memory, search suggestions and clearing browsing data. */
+import type { Page } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import {
 	type BrowsingData,
@@ -21,18 +22,41 @@ import {
 	TabId,
 	VisitPage,
 } from "@bark/protocol"
-import { Context, Effect, Layer, Schema } from "effect"
-import { historyOf, live, type OpenTab, type Profile } from "../browser-model.ts"
+import { Context, Effect, Layer, Option, Schema } from "effect"
+import { historyOf, live, type OpenTab, type Profile, visitedLinksFile } from "../browser-model.ts"
 import { atPin, samePage, SETTLING_HOME_MS } from "../pinned-page.ts"
+import { savedVisitedLinks, type VisitedLinkEntry } from "../saved.ts"
+import {
+	applyCrossOriginVisitedCssScript,
+	applyVisitedUrlsScript,
+	collectVisitedLinksScript,
+	filterVisitedUrls,
+	hasVisitedPseudo,
+	VISITED_WORLD,
+	visitedKeySet,
+	visitedLinkKey,
+} from "../visited-links.ts"
 import { BrowserPrefs } from "./BrowserPrefs.ts"
 import { BrowserRuntime } from "./BrowserRuntime.ts"
 import type { CommandHandlers } from "./commands.ts"
 import { PageLifecycle } from "./PageLifecycle.ts"
 import { ProfileRegistry } from "./ProfileRegistry.ts"
 import { makeSearchSuggestions } from "./search-suggestions.ts"
+import { SecondaryWindows } from "./SecondaryWindows.ts"
 import { SiteControls } from "./SiteControls.ts"
 import { TabStore } from "./TabStore.ts"
 import { WindowChrome } from "./WindowChrome.ts"
+
+const VisitedMessageSchema = Schema.Union([
+	Schema.TaggedStruct("Check", { urls: Schema.Array(Schema.String) }),
+	Schema.TaggedStruct("Stylesheet", { url: Schema.String }),
+	Schema.TaggedStruct("Click", { url: Schema.String }),
+])
+const decodeVisitedMessage = Schema.decodeUnknownOption(VisitedMessageSchema)
+const decodeStringArray = Schema.decodeUnknownOption(Schema.Array(Schema.String))
+
+const MAX_VISITED_REDIRECTS = 2000
+const MAX_VISITED_STYLESHEET_BYTES = 5 * 1024 * 1024
 
 const encodeVisitPage = Schema.encodeSync(VisitPage)
 
@@ -47,21 +71,112 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 		const profileRegistry = yield* ProfileRegistry
 		const tabStore = yield* TabStore
 		const pageLifecycle = yield* PageLifecycle
+		const secondaryWindows = yield* SecondaryWindows
 		const siteControls = yield* SiteControls
 		const desktop = yield* Desktop
-		const { clock, runFork, publish } = runtime
+		const { clock, runFork, publish, write } = runtime
 		const { prefs } = browserPrefs
 		const { window, overlayView, overlays } = chrome
 		const { current } = profileRegistry
-		const { tabs, tabPersistence } = tabStore
+		const { tabs, tabIdOf, tabPersistence } = tabStore
 		const { downloads } = siteControls
 
 		/** The journal's id for the visit each tab is on, which a rewrite in place or a title updates. */
 		const visitIds = new WeakMap<OpenTab, number>()
-		const changeHistory = (owner: Profile, history: ReadonlyArray<HistoryEntry>) => {
+		/** Last clicked HTTP(S) URL per page before any server redirects commit. */
+		const pendingClickedUrl = new WeakMap<Page, string>()
+		/** Optional secondary-window (Peek / Little Arc) page-to-profile resolver. */
+		const secondaryOwners = new WeakMap<Page, Profile>()
+		/** Cached canonical visited-link key set per profile, invalidated by history/visitedLinks ref changes. */
+		const visitedCache = new WeakMap<
+			Profile,
+			{
+				readonly history: Profile["history"]
+				readonly visitedLinks: Profile["visitedLinks"]
+				readonly keys: ReadonlySet<string>
+			}
+		>()
+		const EMPTY_KEYS: ReadonlySet<string> = new Set()
+
+		const visitedKeysOf = (owner: Profile): ReadonlySet<string> => {
+			if (owner.private) return EMPTY_KEYS
+			const cached = visitedCache.get(owner)
+			if (
+				cached !== undefined &&
+				cached.history === owner.history &&
+				cached.visitedLinks === owner.visitedLinks
+			) {
+				return cached.keys
+			}
+			const keys = visitedKeySet([
+				...owner.history.map((entry) => entry.url),
+				...owner.visitedLinks.map((entry) => entry.url),
+			])
+			visitedCache.set(owner, { history: owner.history, visitedLinks: owner.visitedLinks, keys })
+			return keys
+		}
+
+		const ownerOfPage = (page: Page): Profile | undefined => {
+			const id = tabIdOf(page)
+			if (id !== undefined) return tabs.get(id)?.profile
+			return secondaryOwners.get(page)
+		}
+
+		const refreshVisitedPage = (owner: Profile, contents: Page) => {
+			const keys = visitedKeysOf(owner)
+			void runFork(
+				contents.runIsolated(VISITED_WORLD, collectVisitedLinksScript()).pipe(
+					Effect.flatMap((result) => {
+						const urls = Option.getOrElse(decodeStringArray(result), () => [])
+						const matched = filterVisitedUrls(urls, keys)
+						return contents.runIsolated(
+							VISITED_WORLD,
+							applyVisitedUrlsScript(matched, urls, true),
+						)
+					}),
+					Effect.catch(() => Effect.void),
+				),
+			)
+		}
+
+		/** Tells every live tab of `owner` that its visited history changed so link styles update live. */
+		const syncVisitedPages = (owner: Profile) => {
+			for (const open of tabs.values()) {
+				if (open.profile !== owner) continue
+				const contents = live(open)
+				if (contents !== undefined) refreshVisitedPage(owner, contents)
+			}
+		}
+
+		const saveVisitedLinks = (owner: Profile, next: ReadonlyArray<VisitedLinkEntry>) => {
+			if (owner.private || next === owner.visitedLinks) return
+			owner.visitedLinks = next
+			write(visitedLinksFile(owner), savedVisitedLinks.write(next))
+			syncVisitedPages(owner)
+		}
+
+		const recordVisitedRedirect = (owner: Profile, contents: Page, committedUrl: string) => {
+			const requested = pendingClickedUrl.get(contents)
+			pendingClickedUrl.delete(contents)
+			if (owner.private || requested === undefined) return
+			const requestedKey = visitedLinkKey(requested)
+			if (requestedKey === null || requestedKey === visitedLinkKey(committedUrl)) return
+			const at = clock.currentTimeMillisUnsafe()
+			const next: ReadonlyArray<VisitedLinkEntry> = [
+				{ url: requested, lastVisit: at },
+				...owner.visitedLinks.filter((entry) => visitedLinkKey(entry.url) !== requestedKey),
+			].slice(0, MAX_VISITED_REDIRECTS)
+			saveVisitedLinks(owner, next)
+		}
+
+		const changeHistory = (owner: Profile, history: ReadonlyArray<HistoryEntry>, syncVisited = true) => {
 			if (history === owner.history || owner.private) return
+			const previousKeys = syncVisited ? visitedKeysOf(owner) : undefined
 			owner.history = history
 			tabPersistence.historyChanged(owner)
+			if (previousKeys !== undefined && visitedKeysOf(owner).size !== previousKeys.size) {
+				syncVisitedPages(owner)
+			}
 		}
 
 		const changePalette = (owner: Profile, palette: PaletteMemory) => {
@@ -127,6 +242,8 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 					void runFork(Effect.logWarning("Could not save a visit"))
 				}
 			}
+			const contents = live(open)
+			if (contents !== undefined && !inPage) recordVisitedRedirect(open.profile, contents, url)
 			changeHistory(
 				open.profile,
 				recordVisit(
@@ -151,7 +268,11 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			} catch {
 				void runFork(Effect.logWarning("Could not update a visit"))
 			}
-			changeHistory(owner, describeVisit(owner.history, { ...page, favicon: keptIcon(page.favicon) }))
+			changeHistory(
+				owner,
+				describeVisit(owner.history, { ...page, favicon: keptIcon(page.favicon) }),
+				false,
+			)
 		}
 
 		/** The History sheet's page of visits, or the page after one is forgotten, sent to the overlay. */
@@ -195,6 +316,14 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			if (!cur.private) {
 				cur.history = next
 				tabPersistence.flushHistory(cur)
+				const key = visitedLinkKey(url)
+				if (key !== null) {
+					const kept = cur.visitedLinks.filter((entry) => visitedLinkKey(entry.url) !== key)
+					if (kept.length !== cur.visitedLinks.length) saveVisitedLinks(cur, kept)
+					else syncVisitedPages(cur)
+				} else {
+					syncVisitedPages(cur)
+				}
 				publish()
 			}
 			// Nor is the page boosted for what was typed to reach it, if it is visited again.
@@ -221,6 +350,12 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 							}),
 						)
 					}
+					const keptLinks =
+						data.range === "AllTime"
+							? []
+							: owner.visitedLinks.filter((entry) => entry.lastVisit < since)
+					if (keptLinks.length !== owner.visitedLinks.length) saveVisitedLinks(owner, keptLinks)
+					else syncVisitedPages(owner)
 				}
 				const kept = new Set(owner.history.map(({ url }) => url))
 				const gone = new Set(owner.palette.picks.flatMap(({ url }) => (kept.has(url) ? [] : [url])))
@@ -256,6 +391,66 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			publish()
 		}
 
+		// BOUNDARY: visited-link check, cross-origin stylesheet, and click reports from bark-isolated.
+		const handleVisitedMessage = (page: Page, payload: unknown) => {
+			const message = decodeVisitedMessage(payload)
+			if (Option.isNone(message)) return
+			const owner = ownerOfPage(page)
+			if (owner === undefined || owner.private) return
+			switch (message.value._tag) {
+				case "Click": {
+					pendingClickedUrl.set(page, message.value.url)
+					return
+				}
+				case "Check": {
+					const urls = message.value.urls
+					if (urls.length === 0) return
+					const matched = filterVisitedUrls(urls, visitedKeysOf(owner))
+					if (matched.length === 0) return
+					void runFork(
+						page
+							.runIsolated(VISITED_WORLD, applyVisitedUrlsScript(matched, urls, false))
+							.pipe(Effect.catch(() => Effect.void)),
+					)
+					return
+				}
+				case "Stylesheet": {
+					const rawUrl = message.value.url
+					if (!/^https?:\/\//i.test(rawUrl)) return
+					void runFork(
+						Effect.tryPromise(async () => {
+							const response = await fetch(rawUrl, { credentials: "omit" })
+							if (!response.ok) return ""
+							const length = Number(response.headers.get("content-length") ?? "0")
+							if (Number.isFinite(length) && length > MAX_VISITED_STYLESHEET_BYTES) return ""
+							const text = await response.text()
+							if (text.length > MAX_VISITED_STYLESHEET_BYTES || !hasVisitedPseudo(text))
+								return ""
+							return text
+						}).pipe(
+							Effect.flatMap((cssText) =>
+								cssText === ""
+									? Effect.void
+									: page.runIsolated(
+											VISITED_WORLD,
+											applyCrossOriginVisitedCssScript(rawUrl, cssText),
+										),
+							),
+							Effect.catch(() => Effect.void),
+						),
+					)
+				}
+			}
+		}
+
+		const recordSecondaryVisit = (owner: Profile, contents: Page, url: string) => {
+			secondaryOwners.set(contents, owner)
+			if (owner.private) return
+			recordVisitedRedirect(owner, contents, url)
+			const now = clock.currentTimeMillisUnsafe()
+			changeHistory(owner, recordVisit(owner.history, { url, title: "", favicon: null }, now))
+		}
+
 		const searchSuggestions = yield* makeSearchSuggestions({
 			prefs,
 			isPrivate: () => current().private,
@@ -267,6 +462,7 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 		chrome.registerHooks({ suggestions: searchSuggestions.stop })
 		tabStore.registerHooks({ noteTabSwitch })
 		pageLifecycle.registerHooks({ remember, describePage })
+		secondaryWindows.registerHooks({ recordSecondaryVisit })
 		const commands = {
 			QueryVisits: showVisits,
 			ForgetVisit: showVisits,
@@ -291,7 +487,7 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			| "DeleteHistoryEntry"
 			| "RememberPalettePick"
 		>
-		return { commands, changeHistory }
+		return { commands, changeHistory, handleVisitedMessage, recordSecondaryVisit }
 	}),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
