@@ -83,6 +83,8 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 
 		/** The journal's id for the visit each tab is on, which a rewrite in place or a title updates. */
 		const visitIds = new WeakMap<OpenTab, number>()
+		/** Pages that have actively sent a `bark:visited` message from `bark-isolated`. */
+		const visitedPages = new WeakSet<Page>()
 		/** Last clicked HTTP(S) URL per page before any server redirects commit. */
 		const pendingClickedUrl = new WeakMap<Page, string>()
 		/** Optional secondary-window (Peek / Little Arc) page-to-profile resolver. */
@@ -122,6 +124,15 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			return secondaryOwners.get(page)
 		}
 
+		const hasVisitedPage = (owner: Profile): boolean => {
+			for (const open of tabs.values()) {
+				if (open.profile !== owner) continue
+				const contents = live(open)
+				if (contents !== undefined && visitedPages.has(contents)) return true
+			}
+			return false
+		}
+
 		const refreshVisitedPage = (owner: Profile, contents: Page) => {
 			const keys = visitedKeysOf(owner)
 			void runFork(
@@ -139,12 +150,12 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			)
 		}
 
-		/** Tells every live tab of `owner` that its visited history changed so link styles update live. */
+		/** Tells every live tab of `owner` that participates in `bark:visited` to refresh its link marks. */
 		const syncVisitedPages = (owner: Profile) => {
 			for (const open of tabs.values()) {
 				if (open.profile !== owner) continue
 				const contents = live(open)
-				if (contents !== undefined) refreshVisitedPage(owner, contents)
+				if (contents !== undefined && visitedPages.has(contents)) refreshVisitedPage(owner, contents)
 			}
 		}
 
@@ -152,7 +163,7 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			if (owner.private || next === owner.visitedLinks) return
 			owner.visitedLinks = next
 			write(visitedLinksFile(owner), savedVisitedLinks.write(next))
-			syncVisitedPages(owner)
+			if (hasVisitedPage(owner)) syncVisitedPages(owner)
 		}
 
 		const recordVisitedRedirect = (owner: Profile, contents: Page, committedUrl: string) => {
@@ -171,7 +182,8 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 
 		const changeHistory = (owner: Profile, history: ReadonlyArray<HistoryEntry>, syncVisited = true) => {
 			if (history === owner.history || owner.private) return
-			const previousKeys = syncVisited ? visitedKeysOf(owner) : undefined
+			const checkVisited = syncVisited && hasVisitedPage(owner)
+			const previousKeys = checkVisited ? visitedKeysOf(owner) : undefined
 			owner.history = history
 			tabPersistence.historyChanged(owner)
 			if (previousKeys !== undefined && visitedKeysOf(owner).size !== previousKeys.size) {
@@ -398,6 +410,7 @@ export class BrowserHistory extends Context.Service<BrowserHistory>()("bark/brow
 			if (Option.isNone(message)) return
 			const owner = ownerOfPage(page)
 			if (owner === undefined || owner.private) return
+			visitedPages.add(page)
 			switch (message.value._tag) {
 				case "Click": {
 					pendingClickedUrl.set(page, message.value.url)
