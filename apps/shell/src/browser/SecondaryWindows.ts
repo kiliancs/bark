@@ -795,9 +795,14 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			leavingProfile: (run) => floatingVideos.leavingProfile(run),
 		})
 
-		const openRouted = (url: string, targetProfile: Profile, target: "Tab" | "LittleArc") =>
+		const openRouted = (
+			url: string,
+			targetProfile: Profile,
+			target: "Tab" | "LittleArc",
+			from?: string,
+		) =>
 			Match.value(target).pipe(
-				Match.when("LittleArc", () => littleArcWindows.openLittleArc(url, targetProfile)),
+				Match.when("LittleArc", () => littleArcWindows.openLittleArc(url, targetProfile, from)),
 				Match.when("Tab", () => {
 					const opened = openTab(targetProfile, url, true, "Today")
 					linkRouting.watch(opened)
@@ -808,7 +813,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				Match.exhaustive,
 			)
 
-		const handleExternalLink = (rawUrl: string): Effect.Effect<void> =>
+		const handleExternalLink = (rawUrl: string, from?: string): Effect.Effect<void> =>
 			Effect.gen(function* () {
 				if (tearingDown()) return
 				const url = parsedHref(rawUrl)
@@ -817,10 +822,10 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 					Match.tags({
 						OpenInProfile: ({ profileId, target }) =>
 							Effect.sync(() =>
-								openRouted(url, routableProfile(profileId) ?? publicProfile(), target),
+								openRouted(url, routableProfile(profileId) ?? publicProfile(), target, from),
 							),
 						OpenActive: ({ target }) =>
-							Effect.sync(() => openRouted(url, publicProfile(), target)),
+							Effect.sync(() => openRouted(url, publicProfile(), target, from)),
 						Prompt: ({ matchedRuleId, suggestedProfileId, defaultTarget }) =>
 							Effect.gen(function* () {
 								const answer = yield* linkGate.request({
@@ -855,6 +860,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 													url,
 													routableProfile(profileId) ?? publicProfile(),
 													target,
+													from,
 												)
 											}),
 										Deny: () => Effect.void,
