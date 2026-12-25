@@ -359,7 +359,7 @@ it("mutes and unmutes the tab on screen from the palette", () =>
 	))
 
 it("marks cross-profile media players at rest while keeping playback controls functional", () =>
-	withBrowserPlay(({ play, memory }, browser) =>
+	withBrowserPlay(({ app, memory }, browser) =>
 		Effect.gen(function* () {
 			const song = browser.openTab("https://music.example/", false, "Today")
 			browser.openTab("https://work.example/", true, "Today")
@@ -379,8 +379,8 @@ it("marks cross-profile media players at rest while keeping playback controls fu
 
 			const first = browser.state().activeProfileId
 			const stack = HtmlLocator.role("group", { name: "Now Playing" })
-			yield* play.expect(stack).toExist()
-			yield* play.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
+			yield* app.expect(stack).toExist()
+			yield* app.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
 
 			// Switch to another profile: the player still plays and is controllable, marked cross-profile.
 			browser.runUserAction("NewProfile", "Ui")
@@ -393,15 +393,15 @@ it("marks cross-profile media players at rest while keeping playback controls fu
 			yield* publish
 
 			expect(browser.state().nowPlaying[0]?.profileId).toBe(first)
-			yield* play.expect(stack).toHaveAttribute("data-cross-profile", "true")
-			yield* play.expect(player("Private Track")).toHaveAttribute("data-cross-profile", "true")
-			yield* play.click(HtmlLocator.role("button", { name: "Pause" }))
+			yield* app.expect(stack).toHaveAttribute("data-cross-profile", "true")
+			yield* app.expect(player("Private Track")).toHaveAttribute("data-cross-profile", "true")
+			yield* app.click(HtmlLocator.role("button", { name: "Pause" }))
 			yield* publish
 			expect(pausedInFrames(memory.scripts, songPage)).toBe(true)
 
 			// Returning to the profile that owns the media clears the cross-profile marker.
 			browser.run({ _tag: "SelectProfile", id: first })
 			yield* publish
-			yield* play.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
+			yield* app.expect(Locator.attr("data-cross-profile", "true")).toBeAbsent()
 		}),
 	))

@@ -324,7 +324,7 @@ export const appMenuOf = (state: BrowserState): ReadonlyArray<NativeMenu> => {
 /** What the drawn menus' items do: the actions, and what macOS's own roles do for the menu bar. */
 export interface AppMenuRuns {
 	readonly action: (id: ActionId) => void
-	readonly select: (target: "tab" | "profile", index: number) => void
+	readonly select: (target: "tab" | "profile" | "newTabInProfile", index: number) => void
 	readonly minimize: () => void
 	readonly zoom: () => void
 	readonly quit: () => void

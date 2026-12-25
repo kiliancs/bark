@@ -496,7 +496,9 @@ const acceptRequests = Effect.fn("Browser.acceptRequests")(function* (flush: () 
 		Effect.timeoutOption(WINDOW_SHOWN_WAIT),
 		Effect.andThen(
 			Effect.acquireRelease(
-				Effect.sync(() => incomingLinks.take((url) => void runFork(handleExternalLink(url)))),
+				Effect.sync(() =>
+					incomingLinks.take((url, from) => void runFork(handleExternalLink(url, from))),
+				),
 				(stop) => Effect.sync(stop),
 			),
 		),
