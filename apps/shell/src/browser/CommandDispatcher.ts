@@ -165,7 +165,11 @@ const bindActions = Effect.fn("Browser.bindActions")(function* (
 				drawnAppMenu(state(), menu, {
 					action: (id) => runUserAction(id, "Menu", true),
 					select: (target, index) =>
-						target === "profile" ? selectProfileAt(index) : selectTabAt(index),
+						target === "profile"
+							? selectProfileAt(index)
+							: target === "newTabInProfile"
+								? openNewTabInProfileAt(index)
+								: selectTabAt(index),
 					minimize: window.minimize,
 					zoom: window.toggleMaximized,
 					quit,
