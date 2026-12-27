@@ -42,7 +42,7 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 const engine = randomBytes(2_000_000)
 /** An app whose engine is the same as every other's but for its version, as Chromium's is between releases. */
 const makeApp = (folder: string, version: string) => {
-	const app = join(root, folder, "Bark.app")
+	const app = join(root, folder, "Kark.app")
 	mkdirSync(join(app, "Contents", "Resources"), { recursive: true })
 	writeFileSync(join(app, "Contents", "Info.plist"), version)
 	writeFileSync(join(app, "Contents", "Resources", "same"), "the same in both")
@@ -52,7 +52,7 @@ const makeApp = (folder: string, version: string) => {
 const released = makeApp("released", "1.0.1")
 const zip = join(root, "Bark.zip")
 // `tar` in place of `ditto`, below.
-execFileSync("tar", ["-cf", zip, "-C", join(root, "released"), "Bark.app"])
+execFileSync("tar", ["-cf", zip, "-C", join(root, "released"), "Kark.app"])
 const good = await makePatch(
 	{ installed: makeApp("one", "1.0.0"), app: released, from: "1.0.0", to: "1.0.1" },
 	zstdFrame,
@@ -60,7 +60,7 @@ const good = await makePatch(
 const unsignedApp = makeApp("unsigned", "1.0.1")
 writeFileSync(join(unsignedApp, "Contents", "unsigned"), "")
 const unsigned = await makePatch(
-	{ installed: join(root, "one", "Bark.app"), app: unsignedApp, from: "1.0.0", to: "1.0.1" },
+	{ installed: join(root, "one", "Kark.app"), app: unsignedApp, from: "1.0.0", to: "1.0.1" },
 	zstdFrame,
 )
 
@@ -167,7 +167,7 @@ const update = (
 	} = {},
 ) => {
 	const { version = "1.0.0", memory, checks = 1, meanwhile = Effect.void } = options
-	const app = join(root, "Applications", "Bark.app")
+	const app = join(root, "Applications", "Kark.app")
 	// SAFETY: all of the desktop the updater asks for here; anything else it asked would fail the test.
 	const desktop = Layer.succeed(Desktop, {
 		isPackaged: true,
@@ -219,7 +219,7 @@ const filesIn = (folder: string) =>
 const expectReleased = (status: Awaited<ReturnType<typeof update>>) => {
 	expect(status).toEqual({ _tag: "Ready", version: "1.0.1" })
 	expect(readdirSync(updates)).toEqual(["Bark-1.0.1"])
-	const app = join(updates, "Bark-1.0.1", "Bark.app")
+	const app = join(updates, "Bark-1.0.1", "Kark.app")
 	expect(filesIn(app)).toEqual(filesIn(released))
 }
 const downloads = () => requests.filter((path) => path !== "/RELEASES.json")
@@ -345,7 +345,7 @@ describe("a patch that does not work out", () => {
 	})
 
 	it("takes the zip when an installed file was altered, or is gone", async () => {
-		const same = join(root, "Applications/Bark.app/Contents/Resources/same")
+		const same = join(root, "Applications/Kark.app/Contents/Resources/same")
 		writeFileSync(same, "the same in b0th")
 		expectReleased(await update())
 		expect(downloads()).toEqual(["/Bark.patch", "/Bark.zip"])
