@@ -43,7 +43,7 @@ process.on("exit", () => rmSync(work, { recursive: true, force: true }))
 const unzip = async (zip: string, name: string) => {
 	const into = join(work, name)
 	await run("unzip", "-q", zip, "-d", into)
-	return join(into, "Bark.app")
+	return join(into, "Kark.app")
 }
 
 let frames = 0

@@ -28,7 +28,7 @@ let folder: string
 let runs = 0
 /** An app of `version` and its zip, in `into`. */
 const pack = (into: string, version: string, options: { patches?: boolean; engine?: Uint8Array } = {}) => {
-	const app = join(folder, "apps-made", version, "Bark.app")
+	const app = join(folder, "apps-made", version, "Kark.app")
 	mkdirSync(join(app, "Contents", "MacOS"), { recursive: true })
 	const key = options.patches === false ? "" : "\t<key>BarkUpdatePatch</key>\n\t<integer>1</integer>\n"
 	writeFileSync(join(app, "Contents", "Info.plist"), `<plist><dict>\n${key}</dict></plist>\n`)
@@ -39,7 +39,7 @@ const pack = (into: string, version: string, options: { patches?: boolean; engin
 	)
 	symlinkSync("MacOS/Bark", join(app, "Contents", "link"))
 	mkdirSync(into, { recursive: true })
-	execFileSync("zip", ["-qry", join(into, `Bark-${version}-arm64.zip`), "Bark.app"], {
+	execFileSync("zip", ["-qry", join(into, `Kark-${version}-arm64.zip`), "Kark.app"], {
 		cwd: join(app, ".."),
 	})
 	return app
@@ -82,7 +82,7 @@ exec cp "$3/$7" "$9"
 		{ mode: 0o755 },
 	)
 	pack(join(folder, "release"), "0.3.1")
-	writeFileSync(join(folder, "release", "Bark-0.3.1-arm64.dmg"), "the installer")
+	writeFileSync(join(folder, "release", "Kark-0.3.1-arm64.dmg"), "the installer")
 	const feed = releasesFeed("0.3.1", zipUrlOf(REPO, "0.3.1"), new Date("2026-12-25T10:00:00Z"), "")
 	writeFileSync(join(folder, "release", "RELEASES.json"), JSON.stringify(feed))
 })
@@ -110,10 +110,10 @@ describe("the Patches job", { timeout: 60_000 }, () => {
 		const offered = publishedFor("0.3.0")
 		expect(offered?.patch?.url).toBe(`https://github.com/${REPO}/releases/download/v0.3.1/${name}`)
 		expect(publishedFor("0.2.9")).toEqual({ version: "0.3.1", url: zipUrlOf(REPO, "0.3.1") })
-		const app = join(folder, "Bark.app")
+		const app = join(folder, "Kark.app")
 		const patch = join(folder, "release", name)
 		await applyPatch({ installed, patch, app, from: "0.3.0", to: "0.3.1" })
-		execFileSync("diff", ["-r", app, join(folder, "apps-made", "0.3.1", "Bark.app")])
+		execFileSync("diff", ["-r", app, join(folder, "apps-made", "0.3.1", "Kark.app")])
 	})
 
 	it("leaves out a patch that saves too little, and the release has none", () => {

@@ -32,8 +32,8 @@ const feed = releasesFeed(
 beforeEach(() => {
 	folder = mkdtempSync(join(tmpdir(), "bark-publish-"))
 	for (const each of [release(), patches(), join(folder, "temp")]) mkdirSync(each)
-	writeFileSync(join(release(), "Bark-0.3.1-arm64.zip"), "z".repeat(1000))
-	writeFileSync(join(release(), "Bark-0.3.1-arm64.dmg"), "the installer")
+	writeFileSync(join(release(), "Kark-0.3.1-arm64.zip"), "z".repeat(1000))
+	writeFileSync(join(release(), "Kark-0.3.1-arm64.dmg"), "the installer")
 	writeFileSync(join(release(), "RELEASES.json"), JSON.stringify(feed))
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
@@ -51,13 +51,13 @@ const publish = () => {
 	const summed = readFileSync(join(release(), "SHA256SUMS"), "utf8").match(/[^ \n]+$/gm)
 	const files = readdirSync(release()).sort()
 	expect([...(summed ?? []), "SHA256SUMS"].sort()).toEqual(files)
-	expect(readFileSync(join(release(), "Bark-mac-arm64.dmg"), "utf8")).toBe("the installer")
+	expect(readFileSync(join(release(), "Kark-mac-arm64.dmg"), "utf8")).toBe("the installer")
 	return { files, feed: Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))(json) }
 }
 const built = [
-	"Bark-0.3.1-arm64.dmg",
-	"Bark-0.3.1-arm64.zip",
-	"Bark-mac-arm64.dmg",
+	"Kark-0.3.1-arm64.dmg",
+	"Kark-0.3.1-arm64.zip",
+	"Kark-mac-arm64.dmg",
 	"RELEASES.json",
 	"SHA256SUMS",
 ]
@@ -92,15 +92,15 @@ describe("the patches in a release", () => {
 	})
 
 	it("are not looked at without the build they are for", () => {
-		rmSync(join(release(), "Bark-0.3.1-arm64.zip"))
-		expect(publish).toThrow("Bark-0.3.1-arm64.zip is missing")
+		rmSync(join(release(), "Kark-0.3.1-arm64.zip"))
+		expect(publish).toThrow("Kark-0.3.1-arm64.zip is missing")
 	})
 
 	it("can be nothing but patches, whatever the job that made them left", () => {
 		for (const name of [
-			"Bark-0.3.1-arm64.zip",
-			"Bark-0.3.1-arm64.dmg",
-			"Bark-mac-arm64.dmg",
+			"Kark-0.3.1-arm64.zip",
+			"Kark-0.3.1-arm64.dmg",
+			"Kark-mac-arm64.dmg",
 			"RELEASES.json",
 			"SHA256SUMS",
 			"Bark-0.3.1-from-0.3.0-arm64.patch.part",
@@ -117,7 +117,7 @@ describe("the patches in a release", () => {
 		mkdirSync(join(patches(), "Bark-0.3.1-from-0.2.5-arm64.patch"))
 		expect(publish()).toEqual({ files: built, feed })
 		expect(existsSync(join(folder, "owned"))).toBe(false)
-		expect(readFileSync(join(release(), "Bark-0.3.1-arm64.zip"), "utf8")).toBe("z".repeat(1000))
-		expect(readFileSync(join(release(), "Bark-0.3.1-arm64.dmg"), "utf8")).toBe("the installer")
+		expect(readFileSync(join(release(), "Kark-0.3.1-arm64.zip"), "utf8")).toBe("z".repeat(1000))
+		expect(readFileSync(join(release(), "Kark-0.3.1-arm64.dmg"), "utf8")).toBe("the installer")
 	})
 })
