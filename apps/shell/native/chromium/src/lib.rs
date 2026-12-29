@@ -1398,6 +1398,40 @@ mod agent_tests {
             Some(true)
         );
     }
+
+    #[test]
+    fn jpeg_capture_params_only_clips_when_downscaling() {
+        use super::devtools::jpeg_capture_params;
+        let normal = json!({ "pageX": 0.0, "pageY": 120.0, "clientWidth": 1440.0, "clientHeight": 900.0 });
+        assert_eq!(
+            jpeg_capture_params(&normal, 2400.0),
+            json!({ "format": "jpeg", "quality": 80 })
+        );
+        let exact = json!({ "pageX": 0.0, "pageY": 0.0, "clientWidth": 2400.0, "clientHeight": 900.0 });
+        assert_eq!(
+            jpeg_capture_params(&exact, 2400.0),
+            json!({ "format": "jpeg", "quality": 80 })
+        );
+        let empty = json!({ "clientWidth": 0.0, "clientHeight": 0.0 });
+        assert_eq!(
+            jpeg_capture_params(&empty, 2400.0),
+            json!({ "format": "jpeg", "quality": 80 })
+        );
+        assert_eq!(
+            jpeg_capture_params(&normal, 320.0),
+            json!({
+                "format": "jpeg",
+                "quality": 80,
+                "clip": {
+                    "x": 0.0,
+                    "y": 120.0,
+                    "width": 1440.0,
+                    "height": 900.0,
+                    "scale": 320.0 / 1440.0,
+                },
+            })
+        );
+    }
 }
 
 #[cfg(test)]
