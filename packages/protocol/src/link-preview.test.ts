@@ -49,23 +49,25 @@ describe("linkClickOf", () => {
 })
 
 describe("linkDefaultOf", () => {
-	it("does as the engine would with a click it was not left: ⌥ downloads, ⌥⌘ a tab behind, ⇧ in front", () => {
+	it("does as the engine would with a click it was not left: ⌥ downloads, ⌘ and ⌥⌘ a tab behind, ⇧ in front", () => {
 		expect(linkDefaultOf(keys({ alt: true }))).toBe("Download")
 		expect(linkDefaultOf(keys({ alt: true, shift: true }))).toBe("Download")
+		expect(linkDefaultOf(keys({ meta: true }))).toBe("TabBehind")
 		expect(linkDefaultOf(keys({ alt: true, meta: true }))).toBe("TabBehind")
 		expect(linkDefaultOf(keys({ shift: true }))).toBe("TabInFront")
 	})
 })
 
 describe("answeredKeys", () => {
-	it("is ⇧, ⌥ and ⌥⌘ (and ⌥⇧), never ⌃, a plain click, ⌘ or ⇧⌘", () => {
+	it("is ⇧, ⌥, ⌘ and ⌥⌘ (and ⌥⇧), never ⌃, a plain click, ⇧⌘ or ⌥⇧⌘", () => {
 		expect(answeredKeys(keys({ shift: true }))).toBe(true)
 		expect(answeredKeys(keys({ alt: true }))).toBe(true)
+		expect(answeredKeys(keys({ meta: true }))).toBe(true)
 		expect(answeredKeys(keys({ alt: true, meta: true }))).toBe(true)
 		expect(answeredKeys(keys({ alt: true, shift: true }))).toBe(true)
 		expect(answeredKeys(NO_LINK_KEYS)).toBe(false)
-		expect(answeredKeys(keys({ meta: true }))).toBe(false)
 		expect(answeredKeys(keys({ meta: true, shift: true }))).toBe(false)
+		expect(answeredKeys(keys({ meta: true, shift: true, alt: true }))).toBe(false)
 		expect(answeredKeys(keys({ shift: true, ctrl: true }))).toBe(false)
 	})
 })
@@ -89,6 +91,11 @@ describe("linkPreviewWords", () => {
 			emphasis: url,
 			trail: " in Peek",
 		})
+		expect(linkPreviewWords({ url, click: "SwitchTab" })).toEqual({
+			lead: "Switch to ",
+			emphasis: url,
+			trail: "",
+		})
 		const said = (click: Parameters<typeof linkPreviewWords>[0]["click"]) => {
 			const { lead, emphasis, trail } = linkPreviewWords({ url: "https://fast.com/", click })
 			return lead + emphasis + trail
@@ -97,6 +104,7 @@ describe("linkPreviewWords", () => {
 		expect(said("NewTab")).toBe("Open https://fast.com in a new tab")
 		expect(said("NewTabFocused")).toBe("Open https://fast.com in a new tab and focus it")
 		expect(said("LittleArc")).toBe("Open https://fast.com in a Little Arc")
+		expect(said("SwitchTab")).toBe("Switch to https://fast.com")
 		expect(fullAddress("https://fast.com/?q")).toBe("https://fast.com/?q")
 		expect(fullAddress("https://fast.com/a/")).toBe("https://fast.com/a/")
 	})

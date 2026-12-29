@@ -26,7 +26,7 @@ export const NO_LINK_KEYS: LinkKeys = { shift: false, alt: false, meta: false, c
 /**
  * What Bark's link script says about a page's links (`link-page.ts`, in Bark's isolated world). `Hover`:
  * the pointer is over a link to `url`, or over none (`url` ""), with `keys` held. `Click`: a person clicked
- * a link with keys Bark answers itself (⇧, ⌥, ⌥⌘), and the script took the click from the engine, so the
+ * a link with keys Bark answers itself (⇧, ⌥, ⌘, ⌥⌘), and the script took the click from the engine, so the
  * shell opens it either way: as Bark answers it, or as the engine would have (`linkDefaultOf`). BOUNDARY:
  * the native host passes it on as it came; the shell decodes it. `top`: said from the page's top frame,
  * not an iframe's (absent, as from an iframe). `Gesture`: a person pressed a key in the page, or a form
@@ -44,10 +44,17 @@ export const LinkReport = Schema.TaggedUnion({
 export type LinkReport = typeof LinkReport.Type
 
 /**
- * Where a click on the link goes with the keys held: Peek (⇧), Split View (⌥), a new tab behind (⌘) or in
- * front (⇧⌘), or a Little Arc (⌥⌘).
+ * Where a click on the link goes with the keys held: Peek (⇧), Split View (⌥), a new tab behind or an
+ * already-open tab with the same URL (⌘), a new tab in front (⇧⌘), or a Little Arc (⌥⌘).
  */
-export const LinkClick = Schema.Literals(["Peek", "SplitView", "NewTab", "NewTabFocused", "LittleArc"])
+export const LinkClick = Schema.Literals([
+	"Peek",
+	"SplitView",
+	"NewTab",
+	"NewTabFocused",
+	"LittleArc",
+	"SwitchTab",
+])
 export type LinkClick = typeof LinkClick.Type
 
 /** The link preview while the pointer is over a link in a page on screen. */
@@ -94,20 +101,20 @@ export const linkClickOf = (url: string, keys: LinkKeys, places: LinkPlaces): Li
 
 /**
  * Whether Bark answers a click with these keys itself, as the page's link script takes it from the engine
- * (`link-page.ts`): ⇧ (Peek), ⌥ (Split View) and ⌥⌘ (Little Arc), never with ⌃. A click the script says
- * it took with other keys is not one it took.
+ * (`link-page.ts`): ⇧ (Peek), ⌥ (Split View), ⌘ (switch to an open tab or open behind) and ⌥⌘ (Little Arc),
+ * never with ⌃. A click the script says it took with other keys is not one it took.
  */
 export const answeredKeys = ({ shift, alt, meta, ctrl }: LinkKeys) =>
-	!ctrl && ((shift && !meta) || (alt && !shift))
+	!ctrl && ((shift && !meta) || (alt && !shift) || (meta && !shift && !alt))
 
 /**
  * What the engine does with a click Bark answers itself, as Bark does it for a click the script took that
  * the shell does not answer (too long after the press, or another just answered): ⌥ downloads the link,
- * ⌥⌘ opens a tab behind, as ⌘ does, and ⇧, whose window Bark has none of, a tab in front.
+ * ⌘ and ⌥⌘ open a tab behind, and ⇧, whose window Bark has none of, a tab in front.
  */
 export type LinkDefault = "Download" | "TabBehind" | "TabInFront"
 export const linkDefaultOf = ({ alt, meta }: LinkKeys): LinkDefault =>
-	alt ? (meta ? "TabBehind" : "Download") : "TabInFront"
+	alt ? (meta ? "TabBehind" : "Download") : meta ? "TabBehind" : "TabInFront"
 
 /** A web address without its scheme, and without the slash that ends its path; anything else as it is. */
 export const shortAddress = (url: string) => {
@@ -132,12 +139,14 @@ const trailOf = {
 	NewTab: " in a new tab",
 	NewTabFocused: " in a new tab and focus it",
 	LittleArc: " in a Little Arc",
-} satisfies Record<LinkClick, string>
+} satisfies Record<Exclude<LinkClick, "SwitchTab">, string>
 
 export const linkPreviewWords = ({ url, click }: Pick<LinkPreview, "url" | "click">): LinkPreviewWords =>
 	click === null
 		? { lead: "", emphasis: "", trail: shortAddress(url) }
-		: { lead: "Open ", emphasis: fullAddress(url), trail: trailOf[click] }
+		: click === "SwitchTab"
+			? { lead: "Switch to ", emphasis: fullAddress(url), trail: "" }
+			: { lead: "Open ", emphasis: fullAddress(url), trail: trailOf[click] }
 
 /** The capsule's fill when the space has no colour to speak of. */
 const LINK_PREVIEW_NEUTRAL: ThemeColor = hexOfHsl({ h: 0, s: 0, l: 18 / 255 })

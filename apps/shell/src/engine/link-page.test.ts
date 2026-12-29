@@ -320,18 +320,20 @@ describe("installLinks", () => {
 		])
 	})
 
-	it("takes ⇧, ⌥ and ⌥⌘ clicks from the engine and leaves the rest to it", () => {
+	it("takes ⇧, ⌥, ⌘ and ⌥⌘ clicks from the engine and leaves the rest to it", () => {
 		const page = frame()
 		const link = page.link("https://example.com/a")
 		expect(page.click(link, { shiftKey: true })).toBe(true)
 		expect(page.click(link, { altKey: true })).toBe(true)
+		expect(page.click(link, { metaKey: true })).toBe(true)
 		expect(page.click(link, { altKey: true, metaKey: true })).toBe(true)
 		expect(page.click(link)).toBe(false)
-		expect(page.click(link, { metaKey: true })).toBe(false)
 		expect(page.click(link, { metaKey: true, shiftKey: true })).toBe(false)
+		expect(page.click(link, { metaKey: true, shiftKey: true, altKey: true })).toBe(false)
 		expect(page.clicks().map((each) => each.keys)).toEqual([
 			{ ...none, shift: true },
 			{ ...none, alt: true },
+			{ ...none, meta: true },
 			{ ...none, alt: true, meta: true },
 		])
 	})
