@@ -603,6 +603,26 @@ pub(crate) fn captured(id: i64) {
     }
 }
 
+/// Builds `Page.captureScreenshot` params for a JPEG snapshot. Omits `clip` unless the viewport
+/// actually exceeds `max_width`, because CDP's clip path engages viewport emulation and temporarily
+/// overrides the renderer's view size (`bark_chromium_picture`), which can flash on macOS.
+pub(crate) fn jpeg_capture_params(viewport: &Value, max_width: f64) -> Value {
+    let number = |key: &str| viewport.get(key).and_then(Value::as_f64).unwrap_or(0.);
+    let (width, height) = (number("clientWidth"), number("clientHeight"));
+    if width <= 0. || height <= 0. || width <= max_width {
+        return json!({ "format": "jpeg", "quality": 80 });
+    }
+    let scale = max_width / width;
+    json!({
+        "format": "jpeg",
+        "quality": 80,
+        "clip": {
+            "x": number("pageX"), "y": number("pageY"),
+            "width": width, "height": height, "scale": scale,
+        },
+    })
+}
+
 pub(crate) fn take_picture(id: i64, pending: Rc<Pending>, max_width: Option<f64>) {
     // The next picture is taken once this one is answered, or let go unanswered.
     let done = Rc::new(Then::new(move || {
@@ -643,25 +663,7 @@ pub(crate) fn take_picture(id: i64, pending: Rc<Pending>, max_width: Option<f64>
                 .get("cssVisualViewport")
                 .cloned()
                 .unwrap_or_default();
-            let number = |key: &str| viewport.get(key).and_then(Value::as_f64).unwrap_or(0.);
-            let (width, height) = (number("clientWidth"), number("clientHeight"));
-            if width <= 0. || height <= 0. {
-                return shot(id, json!({ "format": "jpeg" }), pending);
-            }
-            // A small page is never enlarged for a snapshot.
-            let scale = (max_width / width).min(1.);
-            shot(
-                id,
-                json!({
-                    "format": "jpeg",
-                    "quality": 80,
-                    "clip": {
-                        "x": number("pageX"), "y": number("pageY"),
-                        "width": width, "height": height, "scale": scale,
-                    },
-                }),
-                pending,
-            )
+            shot(id, jpeg_capture_params(&viewport, max_width), pending)
         }),
     );
 }
