@@ -101,7 +101,7 @@ const MinimalRailProfile = Schema.Struct({
 })
 
 /** Narrow docked icon rail when `sidebarMode` is `Minimal`. */
-export const MinimalRailView = UI.extension({
+export const MinimalRailView = extension({
 	name: "bark.minimalRail",
 	props: Schema.Struct({
 		trafficGap: Schema.Boolean,
