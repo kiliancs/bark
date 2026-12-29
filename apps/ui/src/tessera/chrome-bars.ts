@@ -144,7 +144,7 @@ export const SiteControlsTrigger = extension({
 })
 
 /** Subtle address-bar indicator when the active page had pop-ups blocked; opens Site Controls. */
-export const PopupBlockedBadge = UI.extension({
+export const PopupBlockedBadge = extension({
 	name: "bark.popupBlockedBadge",
 	props: Schema.Struct({
 		count: Schema.Int,

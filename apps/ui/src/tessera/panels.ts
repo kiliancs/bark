@@ -220,7 +220,7 @@ const LinkGateRememberOptionData = Schema.Struct({
 	selected: Schema.Boolean,
 })
 
-export const LinkGateOverlay = UI.extension({
+export const LinkGateOverlay = extension({
 	name: "bark.linkGateOverlay",
 	props: Schema.Struct({
 		open: Schema.Boolean,
