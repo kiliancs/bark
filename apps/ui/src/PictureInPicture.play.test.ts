@@ -329,3 +329,22 @@ it("exits Picture in Picture when closing a tab whose video is floating", () =>
 		"Memory",
 		macOS,
 	))
+
+it("lands an auto-pictured video when another tab auto-floats", () =>
+	withBrowserPlay(
+		({ memory }, browser) =>
+			Effect.gen(function* () {
+				const pages = videoPages(memory)
+				const { page: firstPage } = yield* playingVideo(memory, browser)
+				const second = browser.openTab("https://second.example/", true, "Today")
+				yield* publishUntil("the first video floating", () => pages.floated(firstPage) === 1)
+				const secondPage = pageOf(browser, second)
+				memory.emit({ _tag: "Audio", id: secondPage, audible: true })
+				yield* publish
+				browser.openTab("https://other.example/", true, "Today")
+				yield* publishUntil("the second video floating", () => pages.floated(secondPage) === 1)
+				yield* publishUntil("the first video landing", () => pages.landed(firstPage) === 1)
+			}),
+		"Memory",
+		macOS,
+	))
