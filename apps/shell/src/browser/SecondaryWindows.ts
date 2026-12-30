@@ -168,6 +168,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			wake,
 			loosePage,
 			closeLoosePage,
+			isClosing,
 		} = pageLifecycle
 
 		const hooks: MutableSecondaryHooks = {
@@ -258,6 +259,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			tabs,
 			shownTabs,
 			isShown,
+			isClosing,
 			engineOfTab: (open) => open.engine,
 			tearingDown,
 			runFork,
@@ -929,7 +931,7 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 			},
 			pressed,
 			dismissExtensionPopup: extensionPopups.dismiss,
-			forgetFloatingVideo: floatingVideos.forget,
+			closeFloatingVideo: floatingVideos.closing,
 			routeInApp,
 		})
 

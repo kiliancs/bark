@@ -26,6 +26,7 @@ export interface FloatingVideosOptions {
 	readonly tabs: ReadonlyMap<TabId, OpenTab>
 	readonly shownTabs: () => ReadonlyArray<OpenTab>
 	readonly isShown: (id: TabId) => boolean
+	readonly isClosing: (id: TabId) => boolean
 	readonly engineOfTab: (open: OpenTab) => EngineName
 	readonly tearingDown: () => boolean
 	readonly runFork: <A, E>(effect: Effect.Effect<A, E>) => Fiber.Fiber<A, E>
@@ -45,21 +46,32 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 	/**
 	 * Floats the tab's video playing with sound in Picture in Picture, to come back when it is seen again.
 	 * The page answers a moment later: when the tab is back in sight by then (a quick ⌘-Tab there and
-	 * back, a tab left and selected again), the video comes straight back rather than floating over it.
+	 * back, a tab left and selected again), or was closed in the meantime, the video comes straight back
+	 * rather than floating over it or outliving its tab.
 	 */
-	const float = (id: TabId, contents: Page) =>
-		options.pictureInPicture &&
+	const float = (id: TabId, contents: Page) => {
+		if (!options.pictureInPicture || options.isClosing(id) || !tabs.has(id) || contents.isDestroyed())
+			return
 		void runFork(
 			autoPictureInPicture(contents).pipe(
 				Effect.flatMap((result) => {
 					if (result !== "Entered") return Effect.void
+					if (options.isClosing(id) || !tabs.has(id) || contents.isDestroyed()) {
+						autoPictured.delete(id)
+						return contents.isDestroyed()
+							? Effect.void
+							: Effect.asVoid(exitPictureInPicture(contents))
+					}
 					if (!appLeft && options.isShown(id) && !tearingDown())
 						return Effect.asVoid(exitPictureInPicture(contents))
 					autoPictured.add(id)
+					const open = tabs.get(id)
+					if (open !== undefined) landOthers(open)
 					return Effect.void
 				}),
 			),
 		)
+	}
 
 	/**
 	 * Bark left for another app, minimized or hidden: the video playing in a tab on screen floats on, as
@@ -69,6 +81,7 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 		if (tearingDown()) return
 		appLeft = true
 		for (const each of shownTabs()) {
+			if (options.isClosing(each.id)) continue
 			const contents = live(each)
 			if (contents !== undefined) float(each.id, contents)
 		}
@@ -132,21 +145,29 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 		[...open.frameMedia.values()].some((each) => each.pictureInPicture)
 
 	/**
+	 * Lands every other tab's floating or auto-pictured video that `othersToLand` says goes when
+	 * `open`'s floats: one floating player at a time, whichever engine plays it; Chromium replaces its own.
+	 */
+	const landOthers = (open: OpenTab) => {
+		const floating = [...tabs.values()]
+			.filter((each) => floatingNow(each) || autoPictured.has(each.id))
+			.map((each) => ({ id: each.id, engine: options.engineOfTab(each) }))
+		for (const id of othersToLand(floating, { id: open.id, engine: options.engineOfTab(open) })) {
+			const other = tabs.get(id)
+			const contents = other === undefined ? undefined : live(other)
+			autoPictured.delete(id)
+			if (contents === undefined || contents.isDestroyed()) continue
+			void runFork(exitPictureInPicture(contents))
+		}
+	}
+
+	/**
 	 * The tab's video just went into Picture in Picture: one floating player at a time, whichever engine
 	 * plays it. The others' videos go back into their pages; Chromium replaces its own.
 	 */
 	const keepOne = (open: OpenTab, floatedBefore: boolean) => {
 		if (floatedBefore || !floatingNow(open)) return
-		const floating = [...tabs.values()]
-			.filter(floatingNow)
-			.map((each) => ({ id: each.id, engine: options.engineOfTab(each) }))
-		for (const id of othersToLand(floating, { id: open.id, engine: options.engineOfTab(open) })) {
-			const other = tabs.get(id)
-			const contents = other === undefined ? undefined : live(other)
-			if (contents === undefined) continue
-			autoPictured.delete(id)
-			void runFork(exitPictureInPicture(contents))
-		}
+		landOthers(open)
 	}
 
 	return {
@@ -154,13 +175,19 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 		pictured: (id: TabId) => autoPictured.has(id),
 		/** The tab's video was floated or landed by hand, or the tab is gone: it no longer comes back on its own. */
 		forget: (id: TabId) => autoPictured.delete(id),
+		/** The tab's page is closing: forget it and ask any floating video on it to leave Picture in Picture. */
+		closing: (open: OpenTab, contents: Page) => {
+			const wasFloating = autoPictured.delete(open.id) || floatingNow(open)
+			if (options.pictureInPicture && wasFloating && !contents.isDestroyed())
+				void runFork(exitPictureInPicture(contents))
+		},
 		/** The tab is seen again: its video that floated on its own comes back into its page. */
 		land: (id: TabId, contents: Page) => {
 			if (autoPictured.delete(id)) void runFork(exitPictureInPicture(contents))
 		},
-		/** The tab left the screen: its video floats on, unless another profile was chosen (`floatsOnLeaving`). */
+		/** The tab left the screen: its video floats on, unless it is closing or another profile was chosen (`floatsOnLeaving`). */
 		left: (id: TabId, contents: Page) => {
-			if (floatsOnLeaving(leaving)) float(id, contents)
+			if (floatsOnLeaving(leaving) && !options.isClosing(id)) float(id, contents)
 		},
 		/** Runs `change`, another profile coming on screen: its tabs leave still playing, no video floats. */
 		leavingProfile: (change: () => void) => {

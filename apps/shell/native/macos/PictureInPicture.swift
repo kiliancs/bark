@@ -43,6 +43,8 @@ public final class PictureInPicturePlayer: NSObject {
   private var video: PictureInPictureVideo?
   private var layer: AVSampleBufferDisplayLayer?
   private var controller: AVPictureInPictureController?
+  /// Controllers whose video ended while starting or stopping, kept alive until AVKit finishes teardown.
+  private var retiring = [AVPictureInPictureController]()
   /// Holds the layer in a window, as AVKit asks of a layer it floats, unseen and taking no click.
   private var host: NSWindow?
   private var possible: NSKeyValueObservation?
@@ -255,13 +257,20 @@ public final class PictureInPicturePlayer: NSObject {
   /// Puts the player away, telling no video.
   private func end() {
     if video != nil { say("end") }
+    let active = controller
+    let wasStarted = started
     video = nil
+    started = false
     possible = nil
     if let resizing { NotificationCenter.default.removeObserver(resizing) }
     resizing = nil
-    if let controller, controller.isPictureInPictureActive { controller.stopPictureInPicture() }
-    controller?.delegate = nil
     controller = nil
+    if let active, active.isPictureInPictureActive || wasStarted {
+      retiring.append(active)
+      if active.isPictureInPictureActive { active.stopPictureInPicture() }
+    } else {
+      active?.delegate = nil
+    }
     layer?.flushAndRemoveImage()
     layer = nil
     host?.orderOut(nil)
@@ -388,6 +397,13 @@ extension PictureInPicturePlayer: AVPictureInPictureControllerDelegate {
     _ pictureInPictureController: AVPictureInPictureController
   ) {
     say("active")
+    guard pictureInPictureController === controller else {
+      if retiring.contains(where: { $0 === pictureInPictureController }) {
+        say("stopping retired controller")
+        pictureInPictureController.stopPictureInPicture()
+      }
+      return
+    }
     fill()
   }
 
@@ -395,6 +411,11 @@ extension PictureInPicturePlayer: AVPictureInPictureControllerDelegate {
     _ pictureInPictureController: AVPictureInPictureController
   ) {
     say("stopped, returning \(returning)")
+    if let index = retiring.firstIndex(where: { $0 === pictureInPictureController }) {
+      retiring.remove(at: index)
+      pictureInPictureController.delegate = nil
+      return
+    }
     guard pictureInPictureController === controller, let video else { return }
     let returning = self.returning
     end()
@@ -406,6 +427,11 @@ extension PictureInPicturePlayer: AVPictureInPictureControllerDelegate {
     failedToStartPictureInPictureWithError error: Error
   ) {
     say("failed \(error)")
+    if let index = retiring.firstIndex(where: { $0 === pictureInPictureController }) {
+      retiring.remove(at: index)
+      pictureInPictureController.delegate = nil
+      return
+    }
     guard pictureInPictureController === controller, let video else { return }
     FileHandle.standardError.write(Data("Picture in Picture did not start: \(error)\n".utf8))
     end()
