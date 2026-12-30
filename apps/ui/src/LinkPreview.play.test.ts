@@ -256,14 +256,14 @@ it("opens nothing but a web page for a click Peek's page says it made", () =>
 		}),
 	))
 
-it("opens nothing for a click Bark does not answer, a plain one or a ⌃ one, which a page can say itself", () =>
+it("opens nothing for a click Bark does not answer, a plain, ⌃ or ⇧⌘ one, which a page can say itself", () =>
 	withBrowserPlay((views, browser) =>
 		Effect.gen(function* () {
 			const { tab, link } = yield* loaded(views, browser, "https://example.com/")
 			const tabs = browser.state().tabs.length
 			yield* link("Click", "https://plain.example/")
 			yield* link("Click", "https://ctrl.example/", { ctrl: true, shift: true })
-			yield* link("Click", "https://meta.example/", { meta: true })
+			yield* link("Click", "https://meta-shift.example/", { meta: true, shift: true })
 			expect(browser.state().tabs).toHaveLength(tabs)
 			expect(browser.activeTabId()).toBe(tab)
 			expect(browser.state().overlay).toBeNull()
@@ -432,5 +432,66 @@ it("shows the link preview in the pane it is over, in a stacked split", () =>
 			expect(bottom.x).toBe(top.x)
 			expect(bottom.width).toBe(top.width)
 			expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height)
+		}),
+	))
+
+it("switches to an already-open tab on ⌘-click (ignoring #fragment) and previews it", () =>
+	withBrowserPlay((views, browser) =>
+		Effect.gen(function* () {
+			const target = yield* loaded(views, browser, "https://docs.example/guide")
+			const { tab, link } = yield* loaded(views, browser, "https://example.com/")
+			const count = browser.state().tabs.length
+
+			yield* link("Hover", "https://docs.example/guide#install", { meta: true })
+			yield* views.play.expect(capsule).toHaveText("Switch to https://docs.example/guide#install")
+			expect(browser.state().linkPreview?.click).toBe("SwitchTab")
+
+			// ⇧⌘ still previews opening a new focused tab instead of switching.
+			yield* link("Hover", "https://docs.example/guide#install", { meta: true, shift: true })
+			yield* views.play
+				.expect(capsule)
+				.toHaveText("Open https://docs.example/guide#install in a new tab and focus it")
+			expect(browser.state().linkPreview?.click).toBe("NewTabFocused")
+
+			yield* link("Click", "https://docs.example/guide#install", { meta: true })
+			expect(browser.state().tabs).toHaveLength(count)
+			expect(browser.activeTabId()).toBe(target.tab)
+			expect(browser.activeTabId()).not.toBe(tab)
+		}),
+	))
+
+it("opens a new tab behind on ⌘-click when no tab in the current profile has that URL", () =>
+	withBrowserPlay((views, browser) =>
+		Effect.gen(function* () {
+			const { tab, link } = yield* loaded(views, browser, "https://example.com/")
+			const count = browser.state().tabs.length
+
+			yield* link("Hover", "https://fresh.example/page", { meta: true })
+			yield* views.play.expect(capsule).toHaveText("Open https://fresh.example/page in a new tab")
+			expect(browser.state().linkPreview?.click).toBe("NewTab")
+
+			yield* link("Click", "https://fresh.example/page", { meta: true })
+			yield* publish
+			expect(browser.state().tabs).toHaveLength(count + 1)
+			expect(browser.state().tabs.some((each) => each.url === "https://fresh.example/page")).toBe(true)
+			expect(browser.activeTabId()).toBe(tab)
+		}),
+	))
+
+it("searches only tabs in the current profile when ⌘-clicking a link", () =>
+	withBrowserPlay((views, browser) =>
+		Effect.gen(function* () {
+			browser.openTab("https://shared.example/", true, "Today")
+			browser.runUserAction("NewPrivateProfile", "Ui")
+			yield* publishUntil("the Private profile", () =>
+				browser.state().profiles.some((each) => each.private),
+			)
+			const { link } = yield* loaded(views, browser, "https://private.example/")
+			browser.run({ _tag: "CloseOverlay" })
+
+			yield* link("Hover", "https://shared.example/", { meta: true })
+			yield* publishUntil("the preview", () => browser.state().linkPreview !== null)
+			yield* views.play.expect(capsule).toHaveText("Open https://shared.example in a new tab")
+			expect(browser.state().linkPreview?.click).toBe("NewTab")
 		}),
 	))

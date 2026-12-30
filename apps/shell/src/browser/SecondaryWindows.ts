@@ -53,6 +53,7 @@ import { peekBounds, splitBounds } from "../layout.ts"
 import { LinkGate } from "../link-gate.ts"
 import { LinkRouter } from "../link-router.ts"
 import { isWebLink, opensFromPage } from "../link-sites.ts"
+import { samePage } from "../pinned-page.ts"
 import { webAddress } from "../web-address.ts"
 import { BrowserPrefs } from "./BrowserPrefs.ts"
 import { BrowserRuntime } from "./BrowserRuntime.ts"
@@ -520,10 +521,22 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 
 		const linkHoverShown = () => linkHover !== null && linkFromShown(linkHover.tab) && linkPreviewRoom()
 
+		const existingTabFor = (owner: Profile, url: string): OpenTab | undefined => {
+			for (const open of tabs.values()) {
+				if (open.profile !== owner) continue
+				const shown = live(open)?.url()
+				const currentUrl = shown !== undefined && shown !== "" ? shown : open.url
+				if (samePage(currentUrl, url)) return open
+			}
+			return undefined
+		}
+
 		const modifiedClickOf = (id: TabId, url: string, keys: LinkKeys) => {
 			const click = linkClickOf(url, keys, linkPlacesOf(id))
-			if (click !== "NewTabFocused" || !keys.shift || !keys.meta || keys.alt) return click
 			const open = tabs.get(id)
+			if (click === "NewTab" && open !== undefined && existingTabFor(open.profile, url) !== undefined)
+				return "SwitchTab"
+			if (click !== "NewTabFocused" || !keys.shift || !keys.meta || keys.alt) return click
 			const contents = open === undefined ? undefined : live(open)
 			return open !== undefined && contents !== undefined && peeks(open, contents, url) ? "Peek" : click
 		}
@@ -558,6 +571,14 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 				Match.when("SplitView", () => {
 					if (current().activeTabId !== id) select(id)
 					splitView.withUrl(url, null)
+				}),
+				Match.when("NewTab", () => {
+					const existing = existingTabFor(owner, url)
+					if (existing !== undefined) {
+						if (current().activeTabId !== existing.id) select(existing.id)
+					} else {
+						openers.set(openLink(owner, url, false, id).id, id)
+					}
 				}),
 				Match.orElse(() => void openTab(owner, url, true, "Today")),
 			)
@@ -634,7 +655,14 @@ export class SecondaryWindows extends Context.Service<SecondaryWindows>()("bark/
 						const opener = linkOpeners.get(page)
 						if (address === undefined || opener === undefined) return
 						Match.value(clicked(keys)).pipe(
-							Match.when("Answer", () => opener.open(address, true, keys, top === true)),
+							Match.when("Answer", () =>
+								opener.open(
+									address,
+									!(keys.meta && !keys.shift && !keys.alt),
+									keys,
+									top === true,
+								),
+							),
 							Match.when("AsEngine", () =>
 								asEngine(opener.owner, address, keys, (target, activate) =>
 									opener.open(target, activate, keys, top === true),

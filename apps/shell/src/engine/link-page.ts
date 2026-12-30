@@ -4,12 +4,12 @@
  * (`isolated-page.ts`), whose line to the shell the page's own scripts cannot reach. It tells the shell
  * which link is under the pointer and which keys are held, whether the site left Undo unused,
  * and that a person typed or sent a form there. It hands the shell the clicks Bark answers itself:
- * ⇧ (Peek), ⌥ (Split View) and ⌥⌘ (Little Arc). Chromium would open a window for a ⇧-click and download a
- * ⌥-click's link, and WebKit likewise, so those clicks are kept from the page's engine once the page has
- * left them alone. It takes only a mouse's click whose press it saw on the same link, held the same, a
- * moment before: the clicks the shell can answer (it waits for the host's word of the same press). Any
- * other click, a link activated from the keyboard or a tap of a pen, stays the engine's, and so does a
- * ⌘-click: it opens a tab.
+ * ⇧ (Peek), ⌥ (Split View), ⌘ (switch to an open tab or open behind) and ⌥⌘ (Little Arc). Chromium would
+ * open a window for a ⇧-click, download a ⌥-click's link, and open a tab for a ⌘-click, and WebKit
+ * likewise, so those clicks are kept from the page's engine once the page has left them alone. It takes
+ * only a mouse's click whose press it saw on the same link, held the same, a moment before: the clicks the
+ * shell can answer (it waits for the host's word of the same press). Any other click, a link activated from
+ * the keyboard or a tap of a pen, stays the engine's, and so does a ⇧⌘-click: it opens a new tab in front.
  *
  * BOUNDARY: the reports cross to the shell as this script shaped them from the page's DOM: the shell
  * decodes them with `LinkReport` from `@bark/protocol`.
@@ -226,7 +226,11 @@ export const installLinks = (mac: boolean) => (post: Post) => {
 		const href = addressOf(event)
 		if (!/^https?:/i.test(href)) return
 		const held = keysOf(event)
-		const ours = !held.ctrl && ((held.shift && !held.meta) || (held.alt && !held.shift))
+		const ours =
+			!held.ctrl &&
+			((held.shift && !held.meta) ||
+				(held.alt && !held.shift) ||
+				(held.meta && !held.shift && !held.alt))
 		// Pressed elsewhere, held otherwise when pressed (a key let go or pressed since), or held a long time:
 		// the shell would not answer it, so the engine does.
 		const pressed =
