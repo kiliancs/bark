@@ -298,3 +298,34 @@ it("keeps one video in Picture in Picture across engines, and leaves Chromium's 
 		"Hybrid",
 		macOS,
 	))
+
+it("does not float a video when closing its active tab", () =>
+	withBrowserPlay(
+		({ memory }, browser) =>
+			Effect.gen(function* () {
+				const pages = videoPages(memory)
+				browser.openTab("https://other.example/", true, "Today")
+				const { tab, page } = yield* playingVideo(memory, browser)
+				browser.run({ _tag: "CloseTab", id: tab })
+				yield* publish
+				yield* TestClock.adjust("1 second")
+				expect(pages.floated(page)).toBe(0)
+			}),
+		"Memory",
+		macOS,
+	))
+
+it("exits Picture in Picture when closing a tab whose video is floating", () =>
+	withBrowserPlay(
+		({ memory }, browser) =>
+			Effect.gen(function* () {
+				const pages = videoPages(memory)
+				const { tab, page } = yield* playingVideo(memory, browser)
+				browser.openTab("https://other.example/", true, "Today")
+				yield* publishUntil("the video floating", () => pages.floated(page) === 1)
+				browser.run({ _tag: "CloseTab", id: tab })
+				yield* publishUntil("the video exiting on close", () => pages.landed(page) === 1)
+			}),
+		"Memory",
+		macOS,
+	))
