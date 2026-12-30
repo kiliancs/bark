@@ -65,6 +65,8 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 					if (!appLeft && options.isShown(id) && !tearingDown())
 						return Effect.asVoid(exitPictureInPicture(contents))
 					autoPictured.add(id)
+					const open = tabs.get(id)
+					if (open !== undefined) landOthers(open)
 					return Effect.void
 				}),
 			),
@@ -143,21 +145,29 @@ export const makeFloatingVideos = (options: FloatingVideosOptions) => {
 		[...open.frameMedia.values()].some((each) => each.pictureInPicture)
 
 	/**
+	 * Lands every other tab's floating or auto-pictured video that `othersToLand` says goes when
+	 * `open`'s floats: one floating player at a time, whichever engine plays it; Chromium replaces its own.
+	 */
+	const landOthers = (open: OpenTab) => {
+		const floating = [...tabs.values()]
+			.filter((each) => floatingNow(each) || autoPictured.has(each.id))
+			.map((each) => ({ id: each.id, engine: options.engineOfTab(each) }))
+		for (const id of othersToLand(floating, { id: open.id, engine: options.engineOfTab(open) })) {
+			const other = tabs.get(id)
+			const contents = other === undefined ? undefined : live(other)
+			autoPictured.delete(id)
+			if (contents === undefined || contents.isDestroyed()) continue
+			void runFork(exitPictureInPicture(contents))
+		}
+	}
+
+	/**
 	 * The tab's video just went into Picture in Picture: one floating player at a time, whichever engine
 	 * plays it. The others' videos go back into their pages; Chromium replaces its own.
 	 */
 	const keepOne = (open: OpenTab, floatedBefore: boolean) => {
 		if (floatedBefore || !floatingNow(open)) return
-		const floating = [...tabs.values()]
-			.filter(floatingNow)
-			.map((each) => ({ id: each.id, engine: options.engineOfTab(each) }))
-		for (const id of othersToLand(floating, { id: open.id, engine: options.engineOfTab(open) })) {
-			const other = tabs.get(id)
-			const contents = other === undefined ? undefined : live(other)
-			if (contents === undefined) continue
-			autoPictured.delete(id)
-			void runFork(exitPictureInPicture(contents))
-		}
+		landOthers(open)
 	}
 
 	return {
