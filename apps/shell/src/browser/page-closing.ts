@@ -1,6 +1,6 @@
 /** One close negotiation per tab. Quit joins a close already in progress, and a
  * beforeunload question suspends the deadline until the user answers. */
-import type { HostWindow } from "@bark/engine"
+import type { HostWindow, Page } from "@bark/engine"
 import { Desktop } from "@bark/engine/desktop"
 import type { TabId } from "@bark/protocol"
 import { Deferred, Effect, Exit, type Fiber, Semaphore } from "effect"
@@ -20,6 +20,7 @@ interface ClosingOptions {
 	readonly keepsPlace: (id: TabId) => boolean
 	readonly changed: (owner: Profile) => void
 	readonly closePage: (open: OpenTab) => void
+	readonly closeFloatingVideo: (open: OpenTab, contents: Page) => void
 	readonly rest: (open: OpenTab) => void
 	readonly leaveClosing: (open: OpenTab, keeps: boolean) => void
 	readonly close: (id: TabId, reopenable: boolean) => void
@@ -38,6 +39,7 @@ export const makePageClosing = Effect.fn("Browser.makePageClosing")(function* ({
 	keepsPlace,
 	changed,
 	closePage,
+	closeFloatingVideo,
 	rest,
 	leaveClosing,
 	close,
@@ -119,6 +121,7 @@ export const makePageClosing = Effect.fn("Browser.makePageClosing")(function* ({
 		}
 		unloading.set(id, unloadDeadline(id))
 		if (open.switching === null) leaveClosing(open, keeps)
+		closeFloatingVideo(open, contents)
 		contents.close("Ask")
 	}
 

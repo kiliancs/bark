@@ -92,7 +92,7 @@ interface PageLifecycleHooks {
 	readonly hasPageModsOrBoost?: (owner: Profile, url: string) => boolean
 	readonly pressed?: (page: Page, keys: PressKeys | undefined) => void
 	readonly dismissExtensionPopup?: () => void
-	readonly forgetFloatingVideo?: (tab: TabId) => void
+	readonly closeFloatingVideo?: (open: OpenTab, contents: Page) => void
 	readonly modMenuOf?: (owner: Profile) => PageMenu
 	readonly seekMedia?: (id: TabId, position: number) => void
 	readonly syncAutoplayOnNavigated?: (owner: Profile, contents: Page, url: string) => void
@@ -137,7 +137,7 @@ interface MutablePageHooks {
 	hasPageModsOrBoost: (owner: Profile, url: string) => boolean
 	pressed: (page: Page, keys: PressKeys | undefined) => void
 	dismissExtensionPopup: () => void
-	forgetFloatingVideo: (tab: TabId) => void
+	closeFloatingVideo: (open: OpenTab, contents: Page) => void
 	modMenuOf: (owner: Profile) => PageMenu
 	seekMedia: (id: TabId, position: number) => void
 	syncAutoplayOnNavigated: (owner: Profile, contents: Page, url: string) => void
@@ -235,7 +235,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			hasPageModsOrBoost: () => false,
 			pressed: () => {},
 			dismissExtensionPopup: () => {},
-			forgetFloatingVideo: () => {},
+			closeFloatingVideo: () => {},
 			modMenuOf: () => ({ label: MOD_MENU, items: [] }),
 			seekMedia: () => {},
 			syncAutoplayOnNavigated: () => {},
@@ -269,7 +269,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			"hasPageModsOrBoost",
 			"pressed",
 			"dismissExtensionPopup",
-			"forgetFloatingVideo",
+			"closeFloatingVideo",
 			"modMenuOf",
 			"seekMedia",
 		]
@@ -299,7 +299,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			if (next.hasPageModsOrBoost) hooks.hasPageModsOrBoost = next.hasPageModsOrBoost
 			if (next.pressed) hooks.pressed = next.pressed
 			if (next.dismissExtensionPopup) hooks.dismissExtensionPopup = next.dismissExtensionPopup
-			if (next.forgetFloatingVideo) hooks.forgetFloatingVideo = next.forgetFloatingVideo
+			if (next.closeFloatingVideo) hooks.closeFloatingVideo = next.closeFloatingVideo
 			if (next.modMenuOf) hooks.modMenuOf = next.modMenuOf
 			if (next.seekMedia) hooks.seekMedia = next.seekMedia
 			if (next.syncAutoplayOnNavigated) hooks.syncAutoplayOnNavigated = next.syncAutoplayOnNavigated
@@ -606,6 +606,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			if (view === null || contents === null) return
 			closing.detached(open.id)
 			hooks.clearLinkHover(open.id, false)
+			hooks.closeFloatingVideo(open, contents)
 			open.view = null
 			open.contents = null
 			open.watcher = null
@@ -621,7 +622,6 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			open.problem = null
 			hooks.forgetSignIns(open.id)
 			leavePageFullScreen(open.id)
-			hooks.forgetFloatingVideo(open.id)
 			views.detach(view)
 			open.profile.session.extensions.tabRemoved(contents)
 			if (!contents.isDestroyed()) contents.close("Unload")
@@ -681,6 +681,7 @@ export class PageLifecycle extends Context.Service<PageLifecycle>()("bark/browse
 			keepsPlace,
 			changed: tabPersistence.changed,
 			closePage,
+			closeFloatingVideo: (open, contents) => hooks.closeFloatingVideo(open, contents),
 			rest,
 			leaveClosing,
 			close,
